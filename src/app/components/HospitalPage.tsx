@@ -303,34 +303,18 @@ export default function HospitalPage() {
         <button onClick={()=>openInput("reception")}
           style={{ flex:1, minHeight:0, borderRadius:60, border:"none", cursor:"pointer",
             background:`linear-gradient(135deg, ${SKY_DARK} 0%, ${SKY} 100%)`,
-            color:"white", display:"flex", flexDirection:"column", alignItems:"center",
-            justifyContent:"center", gap:24,
+            color:"white", display:"flex", alignItems:"center", justifyContent:"center",
             boxShadow:`0 6px 20px rgba(2,132,199,0.4)` }}>
-          <div style={{ width:150, height:150, borderRadius:42, background:"rgba(255,255,255,0.2)",
-            display:"flex", alignItems:"center", justifyContent:"center", fontSize:80 }}>
-            📋
-          </div>
-          <div style={{ textAlign:"center" }}>
-            <p style={{ fontWeight:900, fontSize:78, margin:0 }}>접수하기</p>
-            <p style={{ fontSize:45, opacity:.85, margin:"4px 0 0" }}>진료 접수를 합니다</p>
-          </div>
+          <p style={{ fontWeight:900, fontSize:78, margin:0 }}>접수하기</p>
         </button>
 
         {/* 수납하기 */}
         <button onClick={()=>setScreen("pay_start")}
           style={{ flex:1, minHeight:0, borderRadius:60, cursor:"pointer",
             background:"white", border:`2.5px solid ${SKY}`,
-            color:SKY_DARK, display:"flex", flexDirection:"column", alignItems:"center",
-            justifyContent:"center", gap:24,
+            color:SKY_DARK, display:"flex", alignItems:"center", justifyContent:"center",
             boxShadow:"0 4px 12px rgba(14,165,233,0.15)" }}>
-          <div style={{ width:150, height:150, borderRadius:42, background:SKY_LIGHT,
-            display:"flex", alignItems:"center", justifyContent:"center", fontSize:80 }}>
-            💳
-          </div>
-          <div style={{ textAlign:"center" }}>
-            <p style={{ fontWeight:900, fontSize:78, margin:0 }}>수납하기</p>
-            <p style={{ fontSize:45, color:"#64748B", margin:"4px 0 0" }}>진료비를 납부합니다</p>
-          </div>
+          <p style={{ fontWeight:900, fontSize:78, margin:0 }}>수납하기</p>
         </button>
 
         {/* 앱 메인 메뉴로 이동 */}
