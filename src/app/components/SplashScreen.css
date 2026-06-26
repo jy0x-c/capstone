@@ -1,0 +1,283 @@
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css");
+
+/* ========================================================================
+   Splash Screen — Kiosk 848×1506
+   ======================================================================== */
+
+.splash-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  background: #1f1f24;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.splash-frame {
+  --tile-orange: #E07A11;
+  --tile-blue:   #1F50EE;
+  --tile-green:  #1F9A45;
+  --tile-purple: #9D14D9;
+  --ink:         #0B0B0F;
+  --ink-soft:    #5C6577;
+  --ink-mute:    #8A93A6;
+
+  width: 848px;
+  height: 1506px;
+  position: relative;
+  overflow: hidden;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  padding: 70px 70px 42px;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+
+/* ----- Eyebrow label ----- */
+.splash-eyebrow {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--tile-blue);
+  background: #EAF0FF;
+  padding: 10px 22px;
+  border-radius: 999px;
+  margin-bottom: 26px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ----- Title + tagline ----- */
+.splash-title-block {
+  margin-top: 0;
+  flex-shrink: 0;
+}
+
+.splash-app-title {
+  margin: 0;
+  font-size: 78px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  line-height: 1.05;
+  word-break: keep-all;
+}
+
+.splash-tagline {
+  margin: 22px 0 0;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  letter-spacing: -0.015em;
+  word-break: keep-all;
+}
+
+/* ----- Hero ----- */
+.splash-hero {
+  position: relative;
+  margin: 28px -17px 0;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+
+.splash-blob {
+  position: absolute;
+  border-radius: 42px;
+  z-index: 0;
+}
+.splash-blob.b1 { width: 142px; height: 142px; background: var(--tile-orange);
+  top: 14px;    left: 28px;   transform: rotate(-12deg); }
+.splash-blob.b2 { width: 106px; height: 106px; background: var(--tile-green);
+  bottom: 42px; left: 0px;    transform: rotate(8deg); }
+.splash-blob.b3 { width: 120px; height: 120px; background: var(--tile-purple);
+  top: 28px;   right: 0px;   transform: rotate(14deg); }
+.splash-blob.b4 { width: 148px; height: 148px; background: var(--tile-blue);
+  bottom: 14px; right: 42px; transform: rotate(-8deg); }
+
+/* ----- Kiosk card ----- */
+.splash-kiosk-card {
+  position: relative;
+  width: 410px;
+  background: #ffffff;
+  border-radius: 42px;
+  box-shadow: 0 28px 70px rgba(20, 30, 60, .18);
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  z-index: 1;
+  transform: rotate(-3deg);
+}
+
+.splash-topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.splash-dot {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+}
+.splash-pulse {
+  margin-left: auto;
+  width: 17px; height: 17px;
+  border-radius: 50%;
+  background: var(--tile-green);
+  box-shadow: 0 0 0 7px rgba(31, 154, 69, .2);
+}
+
+.splash-kiosk-card h2 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  line-height: 1.05;
+}
+.splash-sub {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink-mute);
+  letter-spacing: 0.04em;
+}
+
+/* ----- Menu items inside card ----- */
+.splash-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+.splash-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  height: 78px;
+  border-radius: 24px;
+  padding: 0 20px;
+  background: #F5F6F9;
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.splash-chip {
+  width: 48px; height: 48px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.splash-chip svg {
+  width: 60%; height: 60%;
+  stroke: #fff; fill: none;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.splash-menu-item.splash-active {
+  background: var(--ink);
+  color: #fff;
+  position: relative;
+}
+.splash-menu-item.splash-active::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 17px; height: 17px;
+  border-radius: 50%;
+  background: var(--tile-orange);
+  transform: translate(50%, -50%);
+  box-shadow: 0 0 0 7px rgba(224, 122, 17, .25);
+  z-index: 1;
+}
+.splash-menu-item.splash-active::after {
+  content: "";
+  position: absolute;
+  right: -17px;
+  top: 50%;
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  border: 5px solid var(--tile-orange);
+  transform: translateY(-50%);
+  animation: splash-tap-pulse 1.6s ease-out infinite;
+}
+
+@keyframes splash-tap-pulse {
+  0%   { transform: translateY(-50%) scale(.7);  opacity: 1; }
+  100% { transform: translateY(-50%) scale(1.7); opacity: 0; }
+}
+
+/* ----- CTA area ----- */
+.splash-cta-area {
+  flex-shrink: 0;
+  padding-top: 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.splash-cta-start {
+  appearance: none;
+  border: none;
+  width: 100%;
+  height: 142px;
+  border-radius: 42px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  font-family: inherit;
+  box-shadow: 0 17px 42px rgba(11, 11, 15, .25);
+}
+.splash-cta-start:active { transform: translateY(3px); }
+
+.splash-arrow-icon {
+  width: 42px; height: 42px;
+  display: inline-flex;
+}
+.splash-arrow-icon svg {
+  width: 100%; height: 100%;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+/* ----- Footer ----- */
+.splash-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+.splash-sponsor-label {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--ink-mute);
+}
+.splash-sponsor-logo {
+  width: 100%;
+  height: auto;
+  opacity: .9;
+}

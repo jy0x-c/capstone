@@ -1,0 +1,15 @@
+/* ========================================================================
+   무인민원발급기 Touchscreen UI
+   Aspect: 16:10 (1280 × 800), the typical Korean ATM touchscreen ratio.
+   ======================================================================== */
+
+.pub-screen {
+  width: 1280px;
+  height: 800px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+

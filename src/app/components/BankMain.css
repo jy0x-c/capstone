@@ -1,0 +1,1006 @@
+/* ========================================================================
+   ATM Touchscreen UI — static layout
+   Aspect: 16:10 (1280 × 800), the typical Korean ATM touchscreen ratio.
+   The .atm-screen element is the canvas; outer page just centers it.
+   ======================================================================== */
+
+:root {
+  --screen-w: 1280px;
+  --screen-h: 800px;
+
+  /* Background — soft sky-to-white wash */
+  --bg-top: #cfe6f5;
+  --bg-mid: #e8f3fa;
+  --bg-bot: #ffffff;
+
+  /* Button family — glossy blue capsule */
+  --btn-blue-1: #d5e7fb;   /* top highlight */
+  --btn-blue-2: #6fa9e4;   /* mid */
+  --btn-blue-3: #3a7fc9;   /* lower mid */
+  --btn-blue-4: #1f5fa8;   /* bottom shade */
+  --btn-text:   #0b3a7a;
+
+  /* Highlight (active / selected) — warm orange */
+  --btn-orange-1: #ffe3a8;
+  --btn-orange-2: #ff9a3c;
+  --btn-orange-3: #f37314;
+  --btn-orange-text: #6a2a00;
+
+  /* Language pill — soft green */
+  --btn-green-1: #e3f3d4;
+  --btn-green-2: #a8d680;
+  --btn-green-3: #6fb43d;
+  --btn-green-text: #2a4d10;
+
+  /* Big primary action — deep blue */
+  --btn-deep-1: #6aa3df;
+  --btn-deep-2: #2c63a8;
+  --btn-deep-3: #143e75;
+
+  --info-text: #2a3a55;
+}
+
+* { box-sizing: border-box; }
+
+/* ---- The screen itself --------------------------------------------------- */
+.atm-screen {
+  width: var(--screen-w);
+  height: var(--screen-h);
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(
+      to bottom,
+      var(--bg-top) 0%,
+      var(--bg-mid) 22%,
+      var(--bg-bot) 55%,
+      var(--bg-bot) 100%
+    );
+  box-shadow: 0 20px 60px rgba(0,0,0,.35);
+  flex-shrink: 0;
+}
+.atm-screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(255,255,255,0) 0px,
+      rgba(255,255,255,0) 6px,
+      rgba(255,255,255,.18) 6px,
+      rgba(255,255,255,.18) 7px
+    );
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: .35;
+}
+
+/* ---- Header band (slogan + bank logo placeholder) ------------------------ */
+.atm-header {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 110px;
+  padding: 0 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.slogan-slot,
+.logo-slot {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.slogan-slot { width: 460px; }
+.logo-slot   { width: 280px; }
+
+.slogan-slot img,
+.logo-slot img {
+  mix-blend-mode: multiply;
+}
+
+/* ---- Main layout: three columns (left buttons | center | right buttons) -- */
+.atm-body {
+  position: absolute;
+  top: 110px; left: 0; right: 0; bottom: 0;
+  padding: 6px 40px 40px;
+  display: grid;
+  grid-template-columns: 290px 1fr 290px;
+  column-gap: 28px;
+}
+
+/* ---- Side button columns ------------------------------------------------- */
+.side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 8px;
+}
+
+/* ---- Capsule button (the core component) --------------------------------- */
+.btn {
+  --c1: var(--btn-blue-1);
+  --c2: var(--btn-blue-2);
+  --c3: var(--btn-blue-3);
+  --c4: var(--btn-blue-4);
+  --tx: var(--btn-text);
+
+  position: relative;
+  height: 78px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255,255,255,.85);
+  background:
+    linear-gradient(
+      to bottom,
+      var(--c1) 0%,
+      var(--c2) 38%,
+      var(--c3) 62%,
+      var(--c4) 100%
+    );
+  color: var(--tx);
+  font-weight: 800;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  box-shadow:
+    0 2px 0 rgba(255,255,255,.6) inset,
+    0 -6px 14px rgba(10, 40, 90, .25) inset,
+    0 6px 12px rgba(20, 50, 100, .25),
+    0 1px 0 rgba(255,255,255,.5);
+  text-shadow: 0 1px 0 rgba(255,255,255,.55);
+  cursor: default;
+}
+
+/* Glossy top highlight */
+.btn::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 6px;
+  height: 34%;
+  border-radius: 999px;
+  background: linear-gradient(
+    to bottom,
+    rgba(255,255,255,.85) 0%,
+    rgba(255,255,255,.35) 60%,
+    rgba(255,255,255,0) 100%
+  );
+  pointer-events: none;
+}
+
+.btn.small-text  { font-size: 21px; }
+.btn.smaller-text {
+  font-size: 17px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.btn.two-line     { line-height: 1.1; }
+
+/* Variants */
+.btn.orange {
+  --c1: var(--btn-orange-1);
+  --c2: #ffbf6a;
+  --c3: var(--btn-orange-2);
+  --c4: var(--btn-orange-3);
+  --tx: var(--btn-orange-text);
+}
+.btn.green {
+  --c1: var(--btn-green-1);
+  --c2: #c7e3a4;
+  --c3: var(--btn-green-2);
+  --c4: var(--btn-green-3);
+  --tx: var(--btn-green-text);
+  font-size: 22px;
+}
+.btn.deep {
+  --c1: #b8d4f0;
+  --c2: var(--btn-deep-1);
+  --c3: var(--btn-deep-2);
+  --c4: var(--btn-deep-3);
+  --tx: #ffffff;
+  text-shadow: 0 1px 2px rgba(0,0,0,.35);
+}
+.btn.disabled {
+  --c1: #b0b8c8;
+  --c2: #9aa4b4;
+  --c3: #8a94a4;
+  --c4: #7a8494;
+  --tx: rgba(255,255,255,0.55);
+  cursor: default;
+  opacity: 0.55;
+  pointer-events: none;
+  text-shadow: none;
+  box-shadow: none;
+}
+.btn.disabled::before { display: none; }
+
+/* ---- Center column ------------------------------------------------------- */
+.center-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 4px;
+  gap: 14px;
+}
+
+.poster-frame {
+  width: 100%;
+  max-width: 460px;
+  aspect-ratio: 16 / 10;
+  background: #ffffff;
+  border: 1px solid #b9cad8;
+  border-radius: 6px;
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.9) inset,
+    0 4px 14px rgba(40, 70, 120, .15);
+}
+
+.info-block {
+  width: 100%;
+  max-width: 460px;
+  color: var(--info-text);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  padding: 4px 6px 0;
+}
+
+.info-row {
+  display: grid;
+  grid-template-columns: 110px 14px 1fr;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.info-row .k  { font-weight: 700; }
+.info-row .s  { font-weight: 700; }
+.info-row .v  { font-weight: 700; }
+
+.info-notes {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Big bottom action button (화면확대) */
+.btn-zoom {
+  margin-top: 6px;
+  width: 100%;
+  max-width: 460px;
+  height: 108px;
+  border-radius: 22px;
+  color: #fff;
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  border: 1.5px solid rgba(255,255,255,.9);
+  background:
+    linear-gradient(
+      to bottom,
+      #b8d4f0 0%,
+      var(--btn-deep-1) 28%,
+      var(--btn-deep-2) 60%,
+      var(--btn-deep-3) 100%
+    );
+  box-shadow:
+    0 2px 0 rgba(255,255,255,.55) inset,
+    0 -10px 22px rgba(8, 28, 65, .35) inset,
+    0 8px 18px rgba(15, 40, 80, .35);
+  text-shadow: 0 2px 2px rgba(0,0,0,.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  position: relative;
+}
+.btn-zoom::before {
+  content: "";
+  position: absolute;
+  top: 7px; left: 24px; right: 24px;
+  height: 30%;
+  border-radius: 18px;
+  background: linear-gradient(
+    to bottom,
+    rgba(255,255,255,.55) 0%,
+    rgba(255,255,255,0) 100%
+  );
+  pointer-events: none;
+}
+.btn-zoom .zoom-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  font-weight: 900;
+  position: relative;
+  box-shadow: 0 1px 0 rgba(0,0,0,.25);
+}
+.btn-zoom .zoom-icon::after {
+  content: "";
+  position: absolute;
+  right: -10px;
+  bottom: -6px;
+  width: 14px;
+  height: 4px;
+  background: #fff;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  box-shadow: 0 1px 0 rgba(0,0,0,.25);
+}
+.btn-zoom .label-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+}
+.btn-zoom .label-sub {
+  font-size: 22px;
+  font-weight: 700;
+  opacity: .95;
+  margin-top: 4px;
+}
+
+/* ========================================================================
+   Phone-ratio wrapper — landscape ATM (1280×800) letterboxed into 9:19.5
+   The ATM screen content is UNCHANGED; only top/bottom black bars are added.
+   ======================================================================== */
+
+.phone-frame {
+  width: 390px;
+  height: 844px;
+  background:
+    linear-gradient(
+      to bottom,
+      var(--bg-top) 0%,
+      var(--bg-mid) 30%,
+      var(--bg-bot) 60%,
+      var(--bg-bot) 100%
+    );
+  position: relative;
+  overflow: hidden;
+}
+
+.phone-frame .atm-screen {
+  background: transparent;
+  box-shadow: none;
+}
+.phone-frame .atm-screen::before { display: none; }
+
+.phone-frame .atm-screen {
+  position: absolute;
+  top: 300px;
+  left: 0;
+  transform: scale(0.30469);
+  transform-origin: top left;
+}
+
+@media (max-height: 880px) {
+  .phone-frame {
+    transform: scale(calc((100vh - 40px) / 844));
+    transform-origin: top center;
+  }
+}
+
+/* ========================================================================
+   Warning / dialog screen variant
+   ======================================================================== */
+
+.atm-body.dialog {
+  display: block;
+  padding: 18px 44px 36px;
+}
+
+.warning-panel {
+  position: relative;
+  width: 100%;
+  height: calc(100% - 130px);
+  border: 1px solid rgba(80, 110, 150, .45);
+  border-radius: 10px;
+  background:
+    linear-gradient(
+      to bottom,
+      #e7eef8 0%,
+      #f4f7fb 12%,
+      #ffffff 40%,
+      #ffffff 100%
+    );
+  padding: 22px 40px 28px;
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.9) inset,
+    0 0 0 1px rgba(255,255,255,.6) inset;
+  overflow: hidden;
+}
+
+.warning-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(140, 170, 210, 0) 0px,
+      rgba(140, 170, 210, 0) 8px,
+      rgba(140, 170, 210, .10) 8px,
+      rgba(140, 170, 210, .10) 9px
+    );
+  pointer-events: none;
+}
+
+.warning-title {
+  margin: 4px 0 18px;
+  text-align: center;
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #1c1c1c;
+}
+.warning-title .accent {
+  color: #d11a1a;
+}
+
+.warning-body {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: #1c1c1c;
+  letter-spacing: -0.01em;
+  max-width: 1000px;
+  margin: 0 auto;
+  text-align: center;
+}
+.warning-body .accent { color: #d11a1a; }
+
+.slot-illus {
+  margin: 26px auto 0;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.slot-shape {
+  width: 100%;
+  height: 110px;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 30% 30%, #2a3a78 0%, #0b1340 55%, #050820 100%);
+  position: relative;
+  box-shadow:
+    0 4px 10px rgba(0,0,0,.25),
+    0 1px 0 rgba(255,255,255,.4);
+  overflow: hidden;
+}
+.slot-shape::before {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 30%;
+  bottom: 30%;
+  border-radius: 6px;
+  background: #000;
+  box-shadow:
+    0 2px 4px rgba(0,0,0,.6) inset,
+    0 -1px 0 rgba(255,255,255,.15) inset;
+}
+.slot-shape::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  right: 10px;
+  height: 32%;
+  border-radius: 10px;
+  background: linear-gradient(
+    to bottom,
+    rgba(255,255,255,.35) 0%,
+    rgba(255,255,255,0) 100%
+  );
+  pointer-events: none;
+}
+
+.slot-label {
+  width: 100%;
+  border: 1.5px solid #9aa8b8;
+  border-radius: 4px;
+  background: #fff;
+  padding: 6px 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #222;
+}
+.slot-label .col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+}
+.slot-label .col + .col {
+  border-left: 1px solid #c2cad6;
+}
+.slot-label .ko { font-size: 20px; font-weight: 800; }
+.slot-label .en { font-size: 13px; font-weight: 600; color: #6a7689; letter-spacing: .02em; }
+.slot-label .icon {
+  width: 38px;
+  height: 30px;
+  border: 2px solid #2a3a55;
+  border-radius: 3px;
+  position: relative;
+  margin-left: 4px;
+}
+.slot-label .icon::before {
+  content: "";
+  position: absolute;
+  left: 4px; right: 4px;
+  top: 5px; height: 4px;
+  background: #2a3a55;
+  border-radius: 1px;
+}
+.slot-label .icon::after {
+  content: "";
+  position: absolute;
+  left: 6px; right: 6px;
+  top: 15px; height: 6px;
+  background: #2a3a55;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px #fff, 0 0 0 1px #fff inset;
+}
+
+.action-row {
+  position: absolute;
+  left: 44px;
+  right: 44px;
+  bottom: 30px;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+.action-btn {
+  width: 320px;
+  height: 92px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255,255,255,.9);
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  color: #fff;
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 2px 2px rgba(0,0,0,.3);
+  box-shadow:
+    0 2px 0 rgba(255,255,255,.55) inset,
+    0 -10px 22px rgba(0,0,0,.18) inset,
+    0 8px 16px rgba(15, 40, 80, .28);
+}
+.action-btn::before {
+  content: "";
+  position: absolute;
+  top: 6px; left: 18px; right: 18px;
+  height: 36%;
+  border-radius: 999px;
+  background: linear-gradient(
+    to bottom,
+    rgba(255,255,255,.55) 0%,
+    rgba(255,255,255,0) 100%
+  );
+  pointer-events: none;
+}
+.action-btn.cancel {
+  background:
+    linear-gradient(
+      to bottom,
+      #ffd5a8 0%,
+      #ff9148 28%,
+      #f26217 62%,
+      #c84a08 100%
+    );
+}
+.action-btn.confirm {
+  background:
+    linear-gradient(
+      to bottom,
+      #d7efb6 0%,
+      #8fc55a 30%,
+      #4f9a2b 65%,
+      #2e6f15 100%
+    );
+}
+
+/* ========================================================================
+   Card / Passbook insert screen
+   ======================================================================== */
+
+.atm-body.insert {
+  display: block;
+  padding: 18px 44px 36px;
+}
+
+.insert-panel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgba(80, 110, 150, .45);
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.9) inset;
+}
+
+.insert-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(140, 170, 210, 0) 0px,
+      rgba(140, 170, 210, 0) 8px,
+      rgba(140, 170, 210, .08) 8px,
+      rgba(140, 170, 210, .08) 9px
+    );
+  pointer-events: none;
+}
+
+.insert-titlebar {
+  position: relative;
+  height: 88px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    linear-gradient(
+      to bottom,
+      #c9d2dc 0%,
+      #aebac8 60%,
+      #94a2b3 100%
+    );
+  border-bottom: 1px solid rgba(80, 100, 130, .35);
+  box-shadow: 0 1px 0 rgba(255,255,255,.6) inset;
+}
+.insert-titlebar h1 {
+  margin: 0;
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #1c1c1c;
+  text-shadow: 0 1px 0 rgba(255,255,255,.55);
+}
+
+.insert-prompt {
+  margin: 40px 0 0;
+  text-align: center;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #1c1c1c;
+}
+.insert-prompt .accent {
+  color: #1f6fd1;
+}
+
+.illus-row {
+  position: relative;
+  margin: 36px auto 0;
+  width: 100%;
+  max-width: 1080px;
+  height: 280px;
+  display: grid;
+  grid-template-columns: 1fr 1.05fr 1fr;
+  align-items: center;
+  gap: 18px;
+  padding: 0 30px;
+}
+
+.illus-side {
+  position: relative;
+  height: 220px;
+  border: 1.5px solid #c2cdda;
+  border-radius: 10px;
+  background:
+    linear-gradient(
+      to bottom right,
+      #f3f6fb 0%,
+      #e6ecf3 100%
+    );
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.9) inset,
+    0 4px 10px rgba(40, 70, 120, .12);
+  overflow: hidden;
+}
+
+.passbook {
+  display: flex;
+  flex-direction: column;
+  padding: 22px 26px 22px;
+  gap: 0;
+}
+.passbook .slot-bar {
+  position: relative;
+  height: 38px;
+  border-radius: 4px 4px 2px 2px;
+  background:
+    linear-gradient(to bottom, #c8d1de 0%, #95a1b3 50%, #6f7d92 100%);
+  box-shadow:
+    0 2px 4px rgba(0,0,0,.4) inset,
+    0 1px 0 rgba(255,255,255,.6);
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  z-index: 2;
+}
+.passbook .slot-bar::before {
+  content: "";
+  position: absolute;
+  left: 8px; right: 8px;
+  top: 8px; bottom: 8px;
+  border-radius: 2px;
+  background: #1a1d24;
+  box-shadow: 0 1px 2px rgba(0,0,0,.6) inset;
+}
+.passbook .slot-bar .label {
+  position: relative;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255,255,255,.9);
+  padding: 3px 8px;
+  border-radius: 3px;
+  z-index: 1;
+}
+.passbook .slot-bar .label .ko { font-size: 14px; font-weight: 800; color: #222; letter-spacing: -0.02em; }
+.passbook .slot-bar .label .en { font-size: 10px; font-weight: 700; color: #6a7689; }
+.passbook .slot-bar .label .ic { width: 16px; height: 12px; border: 1.5px solid #2a3a55; border-radius: 2px; position: relative; }
+.passbook .slot-bar .label .ic::before { content: ""; position: absolute; inset: 2px 2px auto 2px; height: 2px; background: #2a3a55; }
+
+.passbook .book {
+  position: relative;
+  flex: 1;
+  margin: -2px 8px 0;
+  border: 1px solid #c8d1de;
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+  background:
+    linear-gradient(to bottom, #f6f8fb 0%, #ffffff 14%, #ffffff 100%);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 18px 22px 14px;
+  gap: 18px;
+  box-shadow: 0 4px 8px rgba(20, 40, 70, .15);
+  z-index: 1;
+}
+.passbook .book::before {
+  content: "";
+  position: absolute;
+  top: 4px; bottom: 4px;
+  left: 50%;
+  width: 6px;
+  transform: translateX(-50%);
+  background:
+    linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(80,100,130,.18) 50%, rgba(0,0,0,0) 100%);
+}
+.passbook .book .col { display: flex; flex-direction: column; gap: 7px; }
+.passbook .book .line { height: 5px; background: #c9d3df; border-radius: 2px; }
+.passbook .book .line.short { width: 60%; }
+.passbook .book .line.med   { width: 85%; }
+
+.cardslot {
+  position: relative;
+  display: block;
+  padding: 22px 18px;
+}
+.cardslot .slot-bar {
+  position: relative;
+  height: 38px;
+  border-radius: 4px 4px 2px 2px;
+  background:
+    linear-gradient(to bottom, #c8d1de 0%, #95a1b3 55%, #6f7d92 100%);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.6) inset,
+    0 2px 4px rgba(0,0,0,.25);
+  z-index: 3;
+}
+.cardslot .slot-bar::before {
+  content: "";
+  position: absolute;
+  top: 50%; left: 6%; right: 6%;
+  height: 5px;
+  background: #0a0d14;
+  border-radius: 2px;
+  transform: translateY(-50%);
+  box-shadow: 0 1px 2px rgba(0,0,0,.75) inset;
+}
+.cardslot .card-back {
+  position: absolute;
+  top: 54px;
+  left: 14%;
+  width: 76%;
+  height: 96px;
+  border-radius: 0 0 10px 10px;
+  background:
+    linear-gradient(135deg, #2a3a78 0%, #142058 55%, #0a1340 100%);
+  box-shadow:
+    0 6px 14px rgba(10, 25, 60, .35),
+    0 1px 0 rgba(255,255,255,.2) inset;
+  z-index: 1;
+}
+.cardslot .card-back::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  top: 8px;
+  height: 18px;
+  background: rgba(0,0,0,.4);
+}
+.cardslot .card-front {
+  position: absolute;
+  top: 62px;
+  left: 10%;
+  width: 80%;
+  height: 96px;
+  border-radius: 0 0 12px 12px;
+  background:
+    linear-gradient(135deg, #e6f1fa 0%, #c2dcef 55%, #9cc2de 100%);
+  box-shadow:
+    0 8px 14px rgba(20, 50, 100, .30),
+    0 1px 0 rgba(255,255,255,.9) inset;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 14px 12px;
+  gap: 6px;
+  overflow: hidden;
+  z-index: 2;
+}
+.cardslot .card-front::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(255,255,255,0) 0px,
+      rgba(255,255,255,0) 10px,
+      rgba(255,255,255,.25) 10px,
+      rgba(255,255,255,.25) 11px
+    );
+  pointer-events: none;
+}
+.cardslot .card-front .ko { position: relative; font-size: 17px; font-weight: 800; color: #1c4a7a; letter-spacing: -0.02em; }
+.cardslot .card-front .en { position: relative; font-size: 10px; font-weight: 700; color: #34618a; }
+.cardslot .card-front .ic { position: relative; margin-left: auto; width: 22px; height: 16px; border: 1.5px solid #1c4a7a; border-radius: 2px; background: #fff; }
+
+.atm-illus {
+  position: relative;
+  height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.atm-illus .body {
+  position: relative;
+  width: 220px;
+  height: 230px;
+  border-radius: 14px 14px 10px 10px;
+  background:
+    linear-gradient(to bottom, #e8edf3 0%, #c5cfdb 70%, #aebac8 100%);
+  border: 1.5px solid #94a2b3;
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.9) inset,
+    0 8px 18px rgba(40, 70, 120, .25);
+}
+.atm-illus .screen-top {
+  position: absolute;
+  top: 14px; left: 18px; right: 70px;
+  height: 95px;
+  border-radius: 6px;
+  background:
+    linear-gradient(to bottom, #cfe5f3 0%, #8fb6d4 100%);
+  border: 1.5px solid #6a8aa8;
+  box-shadow: 0 2px 3px rgba(0,0,0,.25) inset;
+}
+.atm-illus .brand-tag {
+  position: absolute;
+  top: 4px; right: 8px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: rgba(80, 110, 150, .55);
+}
+.atm-illus .screen-bot {
+  position: absolute;
+  top: 122px; left: 30px; right: 60px;
+  height: 50px;
+  border-radius: 4px;
+  background: #1a1d24;
+  box-shadow: 0 2px 3px rgba(0,0,0,.5) inset;
+}
+.atm-illus .keypad {
+  position: absolute;
+  bottom: 14px; right: 18px;
+  width: 60px; height: 60px;
+  border-radius: 4px;
+  background: #d6dde7;
+  border: 1px solid #a3afbf;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 4px;
+}
+.atm-illus .keypad span { background: #f2f5f9; border-radius: 2px; }
+
+.atm-illus .ring {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2.5px dashed #2bbf3a;
+  background: rgba(43, 191, 58, 0.08);
+  box-shadow: 0 0 8px rgba(43, 191, 58, .35);
+}
+.atm-illus .ring.left  { left: 36px; top: 78px; }
+.atm-illus .ring.right { right: 14px; top: 30px; }
+
+.atm-illus .slot-detail {
+  position: absolute;
+  top: 20px; right: 14px;
+  width: 48px; height: 34px;
+  border-radius: 4px;
+  background:
+    linear-gradient(to bottom, #d8dfe8 0%, #a4b1c1 100%);
+  border: 1px solid #6a7d92;
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.7) inset,
+    0 2px 3px rgba(0,0,0,.2);
+  overflow: hidden;
+}
+.atm-illus .slot-detail svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.illus-row .connector {
+  position: absolute;
+  top: 50%;
+  width: 110px;
+  height: 22px;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.illus-row .connector.left  { left:  calc(33.3% - 55px); }
+.illus-row .connector.right { right: calc(33.3% - 55px); transform: translateY(-50%) scaleX(-1); }
+.illus-row .connector svg { width: 100%; height: 100%; display: block; }
+
+.action-row.single {
+  justify-content: flex-start;
+}
+.action-row.single .action-btn.cancel {
+  width: 260px;
+  height: 78px;
+  font-size: 36px;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
