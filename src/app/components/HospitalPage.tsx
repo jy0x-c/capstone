@@ -23,11 +23,11 @@ type InputContext = "reception" | "payment";
 // ═══════════════════════════════════════════════════
 // CONSTANTS
 // ═══════════════════════════════════════════════════
-const SKY       = "#0EA5E9";
-const SKY_DARK  = "#0284C7";
-const SKY_DARKER = "#0369A1";
-const SKY_LIGHT = "#E0F2FE";
-const SKY_MID   = "#BAE6FD";
+const SKY       = "#16A34A";
+const SKY_DARK  = "#15803D";
+const SKY_DARKER = "#14532D";
+const SKY_LIGHT = "#DCFCE7";
+const SKY_MID   = "#BBF7D0";
 const GREEN     = "#22C55E";
 
 const CLINICS = [
@@ -281,7 +281,7 @@ export default function HospitalPage() {
       {/* 대기자 수 */}
       <div style={{ background:"white", margin:"16px 16px 0", borderRadius:54,
         padding:"48px 66px", display:"flex", alignItems:"center", justifyContent:"space-between",
-        boxShadow:"0 2px 8px rgba(14,165,233,0.15)", border:`1px solid ${SKY_MID}` }}>
+        boxShadow:"0 2px 8px rgba(22,163,74,0.15)", border:`1px solid ${SKY_MID}` }}>
         <div style={{ display:"flex", alignItems:"center", gap:36 }}>
           <div style={{ width:36, height:36, borderRadius:"50%", background:GREEN,
             boxShadow:`0 0 8px ${GREEN}` }}/>
@@ -304,7 +304,7 @@ export default function HospitalPage() {
           style={{ flex:1, minHeight:0, borderRadius:60, border:"none", cursor:"pointer",
             background:`linear-gradient(135deg, ${SKY_DARK} 0%, ${SKY} 100%)`,
             color:"white", display:"flex", alignItems:"center", justifyContent:"center",
-            boxShadow:`0 6px 20px rgba(2,132,199,0.4)` }}>
+            boxShadow:`0 6px 20px rgba(21,128,61,0.4)` }}>
           <p style={{ fontWeight:900, fontSize:78, margin:0 }}>접수하기</p>
         </button>
 
@@ -313,14 +313,14 @@ export default function HospitalPage() {
           style={{ flex:1, minHeight:0, borderRadius:60, cursor:"pointer",
             background:"white", border:`2.5px solid ${SKY}`,
             color:SKY_DARK, display:"flex", alignItems:"center", justifyContent:"center",
-            boxShadow:"0 4px 12px rgba(14,165,233,0.15)" }}>
+            boxShadow:"0 4px 12px rgba(22,163,74,0.15)" }}>
           <p style={{ fontWeight:900, fontSize:78, margin:0 }}>수납하기</p>
         </button>
 
         {/* 앱 메인 메뉴로 이동 */}
         <button onClick={()=>navigate("/")}
           style={{ flexShrink:0, borderRadius:42, padding:"36px 0", border:"none", cursor:"pointer",
-            background:"rgba(14,165,233,0.1)", color:SKY_DARKER,
+            background:"rgba(22,163,74,0.1)", color:SKY_DARKER,
             fontWeight:700, fontSize:48,
             display:"flex", alignItems:"center", justifyContent:"center", gap:24 }}>
           <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -360,7 +360,7 @@ export default function HospitalPage() {
                 fontWeight:800, fontSize:48, transition:"all .15s",
                 background: inputMode === m ? SKY : "transparent",
                 color: inputMode === m ? "white" : "#64748B",
-                boxShadow: inputMode === m ? `0 2px 8px rgba(14,165,233,0.35)` : "none",
+                boxShadow: inputMode === m ? `0 2px 8px rgba(22,163,74,0.35)` : "none",
               }}>
               {m === "phone" ? "휴대폰번호" : "주민등록번호"}
             </button>
@@ -418,7 +418,7 @@ export default function HospitalPage() {
             background: canComplete ? `linear-gradient(135deg, ${SKY_DARK}, ${SKY})` : "#E2E8F0",
             color: canComplete ? "white" : "#94A3B8",
             cursor: canComplete ? "pointer" : "default",
-            boxShadow: canComplete ? `0 4px 12px rgba(14,165,233,0.4)` : "none",
+            boxShadow: canComplete ? `0 4px 12px rgba(22,163,74,0.4)` : "none",
           }}>
           입력완료
         </button>
@@ -441,7 +441,7 @@ export default function HospitalPage() {
               style={{ background:"white", border:`2.5px solid ${selectedClinic===clinic.id ? SKY : "#E2E8F0"}`,
                 borderRadius:54, padding:"66px 60px", cursor:"pointer",
                 display:"flex", alignItems:"center", gap:48, textAlign:"left",
-                boxShadow: selectedClinic===clinic.id ? `0 4px 12px rgba(14,165,233,0.25)` : "0 1px 4px rgba(0,0,0,0.07)",
+                boxShadow: selectedClinic===clinic.id ? `0 4px 12px rgba(22,163,74,0.25)` : "0 1px 4px rgba(0,0,0,0.07)",
                 transition:"all .15s" }}>
               <div style={{ width:156, height:156, borderRadius:42, flexShrink:0,
                 background: selectedClinic===clinic.id ? SKY : SKY_LIGHT,
@@ -472,7 +472,7 @@ export default function HospitalPage() {
             border:"none", cursor: selectedClinic ? "pointer" : "default",
             background: selectedClinic ? `linear-gradient(135deg, ${SKY_DARK}, ${SKY})` : "#E2E8F0",
             color: selectedClinic ? "white" : "#94A3B8",
-            boxShadow: selectedClinic ? `0 4px 12px rgba(14,165,233,0.4)` : "none" }}>
+            boxShadow: selectedClinic ? `0 4px 12px rgba(22,163,74,0.4)` : "none" }}>
           접수하기
         </button>
       </div>
@@ -561,7 +561,7 @@ export default function HospitalPage() {
           style={{ width:"100%", borderRadius:48, padding:"48px 0", fontWeight:800, fontSize:51,
             border:"none", cursor:"pointer",
             background:`linear-gradient(135deg, ${SKY_DARK}, ${SKY})`, color:"white",
-            boxShadow:`0 4px 12px rgba(14,165,233,0.4)` }}>
+            boxShadow:`0 4px 12px rgba(22,163,74,0.4)` }}>
           확인
         </button>
       </div>
@@ -587,7 +587,7 @@ export default function HospitalPage() {
             background:`linear-gradient(135deg, ${SKY_DARK}, ${SKY})`, color:"white",
             padding:"96px 0", display:"flex", flexDirection:"column",
             alignItems:"center", gap:36,
-            boxShadow:`0 6px 20px rgba(2,132,199,0.4)` }}>
+            boxShadow:`0 6px 20px rgba(21,128,61,0.4)` }}>
           <div style={{ width:192, height:192, borderRadius:48,
             background:"rgba(255,255,255,0.2)", display:"flex", alignItems:"center",
             justifyContent:"center", fontSize:96 }}>
@@ -605,7 +605,7 @@ export default function HospitalPage() {
             background:"white", border:`2.5px solid ${SKY}`,
             padding:"84px 0", display:"flex", flexDirection:"column",
             alignItems:"center", gap:36,
-            boxShadow:"0 4px 12px rgba(14,165,233,0.15)" }}>
+            boxShadow:"0 4px 12px rgba(22,163,74,0.15)" }}>
           <div style={{ width:192, height:192, borderRadius:48, background:SKY_LIGHT,
             display:"flex", alignItems:"center", justifyContent:"center", fontSize:96 }}>
             🔢
@@ -661,7 +661,7 @@ export default function HospitalPage() {
         <div style={{ marginTop:72, width:210, height:210, borderRadius:"50%",
           background:"white", border:`4px solid ${SKY}`,
           display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
-          boxShadow:`0 4px 12px rgba(14,165,233,0.25)` }}>
+          boxShadow:`0 4px 12px rgba(22,163,74,0.25)` }}>
           <span style={{ fontSize:84, fontWeight:900, color:SKY_DARK, lineHeight:1 }}>{scanSec}</span>
           <span style={{ fontSize:36, color:"#94A3B8" }}>초</span>
         </div>
@@ -728,7 +728,7 @@ export default function HospitalPage() {
           style={{ width:"100%", borderRadius:60, padding:"84px 0", border:`2.5px dashed ${SKY}`,
             background:"white", cursor:"pointer",
             display:"flex", flexDirection:"column", alignItems:"center", gap:30,
-            boxShadow:"0 2px 8px rgba(14,165,233,0.12)" }}>
+            boxShadow:"0 2px 8px rgba(22,163,74,0.12)" }}>
           <div style={{ width:168, height:168, borderRadius:42, background:SKY_LIGHT,
             display:"flex", alignItems:"center", justifyContent:"center", fontSize:84 }}>
             💳
@@ -776,7 +776,7 @@ export default function HospitalPage() {
                 width:240, height:150, borderRadius:18,
                 background:`linear-gradient(135deg, ${SKY_DARKER}, ${SKY})`,
                 border:"1px solid rgba(255,255,255,0.3)",
-                boxShadow:"0 4px 12px rgba(2,132,199,0.4)",
+                boxShadow:"0 4px 12px rgba(21,128,61,0.4)",
                 display:"flex", alignItems:"center", justifyContent:"center",
                 position:"absolute",
                 animation: cardPhase === "insert" ? "cardInsert 0.8s ease-in-out forwards" :
