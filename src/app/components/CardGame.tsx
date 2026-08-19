@@ -206,7 +206,7 @@ export default function GamePage() {
   // 홈 화면
   if (gameState === "home") {
     return (
-      <div style={{ height: "100dvh", overflowY: "auto", background: THEME.bg, fontFamily: '"Pretendard", -apple-system, system-ui, sans-serif' }}>
+      <div style={{ height: "100%", overflowY: "auto", background: THEME.bg, fontFamily: '"Pretendard", -apple-system, system-ui, sans-serif' }}>
         <style>{`@keyframes sheetIn { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }`}</style>
 
         <div style={{ padding: "40px 40px 56px", display: "flex", flexDirection: "column", gap: 12 }}>
@@ -271,7 +271,7 @@ export default function GamePage() {
   const pct = Math.round((matchedPairs / config.pairs) * 100);
 
   return (
-    <div style={{ height: "100dvh", display: "flex", flexDirection: "column", background: THEME.bg, fontFamily: '"Pretendard", -apple-system, system-ui, sans-serif', WebkitFontSmoothing: 'antialiased' }}>
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", background: THEME.bg, fontFamily: '"Pretendard", -apple-system, system-ui, sans-serif', WebkitFontSmoothing: 'antialiased' }}>
 
       {/* 상단 타이틀 */}
       <div style={{ padding: "16px 24px 8px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>

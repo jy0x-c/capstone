@@ -186,11 +186,11 @@ function StepHeader({ scene, onHome }: { scene: Scene; onHome: () => void }) {
   const idx = KIOSK_STEPS.findIndex((s) => s.id === cur);
   return (
     <header className="khead">
-      <button className="khead-logo" onClick={onHome} aria-label="처음으로">
+      <button className="khead-logo" onClick={onHome} aria-label="홈으로">
         <span className="khead-logo-mark">B</span>
         <span className="khead-logo-text">
           <span className="khead-logo-brand">버거ONE</span>
-          <span className="khead-logo-sub">처음으로</span>
+          <span className="khead-logo-sub">🏠 홈으로</span>
         </span>
       </button>
       <ol className="kstep">
@@ -236,8 +236,8 @@ function AccessFooter({
         <span>큰글씨<br /><small>{scaleLabel}</small></span>
       </button>
       <button className="kfoot-btn" onClick={onHome}>
-        <span className="kfoot-ico">⌂</span>
-        <span>처음으로</span>
+        <span className="kfoot-ico">🏠</span>
+        <span>홈으로</span>
       </button>
     </footer>
   );
@@ -277,7 +277,7 @@ function IdleWarningModal({
         <h2>계속 주문하시겠어요?</h2>
         <p>잠시 사용이 없으셨어요.<br /><b className="kmodal-count">{secondsLeft}초</b> 뒤 처음으로 돌아갑니다.</p>
         <div className="kmodal-btns">
-          <button className="big-btn big-btn-ghost" onClick={onReset}>처음으로</button>
+          <button className="big-btn big-btn-ghost" onClick={onReset}>🏠 홈으로</button>
           <button className="big-btn big-btn-success" onClick={onContinue}>계속 주문하기</button>
         </div>
       </div>

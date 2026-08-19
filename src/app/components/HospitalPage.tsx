@@ -268,7 +268,7 @@ export default function HospitalPage() {
 
   // ── 메인 ──────────────────────────────────────────
   if (screen === "main") return (
-    <div style={{ height:"100dvh", display:"flex", flexDirection:"column", overflow:"hidden",
+    <div style={{ height:"100%", display:"flex", flexDirection:"column", overflow:"hidden",
       background:`linear-gradient(180deg, ${SKY_LIGHT} 0%, #f0f9ff 100%)` }}>
 
       {/* 헤더 */}
@@ -336,7 +336,7 @@ export default function HospitalPage() {
 
   // ── 번호 입력 (접수/수납 공용) ─────────────────────
   if (screen === "input") return (
-    <div style={{ height:"100dvh", display:"flex", flexDirection:"column", overflow:"hidden", background:SKY_LIGHT }}>
+    <div style={{ height:"100%", display:"flex", flexDirection:"column", overflow:"hidden", background:SKY_LIGHT }}>
       <HospitalHeader onHome={goHome} onAppHome={()=>navigate("/")}/>
 
       <div style={{ flex:1, overflowY:"auto", padding:"48px" }}>
@@ -428,7 +428,7 @@ export default function HospitalPage() {
 
   // ── 진료실 선택 ────────────────────────────────────
   if (screen === "rec_clinic") return (
-    <div style={{ height:"100dvh", display:"flex", flexDirection:"column", overflow:"hidden", background:SKY_LIGHT }}>
+    <div style={{ height:"100%", display:"flex", flexDirection:"column", overflow:"hidden", background:SKY_LIGHT }}>
       <HospitalHeader onHome={goHome} onAppHome={()=>navigate("/")}/>
       <div style={{ flex:1, overflowY:"auto", padding:"60px 48px" }}>
         <div style={{ textAlign:"center", marginBottom:72 }}>
@@ -481,7 +481,7 @@ export default function HospitalPage() {
 
   // ── 접수 완료 (접수증) ────────────────────────────
   if (screen === "rec_done") return (
-    <div style={{ height:"100dvh", display:"flex", flexDirection:"column", overflow:"hidden", background:SKY_LIGHT }}>
+    <div style={{ height:"100%", display:"flex", flexDirection:"column", overflow:"hidden", background:SKY_LIGHT }}>
       <HospitalHeader onHome={goHome} onAppHome={()=>navigate("/")}/>
       <div style={{ flex:1, overflowY:"auto", padding:"48px" }}>
         {/* 완료 메시지 */}
@@ -570,7 +570,7 @@ export default function HospitalPage() {
 
   // ── 수납 시작 ──────────────────────────────────────
   if (screen === "pay_start") return (
-    <div style={{ height:"100dvh", display:"flex", flexDirection:"column", overflow:"hidden", background:SKY_LIGHT }}>
+    <div style={{ height:"100%", display:"flex", flexDirection:"column", overflow:"hidden", background:SKY_LIGHT }}>
       <HospitalHeader onHome={goHome} onAppHome={()=>navigate("/")}/>
       <div style={{ flex:1, overflowY:"auto", padding:"72px 48px" }}>
         <div style={{ textAlign:"center", marginBottom:84 }}>
@@ -621,7 +621,7 @@ export default function HospitalPage() {
 
   // ── 바코드 스캔 ────────────────────────────────────
   if (screen === "pay_barcode") return (
-    <div style={{ height:"100dvh", display:"flex", flexDirection:"column", overflow:"hidden", background:SKY_LIGHT }}>
+    <div style={{ height:"100%", display:"flex", flexDirection:"column", overflow:"hidden", background:SKY_LIGHT }}>
       <HospitalHeader onHome={goHome} onAppHome={()=>navigate("/")}/>
       <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center",
         justifyContent:"center", padding:"72px" }}>
@@ -682,7 +682,7 @@ export default function HospitalPage() {
 
   // ── 결제 정보 확인 ─────────────────────────────────
   if (screen === "pay_info") return (
-    <div style={{ height:"100dvh", display:"flex", flexDirection:"column", overflow:"hidden", background:SKY_LIGHT }}>
+    <div style={{ height:"100%", display:"flex", flexDirection:"column", overflow:"hidden", background:SKY_LIGHT }}>
       <HospitalHeader onHome={goHome} onAppHome={()=>navigate("/")}/>
 
       <div style={{ flex:1, overflowY:"auto", padding:"48px" }}>
@@ -744,7 +744,7 @@ export default function HospitalPage() {
 
   // ── 카드 결제 모달 ────────────────────────────────
   if (screen === "pay_card") return (
-    <div style={{ height:"100dvh", display:"flex", flexDirection:"column", overflow:"hidden",
+    <div style={{ height:"100%", display:"flex", flexDirection:"column", overflow:"hidden",
       background:"rgba(0,0,0,0.55)" }}>
       <HospitalHeader onHome={goHome} onAppHome={()=>navigate("/")}/>
 
@@ -840,7 +840,7 @@ export default function HospitalPage() {
 
   // ── 처방전 출력 중 ─────────────────────────────────
   if (screen === "pay_print") return (
-    <div style={{ height:"100dvh", display:"flex", flexDirection:"column", overflow:"hidden",
+    <div style={{ height:"100%", display:"flex", flexDirection:"column", overflow:"hidden",
       background:SKY_LIGHT }}>
       <HospitalHeader onHome={goHome} onAppHome={()=>navigate("/")}/>
       <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center",
@@ -882,7 +882,7 @@ export default function HospitalPage() {
 
   // ── 완료 ───────────────────────────────────────────
   if (screen === "pay_done") return (
-    <div style={{ height:"100dvh", display:"flex", flexDirection:"column", overflow:"hidden",
+    <div style={{ height:"100%", display:"flex", flexDirection:"column", overflow:"hidden",
       background:SKY_LIGHT }}>
       <HospitalHeader onHome={goHome} onAppHome={()=>navigate("/")}/>
       <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center",

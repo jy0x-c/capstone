@@ -224,7 +224,7 @@ export default function ChosungGame() {
   // 홈 화면
   if (gameState === "home") {
     return (
-      <div style={{ height: "100dvh", overflowY: "auto", background: THEME.bg, fontFamily: '"Pretendard", -apple-system, system-ui' }}>
+      <div style={{ height: "100%", overflowY: "auto", background: THEME.bg, fontFamily: '"Pretendard", -apple-system, system-ui' }}>
         <div style={{ padding: "40px 40px 56px", display: "flex", flexDirection: "column", gap: 12 }}>
           <button onClick={() => navigate("/game")} style={{ alignSelf: "flex-start", background: THEME.chipBg, color: THEME.ink, fontWeight: 700, padding: "8px 16px", borderRadius: 99, fontSize: 21, border: "none", cursor: "pointer" }}>← 뒤로가기</button>
           <div>
@@ -285,7 +285,7 @@ export default function ChosungGame() {
 
   // 게임 화면
   return (
-    <div style={{ height: "100dvh", display: "flex", flexDirection: "column", background: THEME.bg, fontFamily: '"Pretendard", -apple-system, system-ui' }}>
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", background: THEME.bg, fontFamily: '"Pretendard", -apple-system, system-ui' }}>
 
       {/* 헤더 */}
       <div style={{ padding: "24px 40px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>

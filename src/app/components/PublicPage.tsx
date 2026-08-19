@@ -162,13 +162,13 @@ function SkyHeader({ onBack }: { onBack?: () => void }) {
 
       {/* Content */}
       <div className="relative flex items-start gap-3 mt-1 pr-16">
-        <span style={{ fontSize: "28px", lineHeight: 1 }}>📢</span>
+        <span style={{ fontSize: "34px", lineHeight: 1 }}>📢</span>
         <div>
-          <p className="text-gray-900" style={{ fontSize: "19px", fontWeight: "700", lineHeight: 1.3 }}>
+          <p className="text-gray-900" style={{ fontSize: "23px", fontWeight: "700", lineHeight: 1.3 }}>
             발급을 원하시는{" "}
             <span className="text-blue-700 underline underline-offset-2">증명서</span>를 선택하십시오.
           </p>
-          <p className="text-gray-700 mt-1" style={{ fontSize: "13px" }}>
+          <p className="text-gray-700 mt-1" style={{ fontSize: "16px" }}>
             개인정보 보호법에 의거하여 현재 카메라가 작동 중입니다.
           </p>
         </div>
@@ -178,7 +178,7 @@ function SkyHeader({ onBack }: { onBack?: () => void }) {
         <button
           onClick={onBack}
           className="absolute bottom-2 right-2 bg-gray-700 text-white rounded-lg px-3 py-1 active:scale-95 transition-all"
-          style={{ fontSize: "13px" }}
+          style={{ fontSize: "16px" }}
         >
           ← 이전
         </button>
@@ -195,36 +195,36 @@ function GreenBar({ navigate }: { navigate: ReturnType<typeof useNavigate> }) {
     >
       <div className="flex items-center gap-2 flex-wrap">
         {/* Left gray buttons */}
-        <button className="bg-gray-700 hover:bg-gray-600 text-white rounded-lg px-3 py-2 active:scale-95 transition-all" style={{ fontSize: "13px", fontWeight: "600" }}>
+        <button className="bg-gray-700 hover:bg-gray-600 text-white rounded-lg px-3 py-2 active:scale-95 transition-all" style={{ fontSize: "16px", fontWeight: "600" }}>
           설치장소<br />안내
         </button>
-        <button className="bg-gray-700 hover:bg-gray-600 text-white rounded-lg px-3 py-2 active:scale-95 transition-all" style={{ fontSize: "13px", fontWeight: "600" }}>
+        <button className="bg-gray-700 hover:bg-gray-600 text-white rounded-lg px-3 py-2 active:scale-95 transition-all" style={{ fontSize: "16px", fontWeight: "600" }}>
           서비스<br />시간
         </button>
 
         {/* Search */}
-        <button className="flex items-center gap-1 bg-cyan-500 hover:bg-cyan-400 text-white rounded-lg px-4 py-2 active:scale-95 transition-all flex-1" style={{ fontSize: "14px", fontWeight: "700" }}>
-          <Search size={16} />
+        <button className="flex items-center gap-1 bg-cyan-500 hover:bg-cyan-400 text-white rounded-lg px-4 py-2 active:scale-95 transition-all flex-1" style={{ fontSize: "17px", fontWeight: "700" }}>
+          <Search size={20} />
           증명서 검색
         </button>
 
         {/* Zoom */}
-        <button className="bg-yellow-400 hover:bg-yellow-300 text-gray-900 rounded-lg px-3 py-2 active:scale-95 transition-all text-center" style={{ fontSize: "12px", fontWeight: "700" }}>
+        <button className="bg-yellow-400 hover:bg-yellow-300 text-gray-900 rounded-lg px-3 py-2 active:scale-95 transition-all text-center" style={{ fontSize: "15px", fontWeight: "700" }}>
           화면확대<br />(저시력 고객용)
         </button>
 
         {/* Fee info */}
-        <button className="bg-red-600 hover:bg-red-500 text-white rounded-lg px-3 py-2 active:scale-95 transition-all text-center" style={{ fontSize: "12px", fontWeight: "700" }}>
+        <button className="bg-red-600 hover:bg-red-500 text-white rounded-lg px-3 py-2 active:scale-95 transition-all text-center" style={{ fontSize: "15px", fontWeight: "700" }}>
           발급<br />수수료
         </button>
 
         {/* Coin return */}
-        <button className="bg-green-400 hover:bg-green-300 text-green-900 rounded-full w-12 h-12 flex flex-col items-center justify-center active:scale-95 transition-all" style={{ fontSize: "11px", fontWeight: "700", lineHeight: 1.2 }}>
+        <button className="bg-green-400 hover:bg-green-300 text-green-900 rounded-full w-14 h-14 flex flex-col items-center justify-center active:scale-95 transition-all" style={{ fontSize: "14px", fontWeight: "700", lineHeight: 1.2 }}>
           동전<br />반환
         </button>
       </div>
 
-      <p className="text-yellow-300 text-center mt-2" style={{ fontSize: "13px", fontWeight: "600" }}>
+      <p className="text-yellow-300 text-center mt-2" style={{ fontSize: "16px", fontWeight: "600" }}>
         안녕하세요. 무인민원발급기입니다.
       </p>
     </div>
@@ -258,8 +258,8 @@ function GovNumpad({ value, maxLen, onChange }: { value: string; maxLen: number;
 
 const GRADIENT_BG = "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)";
 
-// 1280×800 캔버스를 scale(0.6625)로 축소 → 848×530 시각적 크기
-// 848×1506 PhoneFrame 안에서 위아래 각 ~488px letterbox 여백 생성
+const PUB_SCALE = 1080 / 1280;
+
 function PubPage({ children, bg }: { children: React.ReactNode; bg?: string }) {
   return (
     <div style={{
@@ -280,7 +280,7 @@ function PubPage({ children, bg }: { children: React.ReactNode; bg?: string }) {
         display: "flex",
         flexDirection: "column",
         boxShadow: "0 20px 60px rgba(0,0,0,0.35)",
-        transform: "scale(0.6625)",
+        transform: `scale(${PUB_SCALE})`,
         transformOrigin: "center center",
       }}>
         {children}
@@ -292,6 +292,7 @@ function PubPage({ children, bg }: { children: React.ReactNode; bg?: string }) {
 export default function PublicPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>("main");
+  const [zoomed, setZoomed] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<CategoryItem | null>(null);
   const [selectedDoc, setSelectedDoc] = useState<SubDoc | null>(null);
   const [authMethod, setAuthMethod] = useState<string | null>(null);
@@ -370,6 +371,66 @@ export default function PublicPage() {
 
   const totalFee = selectedDoc ? selectedDoc.fee * quantity : 0;
 
+  // ── MAIN (화면확대 모드) ──────────────────────────────────
+  if (step === "main" && zoomed) {
+    const ACTIVE_CATS = CATEGORIES.filter(c =>
+      ["resident", "family-reg", "land", "national-tax", "health-welfare"].includes(c.id)
+    );
+    const zBtnBase: React.CSSProperties = {
+      borderRadius: 18,
+      border: "none",
+      color: "#fff",
+      fontSize: 44,
+      fontWeight: 900,
+      cursor: "pointer",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      letterSpacing: "0.05em",
+      lineHeight: 1.25,
+      textAlign: "center",
+    };
+    return (
+      <PubPage bg="#f0f0f0">
+        <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "#f0f0f0" }}>
+          {/* Header */}
+          <div style={{ padding: "20px 40px 12px", display: "flex", alignItems: "center", gap: 14, background: "#f0f0f0" }}>
+            <span style={{ fontSize: 40 }}>📢</span>
+            <p style={{ fontSize: 30, fontWeight: 900, color: "#111", margin: 0 }}>
+              발급을 원하시는 증명서를 선택하십시오.
+            </p>
+          </div>
+
+          {/* 2×3 zoomed grid */}
+          <div style={{ flex: 1, margin: "0 24px 20px", display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "repeat(3, 1fr)", gap: 16 }}>
+            {ACTIVE_CATS.map((cat) => (
+              <button
+                key={cat.id}
+                style={{ ...zBtnBase, background: "#1a1a1a" }}
+                onClick={() => { setZoomed(false); handleCategoryTap(cat); }}
+                onMouseDown={(e) => (e.currentTarget.style.transform = "scale(0.97)")}
+                onMouseUp={(e) => (e.currentTarget.style.transform = "scale(1)")}
+                onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
+              >
+                <span style={{ whiteSpace: "pre-line" }}>{cat.name}</span>
+                <span style={{ fontSize: 22, fontWeight: 700, color: "#f5c842" }}>{cat.fee}</span>
+              </button>
+            ))}
+            {/* 취소 */}
+            <button
+              style={{ ...zBtnBase, background: "#2d7d2d", letterSpacing: "0.25em" }}
+              onClick={() => setZoomed(false)}
+            >
+              취 소
+            </button>
+          </div>
+        </div>
+      </PubPage>
+    );
+  }
+
   // ── MAIN ─────────────────────────────────────────────────
   if (step === "main") {
     const ACTIVE_IDS = new Set(["resident", "family-reg", "land", "national-tax", "health-welfare"]);
@@ -397,11 +458,11 @@ export default function PublicPage() {
           <div style={{ padding: "22px 40px 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, background: "#f0f0f0" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
               <span style={{ fontSize: 44 }}>📢</span>
-              <p style={{ fontSize: 32, fontWeight: 900, color: "#111", margin: 0 }}>
+              <p style={{ fontSize: 38, fontWeight: 900, color: "#111", margin: 0 }}>
                 발급을 원하시는 증명서를 선택하십시오.
               </p>
             </div>
-            <p style={{ fontSize: 15, color: "#555", margin: 0 }}>
+            <p style={{ fontSize: 18, color: "#555", margin: 0 }}>
               현재 버전에서는 일부 기능만 사용 가능합니다.
             </p>
           </div>
@@ -418,11 +479,11 @@ export default function PublicPage() {
                   onMouseUp={(e) => ACTIVE_IDS.has(cat.id) && (e.currentTarget.style.transform = "scale(1)")}
                   onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
                 >
-                  <span style={{ fontSize: 18, fontWeight: 800, color: "#fff", whiteSpace: "pre-line", lineHeight: 1.35 }}>
+                  <span style={{ fontSize: 22, fontWeight: 800, color: "#fff", whiteSpace: "pre-line", lineHeight: 1.35 }}>
                     {cat.name}
                   </span>
                   <span style={{
-                    fontSize: 14, fontWeight: 700, textAlign: "right",
+                    fontSize: 17, fontWeight: 700, textAlign: "right",
                     color: "#f5c842",
                     whiteSpace: "pre-line",
                     marginTop: 8,
@@ -438,28 +499,28 @@ export default function PublicPage() {
           <div style={{ display: "flex", alignItems: "center", padding: "10px 24px 14px", gap: 12, background: "#f0f0f0" }}>
             {/* Left: green buttons */}
             {["설치장소 안내", "서비스 시간"].map((label) => (
-              <button key={label} style={{ background: "#6abf6a", border: "none", borderRadius: 999, padding: "10px 20px", fontSize: 15, fontWeight: 700, color: "#fff", cursor: "pointer", whiteSpace: "nowrap" }}>
+              <button key={label} style={{ background: "#6abf6a", border: "none", borderRadius: 999, padding: "12px 24px", fontSize: 18, fontWeight: 700, color: "#fff", cursor: "pointer", whiteSpace: "nowrap" }}>
                 {label}
               </button>
             ))}
 
             {/* Center: 화면확대 */}
             <div style={{ flex: 1, display: "flex", justifyContent: "center" }}>
-              <button style={{ background: "#f5e96a", border: "none", borderRadius: 16, padding: "12px 36px", fontSize: 20, fontWeight: 900, color: "#333", cursor: "pointer", textAlign: "center", lineHeight: 1.3 }}>
-                화면확대<br /><span style={{ fontSize: 13, fontWeight: 600 }}>(저시력 고객용)</span>
+              <button onClick={() => setZoomed(true)} style={{ background: "#f5e96a", border: "none", borderRadius: 16, padding: "14px 40px", fontSize: 24, fontWeight: 900, color: "#333", cursor: "pointer", textAlign: "center", lineHeight: 1.3 }}>
+                화면확대<br /><span style={{ fontSize: 16, fontWeight: 600 }}>(저시력 고객용)</span>
               </button>
             </div>
 
             {/* Right: pink buttons */}
             {["발급수수료", "동전반환"].map((label) => (
-              <button key={label} style={{ background: "#e8827a", border: "none", borderRadius: 999, padding: "10px 20px", fontSize: 15, fontWeight: 700, color: "#fff", cursor: "pointer", whiteSpace: "nowrap" }}>
+              <button key={label} style={{ background: "#e8827a", border: "none", borderRadius: 999, padding: "12px 24px", fontSize: 18, fontWeight: 700, color: "#fff", cursor: "pointer", whiteSpace: "nowrap" }}>
                 {label}
               </button>
             ))}
 
             {/* Home */}
-            <button onClick={() => navigate("/")} style={{ background: "#555", border: "none", borderRadius: 999, padding: "10px 18px", fontSize: 14, fontWeight: 600, color: "#fff", cursor: "pointer" }}>
-              홈으로
+            <button onClick={() => navigate("/")} style={{ background: "#555", border: "none", borderRadius: 999, padding: "16px 30px", fontSize: 30, fontWeight: 700, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 10 }}>
+              <span style={{ fontSize: 32 }}>🏠</span> 홈으로
             </button>
           </div>
         </div>

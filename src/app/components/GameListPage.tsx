@@ -43,7 +43,7 @@ export default function GameListPage() {
   const navigate = useNavigate();
 
   return (
-    <div style={{ height: "100dvh", overflowY: "auto", overflowX: "hidden", background: "linear-gradient(180deg, #FFF1E8 0%, #FFE5D9 100%)", fontFamily: '"Pretendard", -apple-system, system-ui, sans-serif' }}>
+    <div style={{ height: "100%", overflowY: "auto", overflowX: "hidden", background: "linear-gradient(180deg, #FFF1E8 0%, #FFE5D9 100%)", fontFamily: '"Pretendard", -apple-system, system-ui, sans-serif' }}>
 
       {/* 헤더 */}
       <div style={{ padding: "40px 40px 24px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>

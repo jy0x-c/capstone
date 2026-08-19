@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { createHashRouter } from "react-router";
 import PhoneFrame from "./components/PhoneFrame";
 import Home from "./components/Home";
 import CafePage from "./components/CafePage";
@@ -18,14 +18,12 @@ import BlurryGame from "./components/BlurryGame";
 import ColorGame from "./components/ColorGame";
 
 
-export const router = createBrowserRouter([
+export const router = createHashRouter([
   {
     Component: PhoneFrame,
     children: [
       { path: "/", Component: Home },
       { path: "/cafe", Component: CafePage },
-      { path: "/bank", Component: BankPage },
-      { path: "/public", Component: PublicPage },
       { path: "/ktx", Component: KTXPage },
       { path: "/bus", Component: BusPage },
       { path: "/lotteria", Component: LotteriaPage },
@@ -37,10 +35,9 @@ export const router = createBrowserRouter([
       { path: "/game/partial", Component: PictureGame },
       { path: "/game/blurry", Component: BlurryGame },
       { path: "/game/color", Component: ColorGame },
+      { path: "/table-order", Component: TableOrderPage },
+      { path: "/bank", Component: BankPage },
+      { path: "/public", Component: PublicPage },
     ],
-  },
-  {
-    path: "/table-order",
-    Component: TableOrderPage,
   },
 ]);

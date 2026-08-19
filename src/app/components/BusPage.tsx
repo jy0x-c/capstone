@@ -178,7 +178,7 @@ function CardProcessingScreen({onDone}:{onDone:()=>void}){
   const [phase,setPhase]=useState<"swipe"|"notice">("swipe");
   useEffect(()=>{const t1=setTimeout(()=>setPhase("notice"),1600);const t2=setTimeout(()=>onDone(),3200);return()=>{clearTimeout(t1);clearTimeout(t2);};},[onDone]);
   return(
-    <div className="min-h-svh bg-white flex flex-col items-center justify-center gap-8 px-8">
+    <div className="bg-white flex flex-col items-center justify-center gap-8 px-8" style={{height:"100%"}}>
       {phase==="swipe"?(<>
         <div style={{animation:"cardBounce .8s ease-in-out infinite alternate",fontSize:"182px"}}>💳</div>
         <p className="text-gray-500 font-semibold text-center" style={{fontSize:"34px"}}>카드를 인식하는 중입니다…</p>
@@ -199,7 +199,7 @@ function CardProcessingScreen({onDone}:{onDone:()=>void}){
 function EasyProcessingScreen({provider,onDone}:{provider:typeof EASY_PAY_OPTIONS[number];onDone:()=>void}){
   useEffect(()=>{const t=setTimeout(()=>onDone(),2400);return()=>clearTimeout(t);},[onDone]);
   return(
-    <div className="min-h-svh bg-white flex flex-col items-center justify-center gap-8 px-8">
+    <div className="bg-white flex flex-col items-center justify-center gap-8 px-8" style={{height:"100%"}}>
       <div className="text-center space-y-2">
         <p className="font-bold text-gray-800" style={{fontSize:"42px"}}>{provider.label}</p>
         <p className="font-bold text-gray-800" style={{fontSize:"38px"}}>연습용 키오스크입니다.</p>
@@ -419,7 +419,7 @@ export default function BusPage(){
   function renderTerminalSearch(mode:"dep"|"arr"){
     const list=filteredTerminals(mode==="dep"?arrival:departure);
     return(
-      <div className="min-h-svh bg-white flex flex-col">
+      <div className="bg-white flex flex-col" style={{height:"100%"}}>
         <div className="flex items-center px-4 py-4 border-b border-gray-100">
           <button onClick={()=>mode==="dep"?navigate("/"):setScreen("dep_search")} className="text-gray-700 mr-3"><ArrowLeft size={48}/></button>
           <h1 className="flex-1 text-center font-bold text-gray-900" style={{fontSize:"34px"}}>{mode==="dep"?"출발지 검색":"도착지 검색"}</h1>
@@ -496,7 +496,7 @@ export default function BusPage(){
     const travelDay=DAYS_KO[new Date(y,m-1,d).getDay()];
 
     return(
-      <div className="min-h-svh bg-white flex flex-col">
+      <div className="bg-white flex flex-col" style={{height:"100%"}}>
         <div className="flex items-center px-4 py-4 border-b border-gray-100">
           <button onClick={()=>setScreen("arr_search")} className="text-gray-700 mr-3"><ArrowLeft size={48}/></button>
           <h1 className="flex-1 text-center font-bold text-gray-900" style={{fontSize:"34px"}}>일정 선택</h1>
@@ -595,7 +595,7 @@ export default function BusPage(){
   if(screen==="results"){
     const headerTitle=isReturn?"귀가편 배차 조회":"배차 조회";
     return(
-      <div style={{height:"100svh",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
+      <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
         {/* 헤더 */}
         <div style={{display:"flex",alignItems:"center",padding:"16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
           <button onClick={()=>{
@@ -647,7 +647,7 @@ export default function BusPage(){
         </div>
 
         {/* 배차 목록 */}
-        <div style={{flex:1,overflowY:"auto",padding:"12px 16px 80px"}}>
+        <div style={{flex:1,overflowY:"auto",padding:"12px 16px"}}>
           <div style={{display:"flex",flexDirection:"column",gap:12}}>
             {trips.map(trip=>(
               <button key={trip.id}
@@ -684,7 +684,7 @@ export default function BusPage(){
           </div>
         </div>
 
-        <div style={{position:"fixed",bottom:0,left:0,right:0,background:"white",borderTop:"1px solid #f0f0f0",padding:"10px 16px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+        <div style={{background:"white",borderTop:"1px solid #f0f0f0",padding:"10px 16px",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}>
           <p style={{fontSize:"28px",color:"#aaa",lineHeight:1.6,flex:1}}>
             소요 시간은 교통상황에 따라 달라질 수 있습니다.<br/>
             요금정보는 ⓘ를 선택하셔서 확인하실 수 있습니다.
@@ -725,7 +725,7 @@ export default function BusPage(){
     };
 
     return(
-      <div style={{height:"100svh",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
+      <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
         <div style={{display:"flex",alignItems:"center",padding:"16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
           <button onClick={()=>setScreen("results")} style={{background:"none",border:"none",cursor:"pointer",marginRight:12,color:"#333",padding:0}}><ArrowLeft size={48}/></button>
           <h1 style={{flex:1,textAlign:"center",fontWeight:"700",fontSize:"34px",color:"#111",margin:0}}>
@@ -893,7 +893,7 @@ export default function BusPage(){
 
     return(
       // h-svh + overflow:hidden → 내용은 내부 스크롤, 결제 바는 항상 하단 고정
-      <div style={{height:"100svh",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
+      <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
 
         {/* 헤더 — 고정 */}
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",
@@ -965,7 +965,7 @@ export default function BusPage(){
     const outNums=selectedSeats.map(s=>String(s.seatNum).padStart(2,"0")+"번").join(", ");
     const retNums=returnSeats.map(s=>String(s.seatNum).padStart(2,"0")+"번").join(", ");
     return(
-      <div style={{height:"100svh",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
+      <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
         <div style={{display:"flex",alignItems:"center",padding:"16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
           <button onClick={()=>setScreen("booking_summary")} style={{color:"#333",marginRight:12,background:"none",border:"none",cursor:"pointer"}}><ArrowLeft size={48}/></button>
           <h1 style={{flex:1,textAlign:"center",fontWeight:"700",fontSize:"34px",color:"#111",margin:0}}>결제 수단 선택</h1>
@@ -1020,7 +1020,7 @@ export default function BusPage(){
 
   if(screen==="easy_select"){
     return(
-      <div style={{height:"100svh",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
+      <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
         <div style={{display:"flex",alignItems:"center",padding:"16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
           <button onClick={()=>setScreen("payment")} style={{color:"#333",marginRight:12,background:"none",border:"none",cursor:"pointer"}}><ArrowLeft size={48}/></button>
           <h1 style={{flex:1,textAlign:"center",fontWeight:"700",fontSize:"34px",color:"#111",margin:0}}>간편 결제 선택</h1>
@@ -1050,7 +1050,7 @@ export default function BusPage(){
     const retNums=returnSeats.map(s=>String(s.seatNum).padStart(2,"0")+"번").join(", ");
     return(
       // h-svh + overflow:hidden → 티켓 내용 내부 스크롤, 버튼은 항상 하단 고정
-      <div style={{height:"100svh",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
+      <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
 
         {/* 헤더 — 고정 */}
         <div style={{padding:"16px",borderBottom:"1px solid #f0f0f0",textAlign:"center",flexShrink:0}}>

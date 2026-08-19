@@ -183,7 +183,7 @@ export default function KTXPage() {
   }
 
   return (
-    <div style={{ height:"100svh", display:"flex", flexDirection:"column", overflow:"hidden",
+    <div style={{ height:"100%", display:"flex", flexDirection:"column", overflow:"hidden",
       background:"linear-gradient(180deg,#dff2ff 0%,#f7fbff 100%)" }}>
 
       {/* ── 헤더 ── */}

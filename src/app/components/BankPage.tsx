@@ -21,6 +21,8 @@ const MOCK_BALANCE = 1245300;
 // ATM canvas: 1280×800 → scale(848/1280 ≈ 0.6625) → 848×530 visually
 // Top/bottom letterbox: (1506−530)/2 ≈ 488px each, filled with the same gradient
 function AtmPage({ children, onHome }: { children: React.ReactNode; onHome?: () => void }) {
+  const atmScale = 1080 / 1280;
+
   return (
     <div style={{
       width: "100%",
@@ -32,7 +34,7 @@ function AtmPage({ children, onHome }: { children: React.ReactNode; onHome?: () 
       position: "relative",
       overflow: "hidden",
     }}>
-      <div className="atm-screen" style={{ transform: "scale(0.6625)", transformOrigin: "center center" }}>
+      <div className="atm-screen" style={{ transform: `scale(${atmScale})`, transformOrigin: "center center" }}>
         <header className="atm-header">
           <div className="slogan-slot">
             <img src="/jb-logo-kr.jpg" alt="JB금융그룹" style={{ height: "100%", width: "100%", objectFit: "contain" }} />
@@ -48,8 +50,9 @@ function AtmPage({ children, onHome }: { children: React.ReactNode; onHome?: () 
           position: "absolute", bottom: "16px",
           background: "rgba(40,60,100,0.12)", color: "#2a3a55",
           border: "1px solid rgba(40,60,100,0.25)", borderRadius: "8px",
-          padding: "7px 24px", fontSize: "13px", fontWeight: 600, cursor: "pointer",
-        }}>← 홈으로</button>
+          padding: "12px 32px", fontSize: "28px", fontWeight: 700, cursor: "pointer",
+          display: "flex", alignItems: "center", gap: "10px",
+        }}><span style={{ fontSize: "30px" }}>🏠</span> 홈으로</button>
       )}
     </div>
   );
@@ -150,6 +153,7 @@ export default function BankPage() {
   const [transferBank, setTransferBank] = useState("");
   const [transferAccount, setTransferAccount] = useState("");
   const [transferAmount, setTransferAmount] = useState(0);
+  const [zoomed, setZoomed] = useState(false);
 
   const reset = () => {
     setStep("main"); setService(null); setPin("");
@@ -182,6 +186,69 @@ export default function BankPage() {
     if (transferAccount.length < 14) setTransferAccount(p => p + d);
   };
 
+  // ── MAIN (화면확대 모드) ──────────────────────────────────────────────────────
+  if (step === "main" && zoomed) {
+    const notReady = () => alert("해당 업무는 준비 중입니다");
+    const activeStyle: React.CSSProperties = {
+      background: "linear-gradient(to bottom, #5a8fe0, #2856c8, #1a3d9a)",
+      border: "3px solid rgba(255,255,255,0.35)",
+      color: "#fff",
+      borderRadius: 20,
+      fontSize: 56,
+      fontWeight: 800,
+      letterSpacing: "0.18em",
+      cursor: "pointer",
+      fontFamily: "inherit",
+      boxShadow: "0 6px 18px rgba(30,60,160,0.35), 0 2px 0 rgba(255,255,255,0.25) inset",
+    };
+    const inactiveStyle: React.CSSProperties = {
+      background: "linear-gradient(to bottom, #d0dcf0, #b0c4e0)",
+      border: "3px solid rgba(150,175,210,0.5)",
+      color: "#fff",
+      borderRadius: 20,
+      fontSize: 56,
+      fontWeight: 800,
+      letterSpacing: "0.18em",
+      cursor: "default",
+      fontFamily: "inherit",
+      boxShadow: "0 4px 12px rgba(100,130,180,0.2)",
+    };
+    const cancelStyle: React.CSSProperties = {
+      background: "linear-gradient(to bottom, #e07040, #c04820, #8c2810)",
+      border: "3px solid rgba(255,255,255,0.3)",
+      color: "#fff",
+      borderRadius: 20,
+      fontSize: 56,
+      fontWeight: 800,
+      letterSpacing: "0.25em",
+      cursor: "pointer",
+      fontFamily: "inherit",
+      boxShadow: "0 6px 18px rgba(160,60,20,0.35), 0 2px 0 rgba(255,255,255,0.2) inset",
+    };
+    return (
+      <AtmPage>
+        <div style={{
+          position: "absolute",
+          top: 110, left: 0, right: 0, bottom: 0,
+          padding: "24px 32px",
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          gridTemplateRows: "repeat(4, 1fr)",
+          gap: "20px",
+        }}>
+          <button style={activeStyle} onClick={() => selectService("withdrawal")}>예 금 인 출</button>
+          <button style={inactiveStyle} onClick={notReady}>신 용 카 드</button>
+          <button style={activeStyle} onClick={() => selectService("balance")}>예 금 조 회</button>
+          <button style={activeStyle} onClick={() => selectService("passbook")}>통 장 정 리</button>
+          <button style={activeStyle} onClick={() => selectService("transfer")}>계 좌 이 체</button>
+          <button style={inactiveStyle} onClick={notReady}>무통장입금</button>
+          <button style={activeStyle} onClick={() => selectService("deposit")}>입　　　금</button>
+          <button style={cancelStyle} onClick={() => setZoomed(false)}>취　　　소</button>
+        </div>
+      </AtmPage>
+    );
+  }
+
   // ── MAIN ─────────────────────────────────────────────────────────────────────
   if (step === "main") {
     const notReady = () => alert("해당 업무는 준비 중입니다");
@@ -209,7 +276,7 @@ export default function BankPage() {
                 <div>5만/1만 입금가능</div>
               </div>
             </div>
-            <button className="btn-zoom" type="button">
+            <button className="btn-zoom" type="button" onClick={() => setZoomed(true)}>
               <span className="zoom-icon">+</span>
               <span className="label-stack">
                 <span>화면확대</span>
@@ -457,9 +524,10 @@ export default function BankPage() {
             width: 500, height: 88, borderRadius: 999,
             background: "linear-gradient(to bottom, #4ade80, #16a34a, #166534)",
             border: "2px solid rgba(255,255,255,0.4)",
-            color: "#fff", fontSize: 40, fontWeight: 700,
+            color: "#fff", fontSize: 48, fontWeight: 700,
             cursor: "pointer", fontFamily: "inherit",
-          }}>처음으로 돌아가기</button>
+            display: "flex", alignItems: "center", justifyContent: "center", gap: 12,
+          }}><span style={{ fontSize: 52 }}>🏠</span> 홈으로</button>
         </div>
       </AtmPage>
     );
@@ -724,9 +792,10 @@ export default function BankPage() {
             width: 500, height: 86, borderRadius: 999,
             background: "linear-gradient(to bottom, #4ade80, #16a34a, #166534)",
             border: "2px solid rgba(255,255,255,0.4)",
-            color: "#fff", fontSize: 38, fontWeight: 700,
+            color: "#fff", fontSize: 46, fontWeight: 700,
             cursor: "pointer", fontFamily: "inherit",
-          }}>처음으로 돌아가기</button>
+            display: "flex", alignItems: "center", justifyContent: "center", gap: 12,
+          }}><span style={{ fontSize: 50 }}>🏠</span> 홈으로</button>
         </div>
       </AtmPage>
     );

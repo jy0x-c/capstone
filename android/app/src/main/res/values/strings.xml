@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">키오스크 연습앱</string>
+    <string name="title_activity_main">키오스크 연습앱</string>
+    <string name="package_name">com.capstone.kiosk</string>
+    <string name="custom_url_scheme">com.capstone.kiosk</string>
+</resources>
