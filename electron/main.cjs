@@ -1,5 +1,10 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, net, protocol } = require('electron');
 const path = require('path');
+const fs = require('fs');
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { secure: true, standard: true, supportFetchAPI: true, stream: true } }
+]);
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -15,11 +20,26 @@ function createWindow() {
   if (isDev) {
     win.loadURL('http://localhost:5173');
   } else {
-    win.loadFile(path.join(__dirname, '../dist/index.html'));
+    win.loadURL('app://localhost/');
   }
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  const distPath = path.join(__dirname, '../dist');
+
+  protocol.handle('app', (request) => {
+    const { pathname } = new URL(request.url);
+    let filePath = path.join(distPath, pathname);
+
+    if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      filePath = path.join(distPath, 'index.html');
+    }
+
+    return net.fetch(`file://${filePath}`);
+  });
+
+  createWindow();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
