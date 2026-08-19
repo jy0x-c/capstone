@@ -20,10 +20,15 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --legacy-peer-deps
+
+      - name: Build web app
+        run: npm run build
 
       - name: Build EXE
-        run: npm run electron:build
+        run: npx electron-builder --win --x64
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload EXE installer
         uses: actions/upload-artifact@v4
