@@ -56,8 +56,6 @@ npm install
 npm run dev
 ```
 
-> 화면 비율은 **1080×1920 세로형** 기준으로 설계되어 있습니다.  
-> 브라우저 DevTools에서 모바일 세로 뷰로 확인하는 것을 권장합니다.
 
 ---
 
@@ -68,15 +66,6 @@ npm run dev
 npm run build
 # 결과물: dist/
 ```
-
-### Android APK
-GitHub Actions에서 자동 빌드됩니다.  
-`main` 브랜치에 push하거나 Actions 탭에서 수동 실행(`workflow_dispatch`) 시 APK가 생성됩니다.
-
-- 워크플로우: `.github/workflows/build-apk.yml`
-- 결과물: Actions → 해당 실행 → Artifacts → `kiosk-debug-apk`
-
-> **주의:** 현재 **디버그 서명 빌드**만 지원합니다. 릴리즈 배포 시 키스토어 서명 설정이 추가로 필요합니다.
 
 ### Windows EXE
 GitHub Actions에서 자동 빌드됩니다.
