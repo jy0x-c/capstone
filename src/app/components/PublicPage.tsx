@@ -518,10 +518,7 @@ export default function PublicPage() {
               </button>
             ))}
 
-            {/* Home */}
-            <button onClick={() => navigate("/")} style={{ background: "#555", border: "none", borderRadius: 999, padding: "16px 30px", fontSize: 30, fontWeight: 700, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 10 }}>
-              <span style={{ fontSize: 32 }}>🏠</span> 홈으로
-            </button>
+
           </div>
         </div>
       </PubPage>
@@ -2654,7 +2651,7 @@ export default function PublicPage() {
           </div>
         </div>
 
-        <GreenBar navigate={navigate} />
+        <GreenBar />
       </PubPage>
     );
   }

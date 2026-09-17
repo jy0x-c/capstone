@@ -45,15 +45,7 @@ function AtmPage({ children, onHome }: { children: React.ReactNode; onHome?: () 
         </header>
         {children}
       </div>
-      {onHome && (
-        <button onClick={onHome} style={{
-          position: "absolute", bottom: "16px",
-          background: "rgba(40,60,100,0.12)", color: "#2a3a55",
-          border: "1px solid rgba(40,60,100,0.25)", borderRadius: "8px",
-          padding: "12px 32px", fontSize: "28px", fontWeight: 700, cursor: "pointer",
-          display: "flex", alignItems: "center", gap: "10px",
-        }}><span style={{ fontSize: "30px" }}>🏠</span> 홈으로</button>
-      )}
+
     </div>
   );
 }
@@ -527,7 +519,7 @@ export default function BankPage() {
             color: "#fff", fontSize: 48, fontWeight: 700,
             cursor: "pointer", fontFamily: "inherit",
             display: "flex", alignItems: "center", justifyContent: "center", gap: 12,
-          }}><span style={{ fontSize: 52 }}>🏠</span> 홈으로</button>
+          }}>처음부터</button>
         </div>
       </AtmPage>
     );
@@ -766,7 +758,7 @@ export default function BankPage() {
   // ── COMPLETE ──────────────────────────────────────────────────────────────────
   if (step === "complete") {
     return (
-      <AtmPage onHome={() => navigate("/")}>
+      <AtmPage>
         <div style={{ ...bodyNoCancelBar, justifyContent: "center", alignItems: "center", gap: 18 }}>
           <div style={{
             width: 140, height: 140, borderRadius: "50%",
@@ -795,7 +787,7 @@ export default function BankPage() {
             color: "#fff", fontSize: 46, fontWeight: 700,
             cursor: "pointer", fontFamily: "inherit",
             display: "flex", alignItems: "center", justifyContent: "center", gap: 12,
-          }}><span style={{ fontSize: 50 }}>🏠</span> 홈으로</button>
+          }}>처음부터</button>
         </div>
       </AtmPage>
     );

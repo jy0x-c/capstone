@@ -1153,11 +1153,6 @@ export default function BusPage(){
               background:"#111",color:"white",border:"none",cursor:"pointer"}}>
             다른 편 조회
           </button>
-          <button onClick={()=>navigate("/")}
-            style={{width:"100%",borderRadius:16,padding:"16px 0",fontWeight:"700",fontSize:"34px",
-              background:"#f0f0f0",color:"#555",border:"none",cursor:"pointer"}}>
-            홈으로
-          </button>
         </div>
       </div>
     );

@@ -272,9 +272,8 @@ export default function CafePage() {
 
       {/* ── 메인 헤더 ── */}
       <div style={{ background: Y, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '21px 30px', flexShrink: 0 }}>
-        <button onClick={() => navigate('/')} style={{ background: '#e6a600', color: '#fff', border: 'none', borderRadius: 18, fontSize: 30, padding: '12px 24px', fontWeight: 700, cursor: 'pointer' }}>
-          🏠 처음으로
-        </button>
+        {/* 상단 홈버튼 제거됨 */}
+        <div style={{ width: 140 }}></div> {/* 레이아웃 균형을 위한 빈 공간 */}
         <span style={{ fontSize: 42, fontWeight: 900, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,0.15)' }}>진흥원 카페</span>
         <button style={{ background: '#fff', color: '#333', border: 'none', borderRadius: 18, fontSize: 30, padding: '12px 24px', fontWeight: 600, cursor: 'pointer' }}>
           🌐 언어
@@ -887,8 +886,8 @@ export default function CafePage() {
             <p style={{ fontSize: 36, color: '#999', lineHeight: 1.5, margin: '0 0 72px' }}>
               상품제조가 완료되어 대기번호가 호출되면<br />픽업대로 오시기 바랍니다. 감사합니다.
             </p>
-            <button onClick={() => { resetAll(); navigate('/'); }} style={{ width: '100%', padding: '48px 0', borderRadius: 30, border: 'none', background: Y, color: BK, fontSize: 54, fontWeight: 700, cursor: 'pointer' }}>
-              홈으로
+            <button onClick={() => { resetAll(); }} style={{ width: '100%', padding: '48px 0', borderRadius: 30, border: 'none', background: Y, color: BK, fontSize: 54, fontWeight: 700, cursor: 'pointer' }}>
+              새 주문하기
             </button>
           </div>
         </div>

@@ -186,13 +186,12 @@ function StepHeader({ scene, onHome }: { scene: Scene; onHome: () => void }) {
   const idx = KIOSK_STEPS.findIndex((s) => s.id === cur);
   return (
     <header className="khead">
-      <button className="khead-logo" onClick={onHome} aria-label="홈으로">
+      <div className="khead-logo">
         <span className="khead-logo-mark">B</span>
         <span className="khead-logo-text">
           <span className="khead-logo-brand">버거ONE</span>
-          <span className="khead-logo-sub">🏠 홈으로</span>
         </span>
-      </button>
+      </div>
       <ol className="kstep">
         {KIOSK_STEPS.map((s, i) => {
           const state = i < idx ? "done" : i === idx ? "now" : "todo";
@@ -235,10 +234,7 @@ function AccessFooter({
         <span className="kfoot-ico kfoot-ico-font"><b>가</b></span>
         <span>큰글씨<br /><small>{scaleLabel}</small></span>
       </button>
-      <button className="kfoot-btn" onClick={onHome}>
-        <span className="kfoot-ico">🏠</span>
-        <span>홈으로</span>
-      </button>
+
     </footer>
   );
 }
@@ -277,7 +273,7 @@ function IdleWarningModal({
         <h2>계속 주문하시겠어요?</h2>
         <p>잠시 사용이 없으셨어요.<br /><b className="kmodal-count">{secondsLeft}초</b> 뒤 처음으로 돌아갑니다.</p>
         <div className="kmodal-btns">
-          <button className="big-btn big-btn-ghost" onClick={onReset}>🏠 홈으로</button>
+          <button className="big-btn big-btn-ghost" onClick={onReset}>처음부터</button>
           <button className="big-btn big-btn-success" onClick={onContinue}>계속 주문하기</button>
         </div>
       </div>
@@ -726,12 +722,7 @@ function OptionsScreen({ item, onCancel, onConfirm }: {
 
       <div className="opt-foot">
         <div className="opt-foot-sum">
-          <span>소계</span>
-          <b>{won(lineTotal)}</b>
-        </div>
-        <div className="opt-foot-btns">
-          <button className="big-btn big-btn-ghost" onClick={goBack}>← 이전</button>
-          <button className="big-btn big-btn-primary" onClick={goNext} disabled={!canNext}>
+          <button className="big-btn big-btn-primary" onClick={onClose}>취소</button>  <button className="big-btn big-btn-primary" onClick={goNext} disabled={!canNext}>
             {step + 1 >= total ? "장바구니에 담기" : "다음으로 →"}
           </button>
         </div>
@@ -1038,7 +1029,7 @@ export default function LotteriaPage() {
     <div className="bo-page" style={{ "--font-scale": fontScale } as React.CSSProperties}>
       <ToastStack toasts={toasts} />
 
-      {showHeader && <StepHeader scene={scene} onHome={() => navigate("/")} />}
+      {showHeader && <StepHeader scene={scene} />}
 
       <div className={`kbody ${showHeader ? "has-head" : "no-head"}`}>
         {scene === "welcome" && (
@@ -1091,7 +1082,7 @@ export default function LotteriaPage() {
       {showFooter && (
         <AccessFooter
           onBack={backOf[scene]}
-          onHome={() => navigate("/")}
+          onHome={() => {}}
           fontScale={fontScale}
           onCycleFont={cycleFont}
           onCallStaff={() => { setStaffOpen(true); toast("직원을 호출했습니다", { kind: "success", duration: 5000 }); }}

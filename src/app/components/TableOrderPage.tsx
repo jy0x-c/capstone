@@ -585,12 +585,7 @@ export default function TableOrderPage() {
               주문 내역
             </button>
             <div style={{ display:"flex", gap:14 }}>
-              <button onClick={() => navigate("/")}
-                style={{ background:T.surface, border:`1px solid ${T.line}`, color:T.ink, padding:"0 36px",
-                  height:90, borderRadius:16, fontSize:36, fontWeight:700, cursor:"pointer", fontFamily:"inherit",
-                  display:"flex", alignItems:"center", gap:14 }}>
-                <span style={{ fontSize:38 }}>🏠</span> 홈으로
-              </button>
+              {/* 홈버튼 제거됨 */}
               <button onClick={() => setShowCart(true)}
                 style={{ background:T.accent, color:T.accentInk, padding:"0 36px", height:80,
                   borderRadius:16, fontSize:26, fontWeight:700, cursor:"pointer", border:"none",

@@ -701,10 +701,13 @@ export default function KTXPage() {
                     </span>
                   </div>
 
-                  <button onClick={() => navigate("/")}
+                  <button onClick={() => {
+                    setStep(1);
+                    setSelectedTrain(null);
+                  }}
                     style={{ width:"100%", borderRadius:36, padding:"42px 0", background:"#123c69",
                       color:"white", fontWeight:"700", fontSize:45, border:"none", cursor:"pointer" }}>
-                    홈으로 돌아가기
+                    새로 예매하기
                   </button>
                 </div>
               </div>
