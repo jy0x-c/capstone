@@ -51,16 +51,28 @@ function AtmPage({ children, onHome }: { children: React.ReactNode; onHome?: () 
 }
 
 // Body area below the 110px header — 1280 × 690px coordinate space
-// bottom padding 100px reserves room for the cancel bar (90px)
+// bottom padding 138px reserves room for the cancel bar (128px)
 const body: React.CSSProperties = {
   position: "absolute",
   top: 110, left: 0, right: 0, bottom: 0,
   display: "flex", flexDirection: "column", alignItems: "center",
-  padding: "28px 120px 100px",
+  padding: "28px 120px 138px",
 };
 const bodyNoCancelBar: React.CSSProperties = {
   ...body,
   padding: "28px 120px 28px",
+};
+// PIN screen only: title + hint + 4 dots + 4-row keypad must fit above the 128px cancel bar
+// (available 110+14 → 800−128 = 538px; content ≈ 525px, keypad keys stay 72px / 40px text)
+const pinBody: React.CSSProperties = {
+  ...body,
+  padding: "14px 120px 138px",
+};
+// deposit-insert / passbook-insert have a cancel bar, so keep body's 138px bottom padding
+// (bodyNoCancelBar's 28px let the centered content run under the 128px bar)
+const insertBody: React.CSSProperties = {
+  ...body,
+  justifyContent: "center", alignItems: "center", gap: 28,
 };
 
 function AtmNumpad({ onInput }: { onInput: (d: string) => void }) {
@@ -97,7 +109,7 @@ function AtmCancelBar({
 }) {
   return (
     <div style={{
-      position: "absolute", bottom: 0, left: 0, right: 0, height: 90,
+      position: "absolute", bottom: 0, left: 0, right: 0, height: 128,
       background: "#374151",
       display: "flex", alignItems: "center", justifyContent: "space-between",
       padding: "0 48px", gap: 16,
@@ -105,10 +117,10 @@ function AtmCancelBar({
       <div>
         {onBack && (
           <button onClick={onBack} style={{
-            height: 64, paddingInline: 44, borderRadius: 999,
-            border: "2px solid rgba(255,255,255,0.35)",
-            background: "linear-gradient(to bottom, #9ca3af, #6b7280)",
-            color: "#fff", fontSize: 34, fontWeight: 700,
+            height: 104, paddingInline: 44, borderRadius: 999,
+            border: "3px solid #9ca3af",
+            background: "linear-gradient(to bottom, #ffffff, #e5e7eb)",
+            color: "#111827", fontSize: 36, fontWeight: 800,
             cursor: "pointer", fontFamily: "inherit",
           }}>← 이전</button>
         )}
@@ -116,18 +128,18 @@ function AtmCancelBar({
       <div style={{ display: "flex", gap: 14 }}>
         {onConfirm && (
           <button onClick={onConfirm.onClick} style={{
-            height: 64, paddingInline: 44, borderRadius: 999,
+            height: 104, paddingInline: 44, borderRadius: 999,
             border: "2px solid rgba(255,255,255,0.35)",
             background: "linear-gradient(to bottom, #4ade80, #16a34a, #166534)",
-            color: "#fff", fontSize: 34, fontWeight: 700,
+            color: "#fff", fontSize: 36, fontWeight: 700,
             cursor: "pointer", fontFamily: "inherit",
           }}>{onConfirm.label}</button>
         )}
         <button onClick={onCancel} style={{
-          height: 64, paddingInline: 44, borderRadius: 999,
+          height: 104, paddingInline: 44, borderRadius: 999,
           border: "2px solid rgba(255,255,255,0.35)",
           background: "linear-gradient(to bottom, #fca5a5, #ef4444, #991b1b)",
-          color: "#fff", fontSize: 34, fontWeight: 700,
+          color: "#fff", fontSize: 36, fontWeight: 700,
           cursor: "pointer", fontFamily: "inherit",
         }}>취소 / 카드 반환</button>
       </div>
@@ -153,6 +165,9 @@ export default function BankPage() {
   };
 
   const selectService = (svc: Service) => { setService(svc); setStep("warning"); };
+
+  // ← 이전 from a later step: clear the old 4-digit PIN so it can be entered again
+  const goBackToPin = () => { setPin(""); setStep("pin"); };
 
   const handlePin = (d: string) => {
     if (d === "clear") { setPin(""); return; }
@@ -440,10 +455,10 @@ export default function BankPage() {
   if (step === "pin") {
     return (
       <AtmPage>
-        <div style={body}>
-          <p style={{ fontSize: 52, fontWeight: 800, color: "#1a2a4a", marginBottom: 10 }}>비밀번호를 입력하세요</p>
-          <p style={{ fontSize: 34, color: "#6b7280", marginBottom: 20 }}>4자리 숫자를 눌러주세요</p>
-          <div style={{ display: "flex", gap: 24, marginBottom: 24 }}>
+        <div style={pinBody}>
+          <p style={{ margin: 0, marginBottom: 8, lineHeight: 1.2, fontSize: 52, fontWeight: 800, color: "#1a2a4a" }}>비밀번호를 입력하세요</p>
+          <p style={{ margin: 0, marginBottom: 14, lineHeight: 1.2, fontSize: 34, color: "#6b7280" }}>4자리 숫자를 눌러주세요</p>
+          <div style={{ display: "flex", gap: 24, marginBottom: 18 }}>
             {[0,1,2,3].map(i => (
               <div key={i} style={{
                 width: 64, height: 64, borderRadius: "50%",
@@ -492,7 +507,7 @@ export default function BankPage() {
             💡 다른 금액을 원하시면 직원에게 문의하세요
           </div>
         </div>
-        <AtmCancelBar onCancel={reset} onBack={() => setStep("pin")} />
+        <AtmCancelBar onCancel={reset} onBack={goBackToPin} />
       </AtmPage>
     );
   }
@@ -550,7 +565,7 @@ export default function BankPage() {
             ))}
           </div>
         </div>
-        <AtmCancelBar onCancel={reset} onBack={() => setStep("pin")} />
+        <AtmCancelBar onCancel={reset} onBack={goBackToPin} />
       </AtmPage>
     );
   }
@@ -560,8 +575,8 @@ export default function BankPage() {
     return (
       <AtmPage>
         <div style={body}>
-          <p style={{ fontSize: 48, fontWeight: 800, color: "#1a2a4a", marginBottom: 8, alignSelf: "flex-start" }}>계좌번호를 입력하세요</p>
-          <p style={{ fontSize: 30, color: "#166534", fontWeight: 700, marginBottom: 12, alignSelf: "flex-start" }}>선택된 은행: {transferBank}</p>
+          <p style={{ margin: 0, lineHeight: 1.2, fontSize: 48, fontWeight: 800, color: "#1a2a4a", marginBottom: 8, alignSelf: "flex-start" }}>계좌번호를 입력하세요</p>
+          <p style={{ margin: 0, lineHeight: 1.2, fontSize: 30, color: "#166534", fontWeight: 700, marginBottom: 12, alignSelf: "flex-start" }}>선택된 은행: {transferBank}</p>
           <div style={{
             width: "100%", height: 84, marginBottom: 14,
             background: "#f1f5f9", border: "3px solid #cbd5e1", borderRadius: 12,
@@ -634,7 +649,7 @@ export default function BankPage() {
   if (step === "deposit-insert") {
     return (
       <AtmPage>
-        <div style={{ ...bodyNoCancelBar, justifyContent: "center", alignItems: "center", gap: 28 }}>
+        <div style={insertBody}>
           <div style={{
             width: 180, height: 180, borderRadius: "50%",
             background: "linear-gradient(to bottom, #fed7aa, #f97316)",
@@ -652,7 +667,7 @@ export default function BankPage() {
             cursor: "pointer", fontFamily: "inherit",
           }}>현금 넣기 완료</button>
         </div>
-        <AtmCancelBar onCancel={reset} onBack={() => setStep("pin")} />
+        <AtmCancelBar onCancel={reset} onBack={goBackToPin} />
       </AtmPage>
     );
   }
@@ -661,7 +676,7 @@ export default function BankPage() {
   if (step === "passbook-insert") {
     return (
       <AtmPage>
-        <div style={{ ...bodyNoCancelBar, justifyContent: "center", alignItems: "center", gap: 28 }}>
+        <div style={insertBody}>
           <div style={{
             width: 180, height: 180, borderRadius: "50%",
             background: "linear-gradient(to bottom, #99f6e4, #0d9488)",
@@ -679,7 +694,7 @@ export default function BankPage() {
             cursor: "pointer", fontFamily: "inherit",
           }}>통장 넣기 완료</button>
         </div>
-        <AtmCancelBar onCancel={reset} onBack={() => setStep("pin")} />
+        <AtmCancelBar onCancel={reset} onBack={goBackToPin} />
       </AtmPage>
     );
   }
@@ -733,16 +748,16 @@ export default function BankPage() {
             <button onClick={() => {
               if (service === "withdrawal") setStep("withdrawal-amount");
               else if (service === "transfer") setStep("transfer-amount");
-              else setStep("pin");
+              else goBackToPin();
             }} style={{
-              flex: 1, height: 84, borderRadius: 999,
-              background: "linear-gradient(to bottom, #9ca3af, #6b7280)",
-              border: "2px solid rgba(255,255,255,0.35)",
-              color: "#fff", fontSize: 34, fontWeight: 700,
+              flex: 1, height: 104, borderRadius: 999,
+              background: "linear-gradient(to bottom, #6b7280, #4b5563)",
+              border: "3px solid #374151",
+              color: "#fff", fontSize: 36, fontWeight: 800,
               cursor: "pointer", fontFamily: "inherit",
             }}>← 이전</button>
             <button onClick={() => setStep("complete")} style={{
-              flex: 2, height: 84, borderRadius: 999,
+              flex: 2, height: 104, borderRadius: 999,
               background: "linear-gradient(to bottom, #4ade80, #16a34a, #166534)",
               border: "2px solid rgba(255,255,255,0.4)",
               color: "#fff", fontSize: 38, fontWeight: 700,

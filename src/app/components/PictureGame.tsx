@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import BackButton from "./BackButton";
 import { useNavigate } from "react-router";
 
 type GameState = "home" | "playing" | "feedback" | "roundSuccess" | "roundFail";
@@ -273,7 +274,7 @@ export default function PictureGame() {
   if (gameState === "home") return (
     <div style={{ height:"100%", overflowY:"auto", overflowX:"hidden", background:THEME.bg, fontFamily:'"Pretendard", -apple-system, system-ui' }}>
       <div style={{ padding:"40px 40px 56px", display:"flex", flexDirection:"column", gap:12 }}>
-        <button onClick={() => navigate("/game")} style={{ alignSelf:"flex-start", background:THEME.chipBg, color:THEME.ink, fontWeight:700, padding:"8px 16px", borderRadius:99, fontSize:21, border:"none", cursor:"pointer" }}>← 뒤로가기</button>
+        <BackButton onClick={() => navigate("/game")} style={{ alignSelf: "flex-start" }} />
         <div>
           <div style={{ fontSize:16, fontWeight:700, letterSpacing:"0.18em", color:THEME.sub }}>BRAIN GAME</div>
           <div style={{ fontSize:39, fontWeight:800, color:THEME.ink, marginTop:2 }}>부분 그림 맞추기 🖼️</div>
@@ -310,8 +311,8 @@ export default function PictureGame() {
         <div style={{ fontSize:102 }}>🎉</div>
         <h1 style={{ color:THEME.ink, textAlign:"center", fontWeight:900, fontSize:47, margin:0 }}>완벽해요!</h1>
         <div style={{ display:"flex", gap:12, width:"100%" }}>
-          <button onClick={() => resetRound(level)} style={{ flex:1, height:76, borderRadius:18, border:"none", cursor:"pointer", background:THEME.accent, color:"white", fontWeight:700, fontSize:24, boxShadow:THEME.shadow }}>다음 라운드 →</button>
-          <button onClick={() => setGameState("home")} style={{ flex:1, height:76, borderRadius:18, border:"none", cursor:"pointer", background:THEME.surface, color:THEME.ink, fontWeight:700, fontSize:24 }}>레벨 선택</button>
+          <button onClick={() => resetRound(level)} style={{ flex:1, height:96, borderRadius:18, border:"none", cursor:"pointer", background:THEME.accent, color:"white", fontWeight:700, fontSize:30, boxShadow:THEME.shadow }}>다음 라운드 →</button>
+          <button onClick={() => setGameState("home")} style={{ flex:1, height:96, borderRadius:18, border:"none", cursor:"pointer", background:THEME.surface, color:THEME.ink, fontWeight:700, fontSize:30 }}>레벨 선택</button>
         </div>
       </div>
     );
@@ -325,7 +326,7 @@ export default function PictureGame() {
         <h1 style={{ color:THEME.ink, textAlign:"center", fontWeight:900, fontSize:47, margin:0 }}>다시 도전해봐요!</h1>
         <p style={{ color:THEME.sub, textAlign:"center", fontSize:24, margin:0 }}>모두 맞춰야 성공이에요!</p>
         <button onClick={() => resetRound(level)} style={{ width:"100%", height:76, borderRadius:18, border:"none", cursor:"pointer", background:THEME.accent, color:"white", fontWeight:700, fontSize:27, boxShadow:THEME.shadow }}>다시 도전하기!</button>
-        <button onClick={() => setGameState("home")} style={{ color:THEME.sub, fontSize:24, background:"transparent", border:"none", cursor:"pointer" }}>← 레벨 선택으로</button>
+        <BackButton onClick={() => setGameState("home")} label="레벨 선택으로" />
       </div>
     );
   }
@@ -431,10 +432,10 @@ export default function PictureGame() {
 
       {/* 하단 */}
       <div style={{ padding:"16px 40px 40px", display:"flex", gap:10 }}>
-        <button onClick={() => setGameState("home")} style={{ flex:1, height:71, borderRadius:16, border:"none", cursor:"pointer", background:THEME.surface, color:THEME.ink, fontSize:21, fontWeight:700, boxShadow:"inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
+        <button onClick={() => setGameState("home")} style={{ flex:1, height:96, borderRadius:16, border:"none", cursor:"pointer", background:THEME.surface, color:THEME.ink, fontSize:30, fontWeight:700, boxShadow:"inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
           레벨 선택
         </button>
-        <button onClick={() => resetRound(level)} style={{ flex:1, height:71, borderRadius:16, border:"none", cursor:"pointer", background:THEME.ink, color:"#fff", fontSize:21, fontWeight:700 }}>
+        <button onClick={() => resetRound(level)} style={{ flex:1, height:96, borderRadius:16, border:"none", cursor:"pointer", background:THEME.ink, color:"#fff", fontSize:30, fontWeight:700 }}>
           🔄 다시시작
         </button>
       </div>

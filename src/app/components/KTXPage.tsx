@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from "react";
+import BackButton from "./BackButton";
 import { useNavigate } from "react-router";
 import {
-  ArrowLeft,
   CalendarDays,
   ChevronDown,
   Clock,
@@ -190,10 +190,7 @@ export default function KTXPage() {
       <div style={{ background:"linear-gradient(135deg,#0b5cab 0%,#1784d8 58%,#44b3e8 100%)",
         padding:"36px 36px 24px", flexShrink:0, color:"white" }}>
         <div style={{ display:"flex", alignItems:"center", gap:24, marginBottom:24 }}>
-          <button onClick={handleBackByStep}
-            style={{ borderRadius:30, background:"rgba(255,255,255,0.15)", padding:24, border:"none", cursor:"pointer", color:"white" }}>
-            <ArrowLeft size={54}/>
-          </button>
+          <BackButton onClick={handleBackByStep} label="이전 화면" />
           <div style={{ flex:1, minWidth:0 }}>
             <p style={{ fontWeight:"700", fontSize:"45px", margin:0 }}>코레일톡 연습</p>
             <p style={{ fontSize:"33px", opacity:.75, margin:0 }}>STEP {step}/5 · {stepMeta[step-1].label}</p>

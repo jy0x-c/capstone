@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router";
 import { useState } from "react";
 import { Check, Plus, Minus, Search } from "lucide-react";
+import BackButton from "./BackButton";
 import "./PublicPage.css";
 
 type Step =
@@ -141,9 +142,10 @@ const AUTH_OPTIONS = [
 function SkyHeader({ onBack }: { onBack?: () => void }) {
   return (
     <div
-      className="relative px-4 py-4 overflow-hidden"
+      className={`relative px-4 ${onBack ? "py-2" : "py-4"} overflow-hidden`}
       style={{
         background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 45%, #a8e8d0 80%, #6dbf72 100%)",
+        flexShrink: 0,
       }}
     >
       {/* Clouds */}
@@ -154,16 +156,16 @@ function SkyHeader({ onBack }: { onBack?: () => void }) {
 
       {/* Version */}
       <span
-        className="absolute top-2 right-2 text-yellow-700"
+        className={`absolute ${onBack ? "top-1" : "top-2"} right-2 text-yellow-700`}
         style={{ fontSize: "11px", fontWeight: "600" }}
       >
         Ver 2024.8.28.1
       </span>
 
       {/* Content */}
-      <div className="relative flex items-start gap-3 mt-1 pr-16">
+      <div className={`relative flex items-center gap-3 ${onBack ? "mt-3 pr-2" : "mt-1 pr-16"}`}>
         <span style={{ fontSize: "34px", lineHeight: 1 }}>📢</span>
-        <div>
+        <div className="flex-1">
           <p className="text-gray-900" style={{ fontSize: "23px", fontWeight: "700", lineHeight: 1.3 }}>
             발급을 원하시는{" "}
             <span className="text-blue-700 underline underline-offset-2">증명서</span>를 선택하십시오.
@@ -172,17 +174,8 @@ function SkyHeader({ onBack }: { onBack?: () => void }) {
             개인정보 보호법에 의거하여 현재 카메라가 작동 중입니다.
           </p>
         </div>
+        {onBack && <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={onBack} />}
       </div>
-
-      {onBack && (
-        <button
-          onClick={onBack}
-          className="absolute bottom-2 right-2 bg-gray-700 text-white rounded-lg px-3 py-1 active:scale-95 transition-all"
-          style={{ fontSize: "16px" }}
-        >
-          ← 이전
-        </button>
-      )}
     </div>
   );
 }
@@ -753,13 +746,7 @@ export default function PublicPage() {
                 <span style={{ fontSize: "22px" }}>🏠</span>
                 <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
               </button>
-              <button
-                onClick={() => setStep("main")}
-                style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
-              >
-                <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("main")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "16px", margin: 0, fontWeight: 600 }}>
@@ -828,12 +815,7 @@ export default function PublicPage() {
               >
                 🏠 첫화면
               </button>
-              <button
-                onClick={() => setStep("sub-doc")}
-                style={{ background: "#222", border: "none", borderRadius: 999, padding: "16px 28px", fontSize: "18px", fontWeight: 700, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
-              >
-                ← 이전 화면
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("sub-doc")} />
             </div>
             <div style={{ flex: 1 }} />
             <button
@@ -893,12 +875,7 @@ export default function PublicPage() {
               >
                 🏠 첫화면
               </button>
-              <button
-                onClick={() => setStep("family-notice")}
-                style={{ background: "#222", border: "none", borderRadius: 999, padding: "16px 28px", fontSize: "18px", fontWeight: 700, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
-              >
-                ← 이전 화면
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("family-notice")} />
             </div>
             <div style={{ flex: 1 }} />
             <button
@@ -1010,14 +987,7 @@ export default function PublicPage() {
               <span style={{ fontSize: "20px" }}>🏠</span>
               <span className="text-white font-bold" style={{ fontSize: "11px" }}>첫화면</span>
             </button>
-            <button
-              onClick={() => setStep(selectedCategory?.id === "national-tax" ? "cert-type" : "sub-doc")}
-              className="rounded-full flex flex-col items-center justify-center shadow-lg active:scale-95 transition-all"
-              style={{ width: "62px", height: "62px", background: "#e53e3e", border: "2px solid #9b2c2c" }}
-            >
-              <span style={{ fontSize: "18px" }}>←</span>
-              <span className="text-white font-bold" style={{ fontSize: "11px" }}>전화면</span>
-            </button>
+            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep(selectedCategory?.id === "national-tax" ? "cert-type" : "sub-doc")} />
           </div>
 
           {/* Center: breadcrumb */}
@@ -1133,13 +1103,7 @@ export default function PublicPage() {
                 <span style={{ fontSize: "22px" }}>🏠</span>
                 <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
               </button>
-              <button
-                onClick={() => setStep("resident-id")}
-                style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
-              >
-                <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("resident-id")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "16px", margin: 0, fontWeight: 600 }}>
@@ -1194,10 +1158,7 @@ export default function PublicPage() {
                 <span style={{ fontSize: "22px" }}>🏠</span>
                 <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("resident-auth")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("resident-auth")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "16px", margin: 0, fontWeight: 600 }}>
@@ -1297,10 +1258,7 @@ export default function PublicPage() {
               <span style={{ fontSize: "22px" }}>🏠</span>
               <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
             </button>
-            <button onClick={() => setStep("fingerprint-scan")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-              <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-            </button>
+            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("fingerprint-scan")} />
 
             {/* Breadcrumb */}
             <div style={{ flex: 1, textAlign: "center" }}>
@@ -1396,10 +1354,7 @@ export default function PublicPage() {
               <span style={{ fontSize: "22px" }}>🏠</span>
               <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
             </button>
-            <button onClick={() => setStep("recipient-select")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-              <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-            </button>
+            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("recipient-select")} />
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
                 〈주민등록 → {selectedDoc.name}〉
@@ -1516,10 +1471,7 @@ export default function PublicPage() {
                 <span style={{ fontSize: "22px" }}>🏠</span>
                 <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("tax-item")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("tax-item")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
@@ -1580,10 +1532,7 @@ export default function PublicPage() {
                 <span style={{ fontSize: "22px" }}>🏠</span>
                 <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep(selectedCategory?.id === "family-reg" ? "fingerprint-scan" : "tax-period")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep(selectedCategory?.id === "family-reg" ? "fingerprint-scan" : "tax-period")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
@@ -1638,10 +1587,7 @@ export default function PublicPage() {
                 <span style={{ fontSize: "22px" }}>🏠</span>
                 <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("id-visibility")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("id-visibility")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
@@ -1695,10 +1641,7 @@ export default function PublicPage() {
                 <span style={{ fontSize: "22px" }}>🏠</span>
                 <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("addr-visibility")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("addr-visibility")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
@@ -1752,10 +1695,7 @@ export default function PublicPage() {
                 <span style={{ fontSize: "22px" }}>🏠</span>
                 <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("use-purpose")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("use-purpose")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
@@ -1835,10 +1775,7 @@ export default function PublicPage() {
                 <span style={{ fontSize: "22px" }}>🏠</span>
                 <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("submission-dest")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("submission-dest")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
@@ -1955,9 +1892,7 @@ export default function PublicPage() {
             <button onClick={reset} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
               <span style={{ fontSize: "20px" }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>첫화면</span>
             </button>
-            <button onClick={() => setStep("sub-doc")} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-              <span style={{ fontSize: "18px", color: "#fff" }}>←</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>전화면</span>
-            </button>
+            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("sub-doc")} />
             <button disabled style={{ width: 64, height: 64, borderRadius: "50%", background: "linear-gradient(180deg,#4caf50,#2e7d32)", border: "2px solid #1b5e20", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: 0.7 }}>
               <span style={{ fontSize: "16px" }}>((·))</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>타지역</span>
             </button>
@@ -2048,9 +1983,7 @@ export default function PublicPage() {
               <button onClick={reset} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
                 <span style={{ fontSize: "20px" }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("land-sigungu")} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                <span style={{ fontSize: "18px", color: "#fff" }}>←</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("land-sigungu")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "14px", margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
@@ -2121,9 +2054,7 @@ export default function PublicPage() {
               <button onClick={reset} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
                 <span style={{ fontSize: "20px" }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("land-jibun")} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                <span style={{ fontSize: "18px", color: "#fff" }}>←</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("land-jibun")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "14px", margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
@@ -2176,9 +2107,7 @@ export default function PublicPage() {
               <button onClick={reset} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
                 <span style={{ fontSize: "20px" }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep(selectedDoc.id === "bldg-reg" ? "land-jibun" : "land-year")} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                <span style={{ fontSize: "18px", color: "#fff" }}>←</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep(selectedDoc.id === "bldg-reg" ? "land-jibun" : "land-year")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "14px", margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
@@ -2241,9 +2170,7 @@ export default function PublicPage() {
               <button onClick={reset} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
                 <span style={{ fontSize: "20px" }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("land-history")} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                <span style={{ fontSize: "18px", color: "#fff" }}>←</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("land-history")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "14px", margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
@@ -2309,9 +2236,7 @@ export default function PublicPage() {
               <button onClick={reset} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
                 <span style={{ fontSize: "20px" }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("land-owner-id")} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                <span style={{ fontSize: "18px", color: "#fff" }}>←</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("land-owner-id")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "14px", margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
@@ -2398,10 +2323,7 @@ export default function PublicPage() {
                 <span style={{ fontSize: "22px" }}>🏠</span>
                 <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("sub-doc")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("sub-doc")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
@@ -2481,10 +2403,7 @@ export default function PublicPage() {
                 <span style={{ fontSize: "22px" }}>🏠</span>
                 <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("resident-id")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("resident-id")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
@@ -2590,10 +2509,7 @@ export default function PublicPage() {
                 <span style={{ fontSize: "22px" }}>🏠</span>
                 <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("taxpayer-type")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("taxpayer-type")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
@@ -2663,7 +2579,7 @@ export default function PublicPage() {
       <PubPage>
         <SkyHeader onBack={() => setStep("auth-select")} />
 
-        <div className="flex-1 flex flex-col items-center justify-center gap-6 p-6">
+        <div className="flex-1 flex flex-col items-center justify-center gap-4 p-4">
           <div className="bg-white rounded-2xl p-6 w-full shadow-md text-center">
             <p className="text-gray-500 mb-1" style={{ fontSize: "15px" }}>본인 인증 — {authLabel}</p>
             <p className="text-gray-900 font-bold" style={{ fontSize: "22px" }}>
@@ -2704,8 +2620,8 @@ export default function PublicPage() {
       <PubPage>
         <SkyHeader onBack={() => setStep("auth-select")} />
 
-        <div className="flex-1 flex flex-col p-5 gap-5">
-          <div className="bg-white rounded-xl p-4 shadow-sm text-center">
+        <div className="flex-1 flex flex-col p-3 gap-2">
+          <div className="bg-white rounded-xl p-3 shadow-sm text-center">
             <p className="text-gray-500 text-sm mb-1">공인(금융)인증서 인증</p>
             <p className="text-gray-900 font-bold" style={{ fontSize: "20px" }}>
               인증서 비밀번호를 입력하세요
@@ -2713,7 +2629,7 @@ export default function PublicPage() {
             <p className="text-gray-400 text-sm mt-1">6자리 비밀번호</p>
           </div>
 
-          <div className="flex justify-center gap-4 py-2">
+          <div className="flex justify-center gap-4">
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <div
                 key={i}
@@ -2724,19 +2640,18 @@ export default function PublicPage() {
             ))}
           </div>
 
-          <div className="max-w-xs mx-auto w-full">
+          <div className="max-w-xs mx-auto w-full relative">
             <GovNumpad value={pin} maxLen={6} onChange={setPin} />
+            {pin.length === 6 && (
+              <button
+                onClick={() => setStep("options")}
+                className="absolute left-full bottom-0 ml-6 w-72 rounded-xl py-6 shadow-xl active:scale-95 transition-all text-white font-bold"
+                style={{ background: "linear-gradient(180deg, #5a5a5a 0%, #383838 100%)", fontSize: "20px" }}
+              >
+                인증 완료
+              </button>
+            )}
           </div>
-
-          {pin.length === 6 && (
-            <button
-              onClick={() => setStep("options")}
-              className="w-full rounded-xl py-6 shadow-xl active:scale-95 transition-all text-white font-bold"
-              style={{ background: "linear-gradient(180deg, #5a5a5a 0%, #383838 100%)", fontSize: "20px" }}
-            >
-              인증 완료
-            </button>
-          )}
         </div>
 
         <GreenBar navigate={navigate} />
@@ -2888,10 +2803,7 @@ export default function PublicPage() {
               <span style={{ fontSize: "22px" }}>🏠</span>
               <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
             </button>
-            <button onClick={() => setStep(prevStep)} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-              <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-            </button>
+            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep(prevStep)} />
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
                 〈주민등록 → {selectedDoc.name}〉
@@ -2968,10 +2880,7 @@ export default function PublicPage() {
               <span style={{ fontSize: "22px" }}>🏠</span>
               <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
             </button>
-            <button onClick={() => setStep("options")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-              <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-            </button>
+            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("options")} />
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
                 〈주민등록 → {selectedDoc.name}〉
@@ -3126,10 +3035,7 @@ export default function PublicPage() {
               <span style={{ fontSize: "22px" }}>🏠</span>
               <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
             </button>
-            <button onClick={() => setStep("fee-exemption")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-              <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-            </button>
+            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("fee-exemption")} />
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
                 〈주민등록 → {selectedDoc.name}〉
@@ -3217,10 +3123,7 @@ export default function PublicPage() {
                 <span style={{ fontSize: "22px" }}>🏠</span>
                 <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
               </button>
-              <button onClick={() => setStep("quantity")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "20px", color: "#fff" }}>←</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>전화면</span>
-              </button>
+              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("quantity")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
               <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>

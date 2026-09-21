@@ -1,7 +1,8 @@
 import { useMemo, useState, useEffect } from "react";
+import BackButton from "./BackButton";
 import { useNavigate } from "react-router";
 import {
-  ArrowLeft, ChevronLeft, ChevronRight, Check,
+  ChevronLeft, ChevronRight, Check,
   RefreshCw, Star, Info, CreditCard, Smartphone, X as XIcon,
 } from "lucide-react";
 
@@ -421,9 +422,9 @@ export default function BusPage(){
     return(
       <div className="bg-white flex flex-col" style={{height:"100%"}}>
         <div className="flex items-center px-4 py-4 border-b border-gray-100">
-          <button onClick={()=>mode==="dep"?navigate("/"):setScreen("dep_search")} className="text-gray-700 mr-3"><ArrowLeft size={48}/></button>
+          <BackButton onClick={()=>mode==="dep"?navigate("/"):setScreen("dep_search")} />
           <h1 className="flex-1 text-center font-bold text-gray-900" style={{fontSize:"34px"}}>{mode==="dep"?"출발지 검색":"도착지 검색"}</h1>
-          <div style={{width:24}}/>
+          <div style={{width:241}}/>
         </div>
         <RouteBar canSwap={!!(departure&&arrival)}/>
         <div className="px-4 py-3">
@@ -498,9 +499,9 @@ export default function BusPage(){
     return(
       <div className="bg-white flex flex-col" style={{height:"100%"}}>
         <div className="flex items-center px-4 py-4 border-b border-gray-100">
-          <button onClick={()=>setScreen("arr_search")} className="text-gray-700 mr-3"><ArrowLeft size={48}/></button>
+          <BackButton onClick={()=>setScreen("arr_search")} />
           <h1 className="flex-1 text-center font-bold text-gray-900" style={{fontSize:"34px"}}>일정 선택</h1>
-          <div style={{width:24}}/>
+          <div style={{width:241}}/>
         </div>
         <RouteBar canSwap showStar/>
 
@@ -598,10 +599,10 @@ export default function BusPage(){
       <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
         {/* 헤더 */}
         <div style={{display:"flex",alignItems:"center",padding:"16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
-          <button onClick={()=>{
+          <BackButton onClick={()=>{
             if(isReturn){setBookingPhase("outbound");setScreen("seat_select");}
             else setScreen("date_select");
-          }} style={{color:"#333",marginRight:12,background:"none",border:"none",cursor:"pointer"}}><ArrowLeft size={48}/></button>
+          }} />
           <h1 style={{flex:1,textAlign:"center",fontWeight:"700",fontSize:"34px",color:"#111"}}>{headerTitle}</h1>
           <Star size={40} style={{color:"#ddd"}}/>
         </div>
@@ -727,11 +728,11 @@ export default function BusPage(){
     return(
       <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
         <div style={{display:"flex",alignItems:"center",padding:"16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
-          <button onClick={()=>setScreen("results")} style={{background:"none",border:"none",cursor:"pointer",marginRight:12,color:"#333",padding:0}}><ArrowLeft size={48}/></button>
+          <BackButton onClick={()=>setScreen("results")} />
           <h1 style={{flex:1,textAlign:"center",fontWeight:"700",fontSize:"34px",color:"#111",margin:0}}>
             {isReturn?"귀가편 좌석 선택":"매수 및 좌석 선택"}
           </h1>
-          <div style={{width:24}}/>
+          <div style={{width:241}}/>
         </div>
 
         {/* 왕복 진행 표시 */}
@@ -967,9 +968,9 @@ export default function BusPage(){
     return(
       <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
         <div style={{display:"flex",alignItems:"center",padding:"16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
-          <button onClick={()=>setScreen("booking_summary")} style={{color:"#333",marginRight:12,background:"none",border:"none",cursor:"pointer"}}><ArrowLeft size={48}/></button>
+          <BackButton onClick={()=>setScreen("booking_summary")} />
           <h1 style={{flex:1,textAlign:"center",fontWeight:"700",fontSize:"34px",color:"#111",margin:0}}>결제 수단 선택</h1>
-          <div style={{width:24}}/>
+          <div style={{width:241}}/>
         </div>
         <div style={{flex:1,overflowY:"auto",padding:"20px"}}>
           <div style={{border:"1px solid #e8e8e8",borderRadius:16,padding:20,marginBottom:16}}>
@@ -1022,9 +1023,9 @@ export default function BusPage(){
     return(
       <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
         <div style={{display:"flex",alignItems:"center",padding:"16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
-          <button onClick={()=>setScreen("payment")} style={{color:"#333",marginRight:12,background:"none",border:"none",cursor:"pointer"}}><ArrowLeft size={48}/></button>
+          <BackButton onClick={()=>setScreen("payment")} />
           <h1 style={{flex:1,textAlign:"center",fontWeight:"700",fontSize:"34px",color:"#111",margin:0}}>간편 결제 선택</h1>
-          <div style={{width:24}}/>
+          <div style={{width:241}}/>
         </div>
         <div style={{flex:1,overflowY:"auto",padding:"20px 16px",display:"flex",flexDirection:"column",gap:16}}>
           <p style={{textAlign:"center",fontSize:"28px",color:"#888",margin:0}}>사용하실 간편결제를 선택해주세요</p>

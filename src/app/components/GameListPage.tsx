@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router";
+import BackButton from "./BackButton";
 
 const GAMES = [
   {
@@ -6,14 +7,13 @@ const GAMES = [
     title: "카드 짝 맞추기", category: "기억력",
     description: "같은 카드를 찾아 짝을 맞춰보세요",
     emoji: "🃏", grad: ["#FF9A6E", "#FF6F5C"],
-    ready: true, tag: "NEW",
+    tag: "NEW",
   },
   {
   id: "chosung", path: "/game/chosung",
   title: "초성 게임", category: "언어력",
   description: "초성을 보고 단어를 맞춰보세요",
   emoji: "💬", grad: ["#7EB8F7", "#4D96FF"],
-  ready: true,  
   tag: "NEW",
   },
   {
@@ -21,21 +21,21 @@ const GAMES = [
     title: "부분 그림 맞추기", category: "판단력",
     description: "부분만 보고 어떤 그림인지 맞춰보세요",
     emoji: "🖼️", grad: ["#A8D5BA", "#5DBB89"],
-    ready: true, tag: "NEW",
+    tag: "NEW",
   },
   {
     id: "blurry", path: "/game/blurry",
     title: "흐릿한 그림 맞추기", category: "집중력",
     description: "흐릿한 그림을 보고 정답을 맞춰보세요",
     emoji: "🌫️", grad: ["#C9B8F7", "#9F8AD8"],
-    ready: true, tag: "NEW",
+    tag: "NEW",
   },
   {
     id: "color", path: "/game/color",
     title: "색깔 맞추기", category: "순발력",
     description: "글자 색깔을 빠르게 맞춰보세요",
     emoji: "🎨", grad: ["#F8A0B4", "#F25C7A"],
-    ready: true, tag: "NEW",
+    tag: "NEW",
   },
 ];
 
@@ -47,10 +47,7 @@ export default function GameListPage() {
 
       {/* 헤더 */}
       <div style={{ padding: "40px 40px 24px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <button onClick={() => navigate("/")}
-          style={{ background: "rgba(255,255,255,0.7)", border: "none", borderRadius: 99, padding: "8px 16px", fontSize: 29, fontWeight: 700, color: "#2A1810", backdropFilter: "blur(14px)", cursor: "pointer" }}>
-          ← 뒤로가기
-        </button>
+        <BackButton onClick={() => navigate("/")} />
       </div>
 
       {/* 타이틀 */}
@@ -81,8 +78,8 @@ export default function GameListPage() {
 
         {GAMES.map(game => (
           <button key={game.id}
-            onClick={() => game.ready ? navigate(game.path) : null}
-            style={{ background: "white", border: "1px solid rgba(42,24,16,0.06)", borderRadius: 24, overflow: "hidden", textAlign: "left", width: "100%", cursor: game.ready ? "pointer" : "default", boxShadow: "0 6px 18px -8px rgba(42,24,16,0.18)", opacity: game.ready ? 1 : 0.75 }}>
+            onClick={() => navigate(game.path)}
+            style={{ background: "white", border: "1px solid rgba(42,24,16,0.06)", borderRadius: 24, overflow: "hidden", textAlign: "left", width: "100%", cursor: "pointer", boxShadow: "0 6px 18px -8px rgba(42,24,16,0.18)" }}>
 
             {/* 썸네일 */}
 <div style={{ height: 140, background: `linear-gradient(135deg, ${game.grad[0]}, ${game.grad[1]})`, position: "relative", overflow: "hidden" }}>
@@ -249,13 +246,6 @@ export default function GameListPage() {
               <div style={{ position: "absolute", top: 12, left: 12, fontSize: 21, fontWeight: 800, padding: "5px 9px", borderRadius: 99, background: "rgba(255,255,255,0.95)", color: game.tag === "인기" ? "#FF3B30" : "#9ca3af", boxShadow: "0 4px 10px rgba(0,0,0,0.1)", letterSpacing: "0.3px" }}>
                 {game.tag}
               </div>
-
-              {/* 준비중 오버레이 */}
-              {!game.ready && (
-                <div style={{ position: "absolute", inset: 0, background: "rgba(255,255,255,0.3)", backdropFilter: "blur(2px)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <div style={{ background: "rgba(0,0,0,0.5)", color: "white", borderRadius: 99, padding: "8px 20px", fontSize: 29, fontWeight: 800 }}>🔧 준비 중</div>
-                </div>
-              )}
             </div>
 
             {/* 카드 내용 */}
@@ -266,7 +256,7 @@ export default function GameListPage() {
                   <div style={{ fontSize: 25, fontWeight: 700, color: "rgba(42,24,16,0.55)", marginTop: 2 }}>{game.category}</div>
                 </div>
                 <div style={{ background: `linear-gradient(135deg, ${game.grad[0]}, ${game.grad[1]})`, color: "white", borderRadius: 99, padding: "4px 12px", fontSize: 25, fontWeight: 800, flexShrink: 0 }}>
-                  {game.ready ? "▶ 시작" : "준비중"}
+                  ▶ 시작
                 </div>
               </div>
               <div style={{ fontSize: 27, color: "rgba(42,24,16,0.55)", lineHeight: 1.45 }}>{game.description}</div>

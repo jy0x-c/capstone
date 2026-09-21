@@ -35,96 +35,96 @@ interface CartLine {
 
 const ALLERGENS: Record<string, AllergenDef> = {
   gluten: { id: "gluten", label: "글루텐", short: "글", color: "#C9740B", info: "밀가루(빵)가 포함되어 있어요." },
-  dairy:  { id: "dairy",  label: "유제품", short: "유", color: "#5A82C9", info: "치즈·우유·버터 등 유제품이 포함되어 있어요." },
-  nuts:   { id: "nuts",   label: "견과류", short: "견", color: "#7A4A1F", info: "땅콩·견과류가 포함되거나 같은 라인에서 조리됩니다." },
-  egg:    { id: "egg",    label: "달걀",   short: "달", color: "#D6A22B", info: "달걀이 포함되어 있어요." },
-  shrimp: { id: "shrimp", label: "새우",   short: "새", color: "#E07B5C", info: "갑각류(새우)가 포함되어 있어요." },
-  soy:    { id: "soy",    label: "콩",     short: "콩", color: "#7A9D3E", info: "대두(콩)가 포함되어 있어요." },
+  dairy: { id: "dairy", label: "유제품", short: "유", color: "#5A82C9", info: "치즈·우유·버터 등 유제품이 포함되어 있어요." },
+  nuts: { id: "nuts", label: "견과류", short: "견", color: "#7A4A1F", info: "땅콩·견과류가 포함되거나 같은 라인에서 조리됩니다." },
+  egg: { id: "egg", label: "달걀", short: "달", color: "#D6A22B", info: "달걀이 포함되어 있어요." },
+  shrimp: { id: "shrimp", label: "새우", short: "새", color: "#E07B5C", info: "갑각류(새우)가 포함되어 있어요." },
+  soy: { id: "soy", label: "콩", short: "콩", color: "#7A9D3E", info: "대두(콩)가 포함되어 있어요." },
 };
 
 const MENU: Record<string, MenuItem[]> = {
   burger: [
-    { id: "b1", name: "불고기버거",   desc: "달콤 짭짤한 한국식 불고기",  price: 5500, setPrice: 7600, emoji: "🍔", color: "#FFE4D6", popular: true,  allergens: ["gluten","soy"] },
-    { id: "b2", name: "치즈버거",     desc: "진한 체다 치즈 듬뿍",        price: 5800, setPrice: 7900, emoji: "🍔", color: "#FFF1C4",               allergens: ["gluten","dairy"] },
-    { id: "b3", name: "새우버거",     desc: "바삭한 새우 패티",            price: 6200, setPrice: 8300, emoji: "🍤", color: "#FFD9C2",               allergens: ["gluten","shrimp","egg"] },
-    { id: "b4", name: "치킨버거",     desc: "바삭 크리스피 치킨",          price: 5900, setPrice: 8000, emoji: "🍗", color: "#FFEBC2",               allergens: ["gluten","egg"] },
-    { id: "b5", name: "빅원버거",     desc: "두툼한 비프 패티 두 장",      price: 7200, setPrice: 9300, emoji: "🍔", color: "#FFD2B8", popular: true,  allergens: ["gluten","dairy","soy"] },
-    { id: "b6", name: "새싹채소버거", desc: "담백한 채소 패티",            price: 5400, setPrice: 7500, emoji: "🥬", color: "#E4F0D0",               allergens: ["gluten","soy"] },
+    { id: "b1", name: "불고기버거", desc: "달콤 짭짤한 한국식 불고기", price: 5500, setPrice: 7600, emoji: "🍔", color: "#FFE4D6", popular: true, allergens: ["gluten", "soy"] },
+    { id: "b2", name: "치즈버거", desc: "진한 체다 치즈 듬뿍", price: 5800, setPrice: 7900, emoji: "🍔", color: "#FFF1C4", allergens: ["gluten", "dairy"] },
+    { id: "b3", name: "새우버거", desc: "바삭한 새우 패티", price: 6200, setPrice: 8300, emoji: "🍤", color: "#FFD9C2", allergens: ["gluten", "shrimp", "egg"] },
+    { id: "b4", name: "치킨버거", desc: "바삭 크리스피 치킨", price: 5900, setPrice: 8000, emoji: "🍗", color: "#FFEBC2", allergens: ["gluten", "egg"] },
+    { id: "b5", name: "빅원버거", desc: "두툼한 비프 패티 두 장", price: 7200, setPrice: 9300, emoji: "🍔", color: "#FFD2B8", popular: true, allergens: ["gluten", "dairy", "soy"] },
+    { id: "b6", name: "새싹채소버거", desc: "담백한 채소 패티", price: 5400, setPrice: 7500, emoji: "🥬", color: "#E4F0D0", allergens: ["gluten", "soy"] },
   ],
   side: [
-    { id: "s1", name: "감자튀김",   desc: "갓 튀긴 바삭한 감자",         price: 2500, emoji: "🍟", color: "#FFEBC2", allergens: [] },
-    { id: "s2", name: "치즈스틱",   desc: "쭈욱 늘어나는 치즈 4조각",    price: 3200, emoji: "🧀", color: "#FFF1C4", allergens: ["gluten","dairy"] },
-    { id: "s3", name: "치킨너겟",   desc: "부드러운 치킨너겟 6조각",     price: 3500, emoji: "🍗", color: "#FFE4D6", allergens: ["gluten","egg"] },
-    { id: "s4", name: "양파링",     desc: "바삭한 양파링 4조각",         price: 2800, emoji: "🧅", color: "#FFEBC2", allergens: ["gluten"] },
-    { id: "s5", name: "고구마튀김", desc: "달콤한 고구마 스틱",           price: 2800, emoji: "🍠", color: "#FFD9C2", allergens: [] },
+    { id: "s1", name: "감자튀김", desc: "갓 튀긴 바삭한 감자", price: 2500, emoji: "🍟", color: "#FFEBC2", allergens: [] },
+    { id: "s2", name: "치즈스틱", desc: "쭈욱 늘어나는 치즈 4조각", price: 3200, emoji: "🧀", color: "#FFF1C4", allergens: ["gluten", "dairy"] },
+    { id: "s3", name: "치킨너겟", desc: "부드러운 치킨너겟 6조각", price: 3500, emoji: "🍗", color: "#FFE4D6", allergens: ["gluten", "egg"] },
+    { id: "s4", name: "양파링", desc: "바삭한 양파링 4조각", price: 2800, emoji: "🧅", color: "#FFEBC2", allergens: ["gluten"] },
+    { id: "s5", name: "고구마튀김", desc: "달콤한 고구마 스틱", price: 2800, emoji: "🍠", color: "#FFD9C2", allergens: [] },
   ],
   drink: [
-    { id: "d1", name: "콜라",       desc: "시원한 탄산음료",             price: 2200, emoji: "🥤", color: "#E8DCD0", allergens: [] },
-    { id: "d2", name: "사이다",     desc: "톡 쏘는 사이다",              price: 2200, emoji: "🥤", color: "#DCE8DC", allergens: [] },
-    { id: "d3", name: "아메리카노", desc: "진한 원두커피",               price: 2500, emoji: "☕", color: "#E8DCD0", allergens: [] },
-    { id: "d4", name: "오렌지주스", desc: "100% 오렌지 주스",            price: 2800, emoji: "🧃", color: "#FFE4D6", allergens: [] },
-    { id: "d5", name: "카페라떼",   desc: "부드러운 우유 라떼",          price: 3000, emoji: "☕", color: "#F0E2CC", allergens: ["dairy"] },
-    { id: "d6", name: "보리차",     desc: "구수한 따뜻한 보리차",        price: 1500, emoji: "🍵", color: "#E8DCC0", allergens: [] },
+    { id: "d1", name: "콜라", desc: "시원한 탄산음료", price: 2200, emoji: "🥤", color: "#E8DCD0", allergens: [] },
+    { id: "d2", name: "사이다", desc: "톡 쏘는 사이다", price: 2200, emoji: "🥤", color: "#DCE8DC", allergens: [] },
+    { id: "d3", name: "아메리카노", desc: "진한 원두커피", price: 2500, emoji: "☕", color: "#E8DCD0", allergens: [] },
+    { id: "d4", name: "오렌지주스", desc: "100% 오렌지 주스", price: 2800, emoji: "🧃", color: "#FFE4D6", allergens: [] },
+    { id: "d5", name: "카페라떼", desc: "부드러운 우유 라떼", price: 3000, emoji: "☕", color: "#F0E2CC", allergens: ["dairy"] },
+    { id: "d6", name: "보리차", desc: "구수한 따뜻한 보리차", price: 1500, emoji: "🍵", color: "#E8DCC0", allergens: [] },
   ],
   dessert: [
-    { id: "ds1", name: "아이스크림", desc: "부드러운 바닐라 아이스크림",  price: 1500, emoji: "🍦", color: "#FFF1E5", allergens: ["dairy"] },
-    { id: "ds2", name: "단팥빙수",   desc: "시원한 단팥빙수",             price: 5500, emoji: "🍧", color: "#FFE4D6", allergens: ["dairy"] },
-    { id: "ds3", name: "초코파이",   desc: "달콤한 초코파이",             price: 2000, emoji: "🍫", color: "#E8DCD0", allergens: ["gluten","dairy","nuts"] },
-    { id: "ds4", name: "호두과자",   desc: "따끈한 호두과자 5개",         price: 2500, emoji: "🥮", color: "#FFE4D6", allergens: ["gluten","dairy","nuts","egg"] },
-    { id: "ds5", name: "붕어빵",     desc: "바삭한 팥 붕어빵 3개",        price: 2000, emoji: "🐟", color: "#FFF1C4", allergens: ["gluten"] },
+    { id: "ds1", name: "아이스크림", desc: "부드러운 바닐라 아이스크림", price: 1500, emoji: "🍦", color: "#FFF1E5", allergens: ["dairy"] },
+    { id: "ds2", name: "단팥빙수", desc: "시원한 단팥빙수", price: 5500, emoji: "🍧", color: "#FFE4D6", allergens: ["dairy"] },
+    { id: "ds3", name: "초코파이", desc: "달콤한 초코파이", price: 2000, emoji: "🍫", color: "#E8DCD0", allergens: ["gluten", "dairy", "nuts"] },
+    { id: "ds4", name: "호두과자", desc: "따끈한 호두과자 5개", price: 2500, emoji: "🥮", color: "#FFE4D6", allergens: ["gluten", "dairy", "nuts", "egg"] },
+    { id: "ds5", name: "붕어빵", desc: "바삭한 팥 붕어빵 3개", price: 2000, emoji: "🐟", color: "#FFF1C4", allergens: ["gluten"] },
   ],
 };
 
 const CATEGORIES = [
-  { id: "burger",  label: "버거",   emoji: "🍔" },
-  { id: "side",    label: "사이드", emoji: "🍟" },
-  { id: "drink",   label: "음료",   emoji: "🥤" },
+  { id: "burger", label: "버거", emoji: "🍔" },
+  { id: "side", label: "사이드", emoji: "🍟" },
+  { id: "drink", label: "음료", emoji: "🥤" },
   { id: "dessert", label: "디저트", emoji: "🍦" },
 ];
 
 const SET_SIDES: SetOption[] = [
-  { id: "fry-m", name: "감자튀김(R)", price: 0,   emoji: "🍟" },
+  { id: "fry-m", name: "감자튀김(R)", price: 0, emoji: "🍟" },
   { id: "fry-l", name: "감자튀김(L)", price: 700, emoji: "🍟" },
-  { id: "ring",  name: "양파링",      price: 500, emoji: "🧅" },
-  { id: "nug",   name: "너겟 4조각",  price: 800, emoji: "🍗" },
+  { id: "ring", name: "양파링", price: 500, emoji: "🧅" },
+  { id: "nug", name: "너겟 4조각", price: 800, emoji: "🍗" },
 ];
 
 const SET_DRINKS: SetOption[] = [
-  { id: "sd1", name: "콜라",       price: 0,   emoji: "🥤" },
-  { id: "sd2", name: "사이다",     price: 0,   emoji: "🥤" },
+  { id: "sd1", name: "콜라", price: 0, emoji: "🥤" },
+  { id: "sd2", name: "사이다", price: 0, emoji: "🥤" },
   { id: "sd3", name: "아메리카노", price: 300, emoji: "☕" },
   { id: "sd4", name: "오렌지주스", price: 500, emoji: "🧃" },
 ];
 
 const PATTY_OPTIONS = [
-  { id: 1, label: "1장 (기본)", price: 0,    emoji: "🍖",   note: "기본 패티 한 장" },
+  { id: 1, label: "1장 (기본)", price: 0, emoji: "🍖", note: "기본 패티 한 장" },
   { id: 2, label: "2장 (더블)", price: 1000, emoji: "🍖🍖", note: "더 든든하게" },
 ];
 const SAUCE_OPTIONS = [
-  { id: "ketchup", label: "케첩",     price: 0, emoji: "🍅", isExclusive: false },
+  { id: "ketchup", label: "케첩", price: 0, emoji: "🍅", isExclusive: false },
   { id: "mustard", label: "머스타드", price: 0, emoji: "🌭", isExclusive: false },
   { id: "special", label: "특제소스", price: 0, emoji: "✨", isExclusive: false },
-  { id: "none",    label: "없음",     price: 0, emoji: "🚫", isExclusive: true  },
+  { id: "none", label: "없음", price: 0, emoji: "🚫", isExclusive: true },
 ];
 const TOPPING_OPTIONS = [
-  { id: "cheese",    label: "치즈 슬라이스",         price: 500, emoji: "🧀" },
-  { id: "bacon",     label: "베이컨",                price: 800, emoji: "🥓" },
-  { id: "veggie",    label: "야채 추가 (양상추·토마토)", price: 0, emoji: "🥬" },
-  { id: "no-pickle", label: "피클 빼기",             price: 0,   emoji: "🥒" },
+  { id: "cheese", label: "치즈 슬라이스", price: 500, emoji: "🧀" },
+  { id: "bacon", label: "베이컨", price: 800, emoji: "🥓" },
+  { id: "veggie", label: "야채 추가 (양상추·토마토)", price: 0, emoji: "🥬" },
+  { id: "no-pickle", label: "피클 빼기", price: 0, emoji: "🥒" },
 ];
 
 const STEP_LABELS: Record<string, string> = {
   setType: "주문 종류", patty: "패티 수량",
-  sauce: "소스 선택",  topping: "토핑 추가",
+  sauce: "소스 선택", topping: "토핑 추가",
   side: "사이드 선택", drink: "음료 선택", qty: "수량",
 };
 
 const KIOSK_STEPS = [
-  { id: "dine",  label: "주문방식" },
-  { id: "menu",  label: "메뉴선택" },
-  { id: "cart",  label: "주문확인" },
-  { id: "pay",   label: "결제하기" },
-  { id: "done",  label: "주문완료" },
+  { id: "dine", label: "주문방식" },
+  { id: "menu", label: "메뉴선택" },
+  { id: "cart", label: "주문확인" },
+  { id: "pay", label: "결제하기" },
+  { id: "done", label: "주문완료" },
 ];
 
 const IDLE_MS = 60000;
@@ -224,7 +224,7 @@ function AccessFooter({
     <footer className="kfoot">
       <button className="kfoot-btn kfoot-btn-back" onClick={onBack ?? undefined} disabled={!onBack}>
         <span className="kfoot-ico">←</span>
-        <span>이전</span>
+        <span>뒤로가기</span>
       </button>
       <button className="kfoot-btn" onClick={onCallStaff}>
         <span className="kfoot-ico">🔔</span>
@@ -517,22 +517,22 @@ function OptionsScreen({ item, onCancel, onConfirm }: {
 
   const cur = steps[step];
   const total = steps.length;
-  const side  = SET_SIDES.find((s) => s.id === sideId)!;
+  const side = SET_SIDES.find((s) => s.id === sideId)!;
   const drink = SET_DRINKS.find((d) => d.id === drinkId)!;
   const pattyAdd = PATTY_OPTIONS.find((p) => p.id === pattyCount)?.price ?? 0;
-  const topAdd   = toppings.reduce((a, id) => a + (TOPPING_OPTIONS.find((t) => t.id === id)?.price ?? 0), 0);
+  const topAdd = toppings.reduce((a, id) => a + (TOPPING_OPTIONS.find((t) => t.id === id)?.price ?? 0), 0);
   const basePrice = !isBurger
     ? (item?.price ?? 0)
     : setType === "set"
-    ? (item?.setPrice ?? 0) + (side?.price ?? 0) + (drink?.price ?? 0)
-    : (item?.price ?? 0);
+      ? (item?.setPrice ?? 0) + (side?.price ?? 0) + (drink?.price ?? 0)
+      : (item?.price ?? 0);
   const unitPrice = basePrice + (isBurger ? pattyAdd + topAdd : 0);
   const lineTotal = unitPrice * qty;
 
   const canNext =
     cur === "setType" ? setType !== null :
-    cur === "sauce"   ? sauces.length > 0 :
-    true;
+      cur === "sauce" ? sauces.length > 0 :
+        true;
 
   function toggleSauce(id: string) {
     if (id === "none") { setSauces(["none"]); return; }
@@ -679,8 +679,8 @@ function OptionsScreen({ item, onCancel, onConfirm }: {
 
           {(cur === "side" || cur === "drink") && (() => {
             const opts = cur === "side" ? SET_SIDES : SET_DRINKS;
-            const val  = cur === "side" ? sideId : drinkId;
-            const set  = cur === "side" ? setSideId : setDrinkId;
+            const val = cur === "side" ? sideId : drinkId;
+            const set = cur === "side" ? setSideId : setDrinkId;
             return (
               <div className="step-pad">
                 <header className="step-head">
@@ -843,9 +843,9 @@ function PayProcessScreen({ method, total, onDone }: {
   }, [onDone]);
 
   const phases =
-    method === "card"   ? ["카드를 꽂아주세요", "카드를 읽고 있어요", "결제를 승인 중이에요", "결제 완료!"]
-    : method === "mobile" ? ["휴대폰을 대주세요",  "휴대폰을 읽고 있어요", "결제를 승인 중이에요", "결제 완료!"]
-    :                       ["계산대로 가주세요",  "직원이 확인 중이에요", "결제를 승인 중이에요", "결제 완료!"];
+    method === "card" ? ["카드를 꽂아주세요", "카드를 읽고 있어요", "결제를 승인 중이에요", "결제 완료!"]
+      : method === "mobile" ? ["휴대폰을 대주세요", "휴대폰을 읽고 있어요", "결제를 승인 중이에요", "결제 완료!"]
+        : ["계산대로 가주세요", "직원이 확인 중이에요", "결제를 승인 중이에요", "결제 완료!"];
 
   return (
     <div className="scr scr-payproc">
@@ -943,9 +943,9 @@ export default function LotteriaPage() {
   const [idleWarnOpen, setIdleWarnOpen] = useState(false);
   const [idleCount, setIdleCount] = useState(WARN_MS / 1000);
 
-  const idleRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const warnRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const tickRef  = useRef<ReturnType<typeof setInterval> | null>(null);
+  const idleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const warnRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const { toasts, push: toast } = useToast();
 
   const cartTotal = cart.reduce((a, c) => a + c.lineTotal, 0);
@@ -960,9 +960,9 @@ export default function LotteriaPage() {
   }, [navigate]);
 
   const clearAll = useCallback(() => {
-    if (idleRef.current)  clearTimeout(idleRef.current);
-    if (warnRef.current)  clearTimeout(warnRef.current);
-    if (tickRef.current)  clearInterval(tickRef.current);
+    if (idleRef.current) clearTimeout(idleRef.current);
+    if (warnRef.current) clearTimeout(warnRef.current);
+    if (tickRef.current) clearInterval(tickRef.current);
   }, []);
 
   const resetIdle = useCallback(() => {
@@ -990,14 +990,14 @@ export default function LotteriaPage() {
   }, [resetIdle, idleWarnOpen]);
 
   const backOf: Record<Scene, (() => void) | null> = useMemo(() => ({
-    welcome:   null,
-    dine:      () => setScene("welcome"),
-    menu:      () => setScene("dine"),
-    options:   () => { setPickedItem(null); setScene("menu"); },
-    cart:      () => setScene("menu"),
+    welcome: null,
+    dine: () => setScene("welcome"),
+    menu: () => setScene("dine"),
+    options: () => { setPickedItem(null); setScene("menu"); },
+    cart: () => setScene("menu"),
     paymethod: () => setScene("cart"),
-    payproc:   () => setScene("paymethod"),
-    done:      null,
+    payproc: () => setScene("paymethod"),
+    done: null,
   }), []);
 
   const addToCart = (line: CartLine) => {
@@ -1082,7 +1082,7 @@ export default function LotteriaPage() {
       {showFooter && (
         <AccessFooter
           onBack={backOf[scene]}
-          onHome={() => {}}
+          onHome={() => { }}
           fontScale={fontScale}
           onCycleFont={cycleFont}
           onCallStaff={() => { setStaffOpen(true); toast("직원을 호출했습니다", { kind: "success", duration: 5000 }); }}

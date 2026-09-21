@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import BackButton from "./BackButton";
 import { useNavigate } from "react-router";
 
 type GameState = "home" | "playing" | "success" | "fail";
@@ -210,7 +211,7 @@ export default function GamePage() {
         <style>{`@keyframes sheetIn { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }`}</style>
 
         <div style={{ padding: "40px 40px 56px", display: "flex", flexDirection: "column", gap: 12 }}>
-          <button onClick={() => navigate("/game")} style={{ alignSelf: "flex-start", background: THEME.chipBg, color: THEME.ink, fontWeight: 700, padding: "8px 16px", borderRadius: 99, fontSize: 21, border: "none", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.5)", backdropFilter: "blur(14px)" }}>← 뒤로가기</button>
+          <BackButton onClick={() => navigate("/game")} style={{ alignSelf: "flex-start" }} />
           <div>
             <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: "0.18em", color: THEME.sub }}>BRAIN GAME</div>
             <div style={{ fontSize: 39, fontWeight: 800, letterSpacing: "-0.02em", color: THEME.ink, marginTop: 2 }}>카드 짝 맞추기 🃏</div>
@@ -248,8 +249,8 @@ export default function GamePage() {
         <h1 style={{ color: THEME.ink, textAlign: "center", fontWeight: 900, fontSize: 47, margin: 0 }}>{message}</h1>
         <p style={{ color: THEME.sub, textAlign: "center", fontSize: 21, margin: 0 }}>⏱ {fmtTime(elapsed)}</p>
         <div style={{ display: "flex", gap: 12, marginTop: 8, width: "100%" }}>
-          <button onClick={() => startGame(level)} style={{ flex: 1, height: 76, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontWeight: 700, fontSize: 24, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>🔄 다시 하기</button>
-          <button onClick={() => setGameState("home")} style={{ flex: 1, height: 76, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: 24, boxShadow: THEME.shadow }}>레벨 선택</button>
+          <button onClick={() => startGame(level)} style={{ flex: 1, height: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontWeight: 700, fontSize: 30, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>🔄 다시 하기</button>
+          <button onClick={() => setGameState("home")} style={{ flex: 1, height: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: 30, boxShadow: THEME.shadow }}>레벨 선택</button>
         </div>
       </div>
     );
@@ -262,7 +263,7 @@ export default function GamePage() {
         <div style={{ fontSize: 102 }}>💪</div>
         <h1 style={{ color: THEME.ink, textAlign: "center", fontWeight: 900, fontSize: 47, margin: 0 }}>{message}</h1>
         <button onClick={() => startGame(level)} style={{ width: "100%", height: 76, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: 27, boxShadow: THEME.shadow }}>다시 도전하기!</button>
-        <button onClick={() => setGameState("home")} style={{ color: THEME.sub, fontSize: 24, background: "transparent", border: "none", cursor: "pointer" }}>← 레벨 선택으로</button>
+        <BackButton onClick={() => setGameState("home")} label="레벨 선택으로" />
       </div>
     );
   }
@@ -345,10 +346,10 @@ export default function GamePage() {
 
       {/* 하단 버튼 */}
       <div style={{ padding: "16px 40px 40px", display: "flex", gap: 10 }}>
-        <button onClick={() => setGameState("home")} style={{ flex: 1, height: 76, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontSize: 23, fontWeight: 700, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
+        <button onClick={() => setGameState("home")} style={{ flex: 1, height: 96, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontSize: 30, fontWeight: 700, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
           레벨 선택
         </button>
-        <button onClick={() => startGame(level)} style={{ flex: 1, height: 76, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", cursor: "pointer", background: THEME.ink, color: "#fff", fontSize: 23, fontWeight: 700, boxShadow: "0 10px 24px -14px rgba(0,0,0,0.4)" }}>
+        <button onClick={() => startGame(level)} style={{ flex: 1, height: 96, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", cursor: "pointer", background: THEME.ink, color: "#fff", fontSize: 30, fontWeight: 700, boxShadow: "0 10px 24px -14px rgba(0,0,0,0.4)" }}>
           🔄 다시 시작
         </button>
       </div>

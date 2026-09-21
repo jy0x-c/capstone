@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router";
-import { ArrowLeft, HelpCircle } from "lucide-react";
+import BackButton from "./BackButton";
+import { HelpCircle } from "lucide-react";
 
 export default function EmptyPage() {
   const navigate = useNavigate();
@@ -7,13 +8,9 @@ export default function EmptyPage() {
   return (
     <div className="h-full bg-gradient-to-b from-gray-50 to-gray-100 p-6">
       <div className="max-w-4xl mx-auto">
-        <button
-          onClick={() => navigate("/")}
-          className="flex items-center gap-3 bg-white px-8 py-4 rounded-2xl shadow-lg hover:bg-gray-50 active:scale-95 transition-all mb-8"
-        >
-          <ArrowLeft size={40} strokeWidth={2.5} />
-          <span style={{ fontSize: '28px', fontWeight: '600' }}>뒤로 가기</span>
-        </button>
+        <div className="mb-8">
+          <BackButton onClick={() => navigate("/")} label="뒤로 가기" />
+        </div>
 
         <div className="bg-white rounded-3xl shadow-2xl p-12">
           <div className="flex items-center justify-center gap-6 mb-12">

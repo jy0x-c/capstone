@@ -1,0 +1,118 @@
+/* 프로그램 종료 버튼 (기준 해상도 1080×1920) */
+.kiosk-exit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-shrink: 0;
+  min-width: 200px;
+  height: 80px;
+  padding: 0 28px;
+  background: #b91c1c;
+  color: #ffffff;
+  border: 3px solid #7f1d1d;
+  border-radius: 20px;
+  font-family: inherit;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 8px rgba(127, 29, 29, 0.35);
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+.kiosk-exit-btn:hover { background: #991b1b; }
+.kiosk-exit-btn:active { background: #7f1d1d; transform: scale(0.97); }
+.kiosk-exit-btn:focus-visible,
+.kiosk-exit-action:focus-visible {
+  outline: 5px solid #1d4ed8;
+  outline-offset: 3px;
+}
+
+/* 종료 확인창 */
+.kiosk-exit-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  background: rgba(15, 23, 42, 0.75);
+}
+.kiosk-exit-dialog {
+  width: 100%;
+  max-width: 900px;
+  box-sizing: border-box;
+  padding: 64px 56px 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  text-align: center;
+  background: #ffffff;
+  border-radius: 40px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+}
+.kiosk-exit-title {
+  margin: 0;
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #0f172a;
+  word-break: keep-all;
+}
+.kiosk-exit-desc {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #334155;
+  word-break: keep-all;
+}
+.kiosk-exit-notice {
+  margin: 0;
+  padding: 16px 24px;
+  border-radius: 16px;
+  background: #fef3c7;
+  border: 2px solid #b45309;
+  font-size: 30px;
+  font-weight: 700;
+  color: #78350f;
+  word-break: keep-all;
+}
+.kiosk-exit-actions {
+  width: 100%;
+  margin-top: 24px;
+  display: flex;
+  gap: 24px;
+}
+.kiosk-exit-action {
+  flex: 1;
+  min-height: 120px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-radius: 28px;
+  font-family: inherit;
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+.kiosk-exit-action:active { transform: scale(0.97); }
+.kiosk-exit-action--continue {
+  background: #1d4ed8;
+  color: #ffffff;
+  border: 4px solid #1e3a8a;
+}
+.kiosk-exit-action--continue:hover { background: #1e40af; }
+.kiosk-exit-action--exit {
+  background: #b91c1c;
+  color: #ffffff;
+  border: 4px solid #7f1d1d;
+}
+.kiosk-exit-action--exit:hover { background: #991b1b; }

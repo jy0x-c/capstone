@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router";
-import { Coffee, Building2, Landmark, Train, Bus, UtensilsCrossed, ClipboardList, Brain, Hospital } from "lucide-react";
+import { Coffee, Building2, Landmark, Train, Bus, UtensilsCrossed, ClipboardList, Brain, Hospital, Home as HomeIcon } from "lucide-react";
+import ExitButton from "./ExitButton";
 
 const menuItems = [
   { id: "cafe", title: "카페", icon: Coffee, color: "bg-yellow-600", path: "/cafe" },
@@ -18,7 +19,33 @@ export default function Home() {
 
   return (
     <div className="h-full bg-gradient-to-b from-blue-50 to-blue-100 flex flex-col">
-      <div className="py-10 px-10 flex-shrink-0">
+      <div className="pt-8 pb-8 px-10 flex-shrink-0 flex flex-col gap-6">
+        <div className="flex items-center justify-between">
+        <button
+          onClick={() => {
+            window.location.href = window.location.pathname;
+          }}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "12px",
+            background: "#ffffff",
+            color: "#334155",
+            border: "2px solid #cbd5e1",
+            borderRadius: "20px",
+            padding: "16px 28px",
+            fontSize: "26px",
+            fontWeight: "700",
+            cursor: "pointer",
+            boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
+          }}
+        >
+          <HomeIcon size={28} strokeWidth={2.5} />
+          <span>처음 화면으로</span>
+        </button>
+        <ExitButton />
+        </div>
+
         <h1 className="text-center text-gray-800 font-bold" style={{ fontSize: "72px" }}>
           키오스크 연습
         </h1>

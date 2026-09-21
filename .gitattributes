@@ -1,0 +1,3 @@
+# PhoneFrame.tsx는 저장소에 CRLF(+파일 끝 낱개 CR)로 커밋되어 있어 git이 텍스트 변환을 하지 않는다.
+# 줄 끝 CR을 공백 오류로 보지 않도록 이 파일에만 지정한다.
+src/app/components/PhoneFrame.tsx whitespace=cr-at-eol

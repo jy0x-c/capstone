@@ -1,0 +1,47 @@
+/* 사용자용 뒤로가기 버튼 (기준 해상도 1080×1920)
+   --kbb-k: 축소된 하위 캔버스(예: 1280px → 1080px)에서 실제 크기를 기준값으로 맞추는 보정 배율 */
+.kiosk-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(14px * var(--kbb-k, 1));
+  flex-shrink: 0;
+  box-sizing: border-box;
+  min-width: calc(88px * var(--kbb-k, 1));
+  min-height: calc(96px * var(--kbb-k, 1));
+  padding: 0 calc(32px * var(--kbb-k, 1));
+  background: #ffffff;
+  color: #0f172a;
+  border: 3px solid #475569;
+  border-radius: calc(28px * var(--kbb-k, 1));
+  font-family: inherit;
+  font-size: calc(32px * var(--kbb-k, 1));
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.2);
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+.kiosk-back-btn:hover { background: #f1f5f9; }
+.kiosk-back-btn:active { background: #e2e8f0; transform: scale(0.97); }
+.kiosk-back-btn:focus-visible {
+  outline: 5px solid #1d4ed8;
+  outline-offset: 3px;
+}
+.kiosk-back-btn:disabled { opacity: 0.5; cursor: default; }
+
+.kiosk-back-btn--dark {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+.kiosk-back-btn--dark:hover { background: #1e293b; }
+.kiosk-back-btn--dark:active { background: #334155; }
+
+.kiosk-back-btn--compact {
+  min-height: calc(88px * var(--kbb-k, 1));
+  padding: 0 calc(24px * var(--kbb-k, 1));
+  gap: calc(12px * var(--kbb-k, 1));
+  font-size: calc(30px * var(--kbb-k, 1));
+}

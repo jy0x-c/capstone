@@ -226,6 +226,9 @@
 .bo-page .kfoot-btn:disabled { opacity: 0.4; background: var(--surface-2); }
 .bo-page .kfoot-btn-back { background: var(--accent-soft); color: var(--text); }
 .bo-page .kfoot-btn-back:hover { background: var(--accent); color: var(--text); }
+.bo-page .kfoot-btn-back { border: 3px solid var(--text-2); font-weight: 800; }
+.bo-page .kfoot-btn-back .kfoot-ico { font-size: calc(52px * var(--font-scale)); font-weight: 900; }
+.bo-page .kfoot-btn:focus-visible { outline: 5px solid #1d4ed8; outline-offset: 3px; }
 .bo-page .kfoot-ico { font-size: var(--fs-lg); line-height: 1; }
 .bo-page .kfoot-ico-font b { font-size: var(--fs-xl); font-weight: 900; }
 .bo-page .kfoot-btn small { font-size: var(--fs-xs); color: var(--text-mute); font-weight: 500; }

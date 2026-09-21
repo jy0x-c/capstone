@@ -2,6 +2,7 @@ import { Outlet, useLocation, useNavigate } from "react-router";
 import { useEffect, useState } from "react";
 import { Home, Grid3X3 } from "lucide-react";
 import { KIOSK_PORTRAIT_W, KIOSK_PORTRAIT_H } from "../kioskDimensions";
+import ExitButton from "./ExitButton";
 
 export default function PhoneFrame() {
   const [scale, setScale] = useState(1);
@@ -120,11 +121,9 @@ export default function PhoneFrame() {
             </button>
             
             <div style={{ flex: 1 }} />
-            
-            {/* 우측 안내 문구 (시스템 바임을 명확히 함) */}
-            <span style={{ fontSize: 24, color: "#64748b", fontWeight: 700, letterSpacing: "-0.5px" }}>
-              키오스크 연습 시뮬레이터
-            </span>
+
+            {/* 우측: 프로그램 종료 (확인창을 거쳐 현재 앱 창만 닫음) */}
+            <ExitButton />
           </div>
         )}
 
