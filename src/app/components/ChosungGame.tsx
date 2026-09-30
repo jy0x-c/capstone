@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import BackButton from "./BackButton";
 import { useNavigate } from "react-router";
 
@@ -15,10 +15,10 @@ interface Question {
 const QUESTIONS: Record<Level, Question[]> = {
   1: [
     { word: "사과", chosung: "ㅅ ㄱ", category: "과일", emoji: "🍎" },
-    { word: "딸기", chosung: "ㄷ ㄱ", category: "과일", emoji: "🍓" },
+    { word: "수박", chosung: "ㅅ ㅂ", category: "과일", emoji: "🍉" },
     { word: "포도", chosung: "ㅍ ㄷ", category: "과일", emoji: "🍇" },
     { word: "사자", chosung: "ㅅ ㅈ", category: "동물", emoji: "🦁" },
-    { word: "토끼", chosung: "ㅌ ㄲ", category: "동물", emoji: "🐰" },
+    { word: "오리", chosung: "ㅇ ㄹ", category: "동물", emoji: "🦆" },
     { word: "당근", chosung: "ㄷ ㄱ", category: "채소", emoji: "🥕" },
     { word: "라면", chosung: "ㄹ ㅁ", category: "음식", emoji: "🍜" },
     { word: "피자", chosung: "ㅍ ㅈ", category: "음식", emoji: "🍕" },
@@ -38,7 +38,7 @@ const QUESTIONS: Record<Level, Question[]> = {
     { word: "수영복", chosung: "ㅅ ㅇ ㅂ", category: "의류", emoji: "🩱" },
   ],
   3: [
-    { word: "코끼리", chosung: "ㅋ ㄲ ㄹ", category: "동물", emoji: "🐘" },
+    { word: "거북이", chosung: "ㄱ ㅂ ㅇ", category: "동물", emoji: "🐢" },
     { word: "독수리", chosung: "ㄷ ㅅ ㄹ", category: "동물", emoji: "🦅" },
     { word: "고릴라", chosung: "ㄱ ㄹ ㄹ", category: "동물", emoji: "🦍" },
     { word: "삼겹살", chosung: "ㅅ ㄱ ㅅ", category: "음식", emoji: "🥩" },
@@ -50,15 +50,15 @@ const QUESTIONS: Record<Level, Question[]> = {
     { word: "소방관", chosung: "ㅅ ㅂ ㄱ", category: "직업", emoji: "🧑‍🚒" },
   ],
   4: [
-    { word: "김치찌개", chosung: "ㄱ ㅊ ㅉ ㄱ", category: "음식", emoji: "🍲" },
-    { word: "된장찌개", chosung: "ㄷ ㅈ ㅉ ㄱ", category: "음식", emoji: "🫕" },
+    { word: "감자튀김", chosung: "ㄱ ㅈ ㅌ ㄱ", category: "음식", emoji: "🍟" },
+    { word: "샌드위치", chosung: "ㅅ ㄷ ㅇ ㅊ", category: "음식", emoji: "🥪" },
     { word: "해바라기", chosung: "ㅎ ㅂ ㄹ ㄱ", category: "식물", emoji: "🌻" },
     { word: "세탁기", chosung: "ㅅ ㅌ ㄱ", category: "가전", emoji: "👕" },
     { word: "선풍기", chosung: "ㅅ ㅍ ㄱ", category: "가전", emoji: "🌬️" },
     { word: "백화점", chosung: "ㅂ ㅎ ㅈ", category: "건물", emoji: "🏬" },
     { word: "놀이공원", chosung: "ㄴ ㅇ ㄱ ㅇ", category: "장소", emoji: "🎡" },
     { word: "스파게티", chosung: "ㅅ ㅍ ㄱ ㅌ", category: "음식", emoji: "🍝" },
-    { word: "아이스크림", chosung: "ㅇ ㅇ ㅅ ㅋ", category: "간식", emoji: "🍦" },
+    { word: "아이스크림", chosung: "ㅇ ㅇ ㅅ ㅋ ㄹ", category: "간식", emoji: "🍦" },
     { word: "텔레비전", chosung: "ㅌ ㄹ ㅂ ㅈ", category: "가전", emoji: "📺" },
   ],
   5: [
@@ -68,7 +68,7 @@ const QUESTIONS: Record<Level, Question[]> = {
     { word: "피아노", chosung: "ㅍ ㅇ ㄴ", category: "악기", emoji: "🎹" },
     { word: "바이올린", chosung: "ㅂ ㅇ ㅇ ㄹ", category: "악기", emoji: "🎻" },
     { word: "하모니카", chosung: "ㅎ ㅁ ㄴ ㅋ", category: "악기", emoji: "🎵" },
-    { word: "무궁화꽃", chosung: "ㅁ ㄱ ㅎ ㄲ", category: "식물", emoji: "🌸" },
+    { word: "네잎클로버", chosung: "ㄴ ㅇ ㅋ ㄹ ㅂ", category: "식물", emoji: "🍀" },
     { word: "천문학자", chosung: "ㅊ ㅁ ㅎ ㅈ", category: "직업", emoji: "🔭" },
     { word: "대통령", chosung: "ㄷ ㅌ ㄹ", category: "직책", emoji: "🏛️" },
     { word: "청와대", chosung: "ㅊ ㅇ ㄷ", category: "장소", emoji: "🏯" },
@@ -123,6 +123,12 @@ export default function ChosungGame() {
   const [shownWords, setShownWords] = useState<string[]>([]);
   const [roundIndex, setRoundIndex] = useState(0);
   const [roundErrors, setRoundErrors] = useState(0);
+  // 정답 피드백 후 다음 문제로 넘기는 타이머. 레벨 선택으로 나갈 때 취소해야 게임 화면으로 되돌아가지 않음
+  const nextQuestionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (nextQuestionTimer.current) clearTimeout(nextQuestionTimer.current);
+  }, []);
 
   useEffect(() => {
     const phoneFrame = document.querySelector(".phone-frame") as HTMLElement;
@@ -156,6 +162,12 @@ export default function ChosungGame() {
     setRoundErrors(0);
     setGameState("playing");
     loadQuestion(lvl, []);
+  };
+
+  const goToLevelSelect = () => {
+    if (nextQuestionTimer.current) clearTimeout(nextQuestionTimer.current);
+    nextQuestionTimer.current = null;
+    setGameState("home");
   };
 
   const resetRound = (lvl: Level) => {
@@ -194,7 +206,8 @@ export default function ChosungGame() {
       setFeedbackMsg(WRONG_MESSAGES[Math.floor(Math.random() * WRONG_MESSAGES.length)]);
     }
 
-    setTimeout(() => {
+    nextQuestionTimer.current = setTimeout(() => {
+      nextQuestionTimer.current = null;
       if (isRoundDone) {
         if (newErrors === 0) {
           setGameState("roundSuccess");
@@ -290,7 +303,8 @@ export default function ChosungGame() {
 
       {/* 헤더 */}
       <div style={{ padding: "24px 40px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <BackButton onClick={goToLevelSelect} />
           <div style={{ height: 57, padding: "0 28px", borderRadius: 99, display: "flex", alignItems: "center", gap: 6, background: THEME.chipBg, fontSize: 19, fontWeight: 600, color: THEME.accent }}>
             <div style={{ width: 16, height: 16, borderRadius: 99, background: THEME.accent }} />
             {config.label}
@@ -321,9 +335,9 @@ export default function ChosungGame() {
       <div style={{ flex: 1, padding: "12px 20px", display: "flex", flexDirection: "column", gap: 20 }}>
 
         {/* 카테고리 + 이모지 */}
-        <div style={{ background: "white", borderRadius: 24, padding: "20px", textAlign: "center", flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: "0 6px 20px rgba(99,102,241,0.12)" }}>
-          <div style={{ fontSize: 156 }}>{currentQ?.emoji}</div>
-          <div style={{ fontSize: 23, fontWeight: 700, color: THEME.sub, background: "rgba(99,102,241,0.08)", padding: "4px 16px", borderRadius: 99 }}>
+        <div style={{ background: "white", borderRadius: 24, padding: "20px", textAlign: "center", flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 32, boxShadow: "0 6px 20px rgba(99,102,241,0.12)" }}>
+          <div style={{ fontSize: 420, lineHeight: 1 }}>{currentQ?.emoji}</div>
+          <div style={{ fontSize: 56, fontWeight: 800, color: THEME.ink, background: "rgba(99,102,241,0.12)", padding: "12px 44px", borderRadius: 99 }}>
             {currentQ?.category}
           </div>
         </div>
@@ -367,7 +381,7 @@ export default function ChosungGame() {
 
       {/* 하단 */}
       <div style={{ padding: "16px 40px 40px", display: "flex", gap: 10 }}>
-        <button onClick={() => setGameState("home")} style={{ flex: 1, height: 96, borderRadius: 16, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontSize: 30, fontWeight: 700, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
+        <button onClick={goToLevelSelect} style={{ flex: 1, height: 96, borderRadius: 16, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontSize: 30, fontWeight: 700, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
           레벨 선택
         </button>
         <button onClick={() => resetRound(level)} style={{ flex: 1, height: 96, borderRadius: 16, border: "none", cursor: "pointer", background: THEME.ink, color: "#fff", fontSize: 30, fontWeight: 700 }}>

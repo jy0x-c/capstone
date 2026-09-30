@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import BackButton from "./BackButton";
 import { useNavigate } from "react-router";
 
@@ -95,6 +95,25 @@ export default function GamePage() {
   const [hintUsed, setHintUsed] = useState(false);
   const [isHinting, setIsHinting] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
+  // 카드 확인·힌트 후 실행되는 지연 작업. 레벨 선택으로 나갈 때 모두 취소해야 이전 판의 결과가 새 화면에 끼어들지 않음
+  const pendingTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
+
+  const runLater = (fn: () => void, ms: number) => {
+    const id = setTimeout(() => { pendingTimers.current.delete(id); fn(); }, ms);
+    pendingTimers.current.add(id);
+  };
+
+  const clearPendingTimers = () => {
+    pendingTimers.current.forEach(clearTimeout);
+    pendingTimers.current.clear();
+  };
+
+  useEffect(() => clearPendingTimers, []);
+
+  const goToLevelSelect = () => {
+    clearPendingTimers();
+    setGameState("home");
+  };
   useEffect(() => {
     const phoneFrame = document.querySelector(".phone-frame") as HTMLElement;
     if (!phoneFrame) return;
@@ -151,7 +170,7 @@ export default function GamePage() {
       setIsChecking(true);
       const [first, second] = newFlipped;
       if (newCards[first].emoji === newCards[second].emoji) {
-        setTimeout(() => {
+        runLater(() => {
           setCards(prev => prev.map(c => c.id === first || c.id === second ? { ...c, isMatched: true } : c));
           setMatchedPairs(p => {
             const next = p + 1;
@@ -162,7 +181,7 @@ export default function GamePage() {
           setIsChecking(false);
         }, 500);
       } else {
-        setTimeout(() => {
+        runLater(() => {
           setCards(prev => prev.map(c => c.id === first || c.id === second ? { ...c, isFlipped: false } : c));
           setFlippedCards([]);
           setIsChecking(false);
@@ -182,7 +201,7 @@ export default function GamePage() {
       const selected = new Set(emojis.sort(() => Math.random() - 0.5).slice(0, hintPairs));
       return prev.map(c => selected.has(c.emoji) && !c.isMatched ? { ...c, isFlipped: true } : c);
     });
-    setTimeout(() => {
+    runLater(() => {
       setCards(prev => prev.map(c => c.isMatched ? c : { ...c, isFlipped: false }));
       setFlippedCards([]);
       setIsHinting(false);
@@ -276,9 +295,12 @@ export default function GamePage() {
 
       {/* 상단 타이틀 */}
       <div style={{ padding: "16px 24px 8px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <div>
+        <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
+          <BackButton onClick={goToLevelSelect} />
+          <div>
           <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: "0.18em", color: THEME.sub }}>MEMORY MATCH</div>
           <div style={{ fontSize: 30, fontWeight: 800, color: THEME.ink, marginTop: 1 }}>카드를 짝지어 봐요</div>
+          </div>
         </div>
         <div style={{ width: 40, height: 40, borderRadius: 99, background: THEME.chipBg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30 }}>🏆</div>
       </div>
@@ -346,7 +368,7 @@ export default function GamePage() {
 
       {/* 하단 버튼 */}
       <div style={{ padding: "16px 40px 40px", display: "flex", gap: 10 }}>
-        <button onClick={() => setGameState("home")} style={{ flex: 1, height: 96, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontSize: 30, fontWeight: 700, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
+        <button onClick={goToLevelSelect} style={{ flex: 1, height: 96, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontSize: 30, fontWeight: 700, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
           레벨 선택
         </button>
         <button onClick={() => startGame(level)} style={{ flex: 1, height: 96, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", cursor: "pointer", background: THEME.ink, color: "#fff", fontSize: 30, fontWeight: 700, boxShadow: "0 10px 24px -14px rgba(0,0,0,0.4)" }}>

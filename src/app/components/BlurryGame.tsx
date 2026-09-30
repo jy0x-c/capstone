@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import BackButton from "./BackButton";
 import { useNavigate } from "react-router";
 
@@ -144,6 +144,12 @@ export default function BlurryGame() {
   const [shownWords, setShownWords] = useState<string[]>([]);
   const [roundIndex, setRoundIndex] = useState(0);
   const [roundErrors, setRoundErrors] = useState(0);
+  // 정답 피드백 후 다음 문제로 넘기는 타이머. 레벨 선택으로 나갈 때 취소해야 게임 화면으로 되돌아가지 않음
+  const nextQuestionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (nextQuestionTimer.current) clearTimeout(nextQuestionTimer.current);
+  }, []);
   const [imgLoaded, setImgLoaded] = useState(false);
   useEffect(() => {
     const el = document.querySelector(".phone-frame") as HTMLElement;
@@ -182,6 +188,12 @@ export default function BlurryGame() {
     loadQuestion(lvl, []);
   };
 
+  const goToLevelSelect = () => {
+    if (nextQuestionTimer.current) clearTimeout(nextQuestionTimer.current);
+    nextQuestionTimer.current = null;
+    setGameState("home");
+  };
+
   const resetRound = (lvl: Level) => {
     setShownWords([]);
     setRoundIndex(0);
@@ -211,7 +223,8 @@ export default function BlurryGame() {
       : WRONG_MESSAGES[Math.floor(Math.random()*WRONG_MESSAGES.length)]
     );
     if (!correct) setRoundErrors(newErrors);
-    setTimeout(() => {
+    nextQuestionTimer.current = setTimeout(() => {
+      nextQuestionTimer.current = null;
       if (isRoundDone) {
         if (newErrors === 0) {
           setGameState("roundSuccess");
@@ -304,7 +317,8 @@ export default function BlurryGame() {
 
       {/* 헤더 */}
       <div style={{ padding:"24px 40px 16px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-        <div style={{ display:"flex", gap:8 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+          <BackButton onClick={goToLevelSelect} />
           <div style={{ height:57, padding:"0 28px", borderRadius:99, display:"flex", alignItems:"center", gap:6, background:THEME.chipBg, fontSize:19, fontWeight:600, color:THEME.accent }}>
             <div style={{ width:16, height:16, borderRadius:99, background:THEME.accent }} />
             {config.label}
@@ -399,7 +413,7 @@ export default function BlurryGame() {
 
       {/* 하단 */}
       <div style={{ padding:"16px 40px 40px", display:"flex", gap:10 }}>
-        <button onClick={() => setGameState("home")} style={{ flex:1, height:96, borderRadius:16, border:"none", cursor:"pointer", background:THEME.surface, color:THEME.ink, fontSize:30, fontWeight:700, boxShadow:"inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
+        <button onClick={goToLevelSelect} style={{ flex:1, height:96, borderRadius:16, border:"none", cursor:"pointer", background:THEME.surface, color:THEME.ink, fontSize:30, fontWeight:700, boxShadow:"inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
           레벨 선택
         </button>
         <button onClick={() => resetRound(level)} style={{ flex:1, height:96, borderRadius:16, border:"none", cursor:"pointer", background:THEME.ink, color:"#fff", fontSize:30, fontWeight:700 }}>
