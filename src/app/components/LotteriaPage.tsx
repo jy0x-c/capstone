@@ -16,11 +16,11 @@ interface AllergenDef {
 interface MenuItem {
   id: string; name: string; desc: string;
   price: number; setPrice?: number;
-  emoji: string; color: string;
+  img: string; color: string;
   popular?: boolean;
   allergens: string[];
 }
-interface SetOption { id: string; name: string; price: number; emoji: string; }
+interface SetOption { id: string; name: string; price: number; img: string; }
 interface BurgerOpts { pattyCount: number; sauces: string[]; toppings: string[]; }
 interface CartLine {
   id: string; item: MenuItem;
@@ -44,56 +44,56 @@ const ALLERGENS: Record<string, AllergenDef> = {
 
 const MENU: Record<string, MenuItem[]> = {
   burger: [
-    { id: "b1", name: "불고기버거", desc: "달콤 짭짤한 한국식 불고기", price: 5500, setPrice: 7600, emoji: "🍔", color: "#FFE4D6", popular: true, allergens: ["gluten", "soy"] },
-    { id: "b2", name: "치즈버거", desc: "진한 체다 치즈 듬뿍", price: 5800, setPrice: 7900, emoji: "🍔", color: "#FFF1C4", allergens: ["gluten", "dairy"] },
-    { id: "b3", name: "새우버거", desc: "바삭한 새우 패티", price: 6200, setPrice: 8300, emoji: "🍤", color: "#FFD9C2", allergens: ["gluten", "shrimp", "egg"] },
-    { id: "b4", name: "치킨버거", desc: "바삭 크리스피 치킨", price: 5900, setPrice: 8000, emoji: "🍗", color: "#FFEBC2", allergens: ["gluten", "egg"] },
-    { id: "b5", name: "빅원버거", desc: "두툼한 비프 패티 두 장", price: 7200, setPrice: 9300, emoji: "🍔", color: "#FFD2B8", popular: true, allergens: ["gluten", "dairy", "soy"] },
-    { id: "b6", name: "새싹채소버거", desc: "담백한 채소 패티", price: 5400, setPrice: 7500, emoji: "🥬", color: "#E4F0D0", allergens: ["gluten", "soy"] },
+    { id: "b1", name: "불고기버거", desc: "달콤 짭짤한 한국식 불고기", price: 5500, setPrice: 7600, img: "/images/fastfood/bulgogi-burger.jpg", color: "#FFE4D6", popular: true, allergens: ["gluten", "soy"] },
+    { id: "b2", name: "치즈버거", desc: "진한 체다 치즈 듬뿍", price: 5800, setPrice: 7900, img: "/images/fastfood/cheese-burger.jpg", color: "#FFF1C4", allergens: ["gluten", "dairy"] },
+    { id: "b3", name: "새우버거", desc: "바삭한 새우 패티", price: 6200, setPrice: 8300, img: "/images/fastfood/shrimp-burger.jpg", color: "#FFD9C2", allergens: ["gluten", "shrimp", "egg"] },
+    { id: "b4", name: "치킨버거", desc: "바삭 크리스피 치킨", price: 5900, setPrice: 8000, img: "/images/fastfood/chicken-burger.jpg", color: "#FFEBC2", allergens: ["gluten", "egg"] },
+    { id: "b5", name: "빅원버거", desc: "두툼한 비프 패티 두 장", price: 7200, setPrice: 9300, img: "/images/fastfood/big-one-burger.jpg", color: "#FFD2B8", popular: true, allergens: ["gluten", "dairy", "soy"] },
+    { id: "b6", name: "새싹채소버거", desc: "담백한 채소 패티", price: 5400, setPrice: 7500, img: "/images/fastfood/sprout-veggie-burger.jpg", color: "#E4F0D0", allergens: ["gluten", "soy"] },
   ],
   side: [
-    { id: "s1", name: "감자튀김", desc: "갓 튀긴 바삭한 감자", price: 2500, emoji: "🍟", color: "#FFEBC2", allergens: [] },
-    { id: "s2", name: "치즈스틱", desc: "쭈욱 늘어나는 치즈 4조각", price: 3200, emoji: "🧀", color: "#FFF1C4", allergens: ["gluten", "dairy"] },
-    { id: "s3", name: "치킨너겟", desc: "부드러운 치킨너겟 6조각", price: 3500, emoji: "🍗", color: "#FFE4D6", allergens: ["gluten", "egg"] },
-    { id: "s4", name: "양파링", desc: "바삭한 양파링 4조각", price: 2800, emoji: "🧅", color: "#FFEBC2", allergens: ["gluten"] },
-    { id: "s5", name: "고구마튀김", desc: "달콤한 고구마 스틱", price: 2800, emoji: "🍠", color: "#FFD9C2", allergens: [] },
+    { id: "s1", name: "감자튀김", desc: "갓 튀긴 바삭한 감자", price: 2500, img: "/images/fastfood/french-fries.jpg", color: "#FFEBC2", allergens: [] },
+    { id: "s2", name: "치즈스틱", desc: "쭈욱 늘어나는 치즈 4조각", price: 3200, img: "/images/fastfood/cheese-sticks.jpg", color: "#FFF1C4", allergens: ["gluten", "dairy"] },
+    { id: "s3", name: "치킨너겟", desc: "부드러운 치킨너겟 6조각", price: 3500, img: "/images/fastfood/chicken-nuggets.jpg", color: "#FFE4D6", allergens: ["gluten", "egg"] },
+    { id: "s4", name: "양파링", desc: "바삭한 양파링 4조각", price: 2800, img: "/images/fastfood/onion-rings.jpg", color: "#FFEBC2", allergens: ["gluten"] },
+    { id: "s5", name: "고구마튀김", desc: "달콤한 고구마 스틱", price: 2800, img: "/images/fastfood/sweet-potato-fries.jpg", color: "#FFD9C2", allergens: [] },
   ],
   drink: [
-    { id: "d1", name: "콜라", desc: "시원한 탄산음료", price: 2200, emoji: "🥤", color: "#E8DCD0", allergens: [] },
-    { id: "d2", name: "사이다", desc: "톡 쏘는 사이다", price: 2200, emoji: "🥤", color: "#DCE8DC", allergens: [] },
-    { id: "d3", name: "아메리카노", desc: "진한 원두커피", price: 2500, emoji: "☕", color: "#E8DCD0", allergens: [] },
-    { id: "d4", name: "오렌지주스", desc: "100% 오렌지 주스", price: 2800, emoji: "🧃", color: "#FFE4D6", allergens: [] },
-    { id: "d5", name: "카페라떼", desc: "부드러운 우유 라떼", price: 3000, emoji: "☕", color: "#F0E2CC", allergens: ["dairy"] },
-    { id: "d6", name: "보리차", desc: "구수한 따뜻한 보리차", price: 1500, emoji: "🍵", color: "#E8DCC0", allergens: [] },
+    { id: "d1", name: "콜라", desc: "시원한 탄산음료", price: 2200, img: "/images/fastfood/cola.jpg", color: "#E8DCD0", allergens: [] },
+    { id: "d2", name: "사이다", desc: "톡 쏘는 사이다", price: 2200, img: "/images/fastfood/cider.jpg", color: "#DCE8DC", allergens: [] },
+    { id: "d3", name: "아메리카노", desc: "진한 원두커피", price: 2500, img: "/images/menu/americano.jpg", color: "#E8DCD0", allergens: [] },
+    { id: "d4", name: "오렌지주스", desc: "100% 오렌지 주스", price: 2800, img: "/images/fastfood/orange-juice.jpg", color: "#FFE4D6", allergens: [] },
+    { id: "d5", name: "카페라떼", desc: "부드러운 우유 라떼", price: 3000, img: "/images/menu/cafe-latte.jpg", color: "#F0E2CC", allergens: ["dairy"] },
+    { id: "d6", name: "보리차", desc: "구수한 따뜻한 보리차", price: 1500, img: "/images/fastfood/barley-tea.jpg", color: "#E8DCC0", allergens: [] },
   ],
   dessert: [
-    { id: "ds1", name: "아이스크림", desc: "부드러운 바닐라 아이스크림", price: 1500, emoji: "🍦", color: "#FFF1E5", allergens: ["dairy"] },
-    { id: "ds2", name: "단팥빙수", desc: "시원한 단팥빙수", price: 5500, emoji: "🍧", color: "#FFE4D6", allergens: ["dairy"] },
-    { id: "ds3", name: "초코파이", desc: "달콤한 초코파이", price: 2000, emoji: "🍫", color: "#E8DCD0", allergens: ["gluten", "dairy", "nuts"] },
-    { id: "ds4", name: "호두과자", desc: "따끈한 호두과자 5개", price: 2500, emoji: "🥮", color: "#FFE4D6", allergens: ["gluten", "dairy", "nuts", "egg"] },
-    { id: "ds5", name: "붕어빵", desc: "바삭한 팥 붕어빵 3개", price: 2000, emoji: "🐟", color: "#FFF1C4", allergens: ["gluten"] },
+    { id: "ds1", name: "아이스크림", desc: "부드러운 바닐라 아이스크림", price: 1500, img: "/images/fastfood/ice-cream.jpg", color: "#FFF1E5", allergens: ["dairy"] },
+    { id: "ds2", name: "단팥빙수", desc: "시원한 단팥빙수", price: 5500, img: "/images/fastfood/patbingsu.jpg", color: "#FFE4D6", allergens: ["dairy"] },
+    { id: "ds3", name: "초코파이", desc: "달콤한 초코파이", price: 2000, img: "/images/fastfood/choco-pie.jpg", color: "#E8DCD0", allergens: ["gluten", "dairy", "nuts"] },
+    { id: "ds4", name: "호두과자", desc: "따끈한 호두과자 5개", price: 2500, img: "/images/fastfood/hodu-gwaja.jpg", color: "#FFE4D6", allergens: ["gluten", "dairy", "nuts", "egg"] },
+    { id: "ds5", name: "붕어빵", desc: "바삭한 팥 붕어빵 3개", price: 2000, img: "/images/fastfood/bungeoppang.jpg", color: "#FFF1C4", allergens: ["gluten"] },
   ],
 };
 
 const CATEGORIES = [
-  { id: "burger", label: "버거", emoji: "🍔" },
-  { id: "side", label: "사이드", emoji: "🍟" },
-  { id: "drink", label: "음료", emoji: "🥤" },
-  { id: "dessert", label: "디저트", emoji: "🍦" },
+  { id: "burger", label: "버거", img: "/images/fastfood/cheese-burger.jpg" },
+  { id: "side", label: "사이드", img: "/images/fastfood/french-fries.jpg" },
+  { id: "drink", label: "음료", img: "/images/fastfood/cola.jpg" },
+  { id: "dessert", label: "디저트", img: "/images/fastfood/ice-cream.jpg" },
 ];
 
 const SET_SIDES: SetOption[] = [
-  { id: "fry-m", name: "감자튀김(R)", price: 0, emoji: "🍟" },
-  { id: "fry-l", name: "감자튀김(L)", price: 700, emoji: "🍟" },
-  { id: "ring", name: "양파링", price: 500, emoji: "🧅" },
-  { id: "nug", name: "너겟 4조각", price: 800, emoji: "🍗" },
+  { id: "fry-m", name: "감자튀김(R)", price: 0, img: "/images/fastfood/french-fries.jpg" },
+  { id: "fry-l", name: "감자튀김(L)", price: 700, img: "/images/fastfood/french-fries-large.jpg" },
+  { id: "ring", name: "양파링", price: 500, img: "/images/fastfood/onion-rings.jpg" },
+  { id: "nug", name: "너겟 4조각", price: 800, img: "/images/fastfood/chicken-nuggets.jpg" },
 ];
 
 const SET_DRINKS: SetOption[] = [
-  { id: "sd1", name: "콜라", price: 0, emoji: "🥤" },
-  { id: "sd2", name: "사이다", price: 0, emoji: "🥤" },
-  { id: "sd3", name: "아메리카노", price: 300, emoji: "☕" },
-  { id: "sd4", name: "오렌지주스", price: 500, emoji: "🧃" },
+  { id: "sd1", name: "콜라", price: 0, img: "/images/fastfood/cola.jpg" },
+  { id: "sd2", name: "사이다", price: 0, img: "/images/fastfood/cider.jpg" },
+  { id: "sd3", name: "아메리카노", price: 300, img: "/images/menu/americano.jpg" },
+  { id: "sd4", name: "오렌지주스", price: 500, img: "/images/fastfood/orange-juice.jpg" },
 ];
 
 const PATTY_OPTIONS = [
@@ -291,8 +291,8 @@ function AllergyBottomSheet({ item, onClose }: { item: MenuItem | null; onClose:
       <div className="bsheet" onClick={(e) => e.stopPropagation()}>
         <div className="bsheet-handle" />
         <div className="bsheet-head">
-          <div className="bsheet-img" style={{ background: item.color }}>
-            <span>{item.emoji}</span>
+          <div className="bsheet-img">
+            <img src={item.img} alt={item.name} />
           </div>
           <div>
             <h2>{item.name}</h2>
@@ -429,7 +429,7 @@ function MenuScreen({ cart, onAdd, dineType, onCartOpen, onShowAllergy }: {
               className={`menu-cat ${cat === c.id ? "is-on" : ""}`}
               onClick={() => setCat(c.id)}
             >
-              <span className="menu-cat-ico">{c.emoji}</span>
+              <img className="menu-cat-ico" src={c.img} alt="" />
               <span className="menu-cat-label">{c.label}</span>
             </button>
           ))}
@@ -444,7 +444,7 @@ function MenuScreen({ cart, onAdd, dineType, onCartOpen, onShowAllergy }: {
                 {inCart > 0 && <span className="menu-card-count">담음 {inCart}</span>}
                 <button className="menu-card-main" onClick={() => onAdd(it)}>
                   <div className="menu-card-img">
-                    <span className="menu-card-emoji">{it.emoji}</span>
+                    <img className="menu-card-photo" src={it.img} alt={it.name} />
                   </div>
                   <div className="menu-card-info">
                     <div className="menu-card-name">{it.name}</div>
@@ -571,8 +571,8 @@ function OptionsScreen({ item, onCancel, onConfirm }: {
     <div className="scr scr-options">
       <ToastStack toasts={toasts} />
       <div className="opt-head">
-        <div className="opt-head-img" style={{ background: item.color }}>
-          <span>{item.emoji}</span>
+        <div className="opt-head-img">
+          <img src={item.img} alt={item.name} />
         </div>
         <div className="opt-head-info">
           <div className="opt-head-name">{item.name}</div>
@@ -600,7 +600,11 @@ function OptionsScreen({ item, onCancel, onConfirm }: {
               <div className="opt-pickrow">
                 {(["single", "set"] as const).map((t) => (
                   <button key={t} className={`opt-pick ${setType === t ? "is-on" : ""}`} onClick={() => setSetType(t)}>
-                    <span className="opt-pick-ico">{t === "set" ? "🍔🍟🥤" : "🍔"}</span>
+                    <span className="opt-pick-photos">
+                      {(t === "set" ? [item.img, SET_SIDES[0].img, SET_DRINKS[0].img] : [item.img]).map((src) => (
+                        <img key={src} src={src} alt="" />
+                      ))}
+                    </span>
                     <div className="opt-pick-name">{t === "set" ? "세트로" : "버거만"}</div>
                     <div className="opt-pick-price">
                       {t === "set" ? <>{won(item.setPrice!)} <small>(+{won(item.setPrice! - item.price)})</small></> : won(item.price)}
@@ -693,7 +697,7 @@ function OptionsScreen({ item, onCancel, onConfirm }: {
                     return (
                       <button key={o.id} className={`opt-check ${on ? "is-on" : ""}`} onClick={() => set(o.id)}>
                         <span className="opt-check-box">{on ? "✓" : ""}</span>
-                        <span className="opt-check-ico">{o.emoji}</span>
+                        <img className="opt-check-photo" src={o.img} alt="" />
                         <span className="opt-check-name">{o.name}</span>
                         <span className="opt-check-price">{o.price > 0 ? `+${won(o.price)}` : "무료"}</span>
                       </button>
@@ -722,7 +726,7 @@ function OptionsScreen({ item, onCancel, onConfirm }: {
 
       <div className="opt-foot">
         <div className="opt-foot-sum">
-          <button className="big-btn big-btn-primary" onClick={onClose}>취소</button>  <button className="big-btn big-btn-primary" onClick={goNext} disabled={!canNext}>
+          <button className="big-btn big-btn-primary" onClick={onCancel}>취소</button>  <button className="big-btn big-btn-primary" onClick={goNext} disabled={!canNext}>
             {step + 1 >= total ? "장바구니에 담기" : "다음으로 →"}
           </button>
         </div>
@@ -758,8 +762,8 @@ function CartScreen({ cart, dineType, onAddMore, onRemove, onQty, onPay }: {
         )}
         {cart.map((c) => (
           <div key={c.id} className="cart-row">
-            <div className="cart-row-img" style={{ background: c.item.color }}>
-              <span>{c.item.emoji}</span>
+            <div className="cart-row-img">
+              <img src={c.item.img} alt={c.item.name} />
             </div>
             <div className="cart-row-info">
               <div className="cart-row-name">

@@ -506,7 +506,7 @@
   transition: all 0.15s;
   min-height: 170px;
 }
-.bo-page .menu-cat-ico { font-size: 64px; line-height: 1; }
+.bo-page .menu-cat-ico { width: 104px; height: 78px; border-radius: 12px; background: #ffffff; object-fit: contain; display: block; }
 .bo-page .menu-cat-label { font-size: var(--fs-xs); }
 .bo-page .menu-cat:hover { border-color: var(--primary); background: var(--primary-soft); }
 .bo-page .menu-cat.is-on {
@@ -518,6 +518,8 @@
 .bo-page .menu-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  /* 카드가 칸 높이에 맞춰 눌려 아래(가격·담기·알레르기)가 잘리지 않도록 내용 높이만큼 두고 스크롤 */
+  grid-auto-rows: max-content;
   gap: 21px;
   overflow-y: auto;
   padding: 4px 4px 4px 0;
@@ -543,16 +545,17 @@
   color: inherit;
 }
 .bo-page .menu-card-img {
-  background: var(--tile, var(--bg-soft));
-  height: 160px;
+  background: #ffffff;
+  aspect-ratio: 4 / 3;
   width: 100%;
   display: grid; place-items: center;
   overflow: hidden;
 }
-.bo-page .menu-card-emoji {
-  font-size: 110px;
-  line-height: 1;
-  filter: drop-shadow(0 6px 13px rgba(0,0,0,0.08));
+.bo-page .menu-card-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 .bo-page .menu-card-info {
   padding: 13px 12px 10px;
@@ -672,7 +675,8 @@
   display: grid; place-items: center;
   flex-shrink: 0;
 }
-.bo-page .opt-head-img span { font-size: 98px; line-height: 1; }
+.bo-page .opt-head-img { overflow: hidden; background: #ffffff; border: 2px solid var(--border); }
+.bo-page .opt-head-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .bo-page .opt-head-info { flex: 1; display: flex; flex-direction: column; gap: 11px; min-width: 0; }
 .bo-page .opt-head-name { font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.02em; }
 .bo-page .opt-head-step { display: flex; align-items: center; gap: 15px; }
@@ -734,6 +738,9 @@
   box-shadow: 0 9px 0 var(--primary), 0 13px 30px rgba(232,93,44,0.15);
 }
 .bo-page .opt-pick-ico { font-size: 85px; line-height: 1; }
+.bo-page .opt-pick-photos { display: flex; justify-content: center; gap: 8px; }
+.bo-page .opt-pick-photos img { width: 160px; height: 120px; border-radius: var(--radius); background: #ffffff; object-fit: contain; display: block; }
+.bo-page .opt-pick-photos img:not(:only-child) { width: 112px; height: 84px; }
 .bo-page .opt-pick-name { font-size: var(--fs-lg); font-weight: 800; }
 .bo-page .opt-pick-price { font-size: var(--fs-sm); font-weight: 700; color: var(--primary-d); }
 .bo-page .opt-pick-price small { color: var(--text-mute); font-weight: 600; }
@@ -763,6 +770,7 @@
 }
 .bo-page .opt-check.is-on .opt-check-box { background: var(--primary); border-color: var(--primary); }
 .bo-page .opt-check-ico { font-size: var(--fs-xl); line-height: 1; width: 64px; text-align: center; }
+.bo-page .opt-check-photo { width: 144px; height: 108px; border-radius: var(--radius); background: #ffffff; object-fit: contain; flex-shrink: 0; display: block; }
 .bo-page .opt-check-name { flex: 1; font-size: var(--fs-md); font-weight: 700; color: var(--text); }
 .bo-page .opt-check.is-on .opt-check-name { color: var(--primary-d); font-weight: 800; }
 .bo-page .opt-check-price { font-size: var(--fs-lg); font-weight: 800; color: var(--text-2); }
@@ -818,7 +826,8 @@
   width: 148px; height: 148px;
   border-radius: var(--radius); display: grid; place-items: center;
 }
-.bo-page .cart-row-img span { font-size: 89px; line-height: 1; }
+.bo-page .cart-row-img { overflow: hidden; background: #ffffff; border: 2px solid var(--border); }
+.bo-page .cart-row-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .bo-page .cart-row-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .bo-page .cart-row-name {
   font-size: var(--fs-lg); font-weight: 800;
@@ -1087,7 +1096,8 @@
   width: 119px; height: 119px; border-radius: var(--radius);
   display: grid; place-items: center; flex-shrink: 0;
 }
-.bo-page .bsheet-img span { font-size: 76px; }
+.bo-page .bsheet-img { overflow: hidden; background: #ffffff; border: 2px solid var(--border); }
+.bo-page .bsheet-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .bo-page .bsheet-head h2 { font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.02em; }
 .bo-page .bsheet-head p { font-size: var(--fs-sm); color: var(--text-2); margin: 6px 0 0; }
 .bo-page .bsheet-list {
