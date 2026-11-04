@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
+import CafeStartScreen, { getOrderType, type OrderType } from "./CafeStartScreen";
 
 type Tab = '추천메뉴' | '커피' | '음료' | '티' | '푸드';
 type Temp = 'HOT' | 'ICE';
@@ -173,10 +174,16 @@ export default function CafePage() {
 
   const [orderNumber] = useState(() => Math.floor(Math.random() * 900) + 100);
 
+  // 이용 방식. null이면 첫 화면(먹고가기·포장하기 선택)을 보여 준다
+  const [orderType, setOrderType] = useState<OrderType | null>(null);
+  const ordering = orderType !== null;
+
+  // 주문 제한 시간은 이용 방식을 고른 뒤에만 센다 (첫 화면에서는 멈춤, 타이머는 항상 하나)
   useEffect(() => {
+    if (!ordering) return;
     const id = setInterval(() => setTimer(t => Math.max(0, t - 1)), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [ordering]);
   useEffect(() => { setTimer(110); }, [cart]);
 
   const totalPrice = cart.reduce((sum, item) => sum + (item.menu.price + item.optionExtra) * item.qty, 0);
@@ -251,6 +258,18 @@ export default function CafePage() {
     setTimer(110);
   };
 
+  // 첫 화면에서 이용 방식을 고르면 주문 시작 (장바구니는 그대로 두고 제한 시간만 처음부터)
+  const chooseOrderType = (type: OrderType) => {
+    setOrderType(type);
+    setTimer(110);
+  };
+
+  // 주문 전체를 새로 시작: 기존 resetAll로 모두 비운 뒤 이용 방식 선택 화면으로
+  const startNewOrder = () => {
+    resetAll();
+    setOrderType(null);
+  };
+
   const goToCheckout = () => {
     if (cart.length > 0) { setShowOptions(true); setOptionsPhase('review'); }
   };
@@ -267,17 +286,32 @@ export default function CafePage() {
 
   const nextDisabled = optionsPhase === 'payment' && !selectedPayment;
 
+  if (orderType === null) {
+    return <CafeStartScreen onSelect={chooseOrderType} />;
+  }
+  const orderTypeInfo = getOrderType(orderType);
+  const OrderTypeIcon = orderTypeInfo.icon;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#fff', overflow: 'hidden', fontFamily: '"Apple SD Gothic Neo", "Malgun Gothic", sans-serif', position: 'relative' }}>
 
       {/* ── 메인 헤더 ── */}
       <div style={{ background: Y, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '21px 30px', flexShrink: 0 }}>
         {/* 상단 홈버튼 제거됨 */}
-        <div style={{ width: 140 }}></div> {/* 레이아웃 균형을 위한 빈 공간 */}
+        {/* 이용 방식 표시. 누르면 첫 화면에서 다시 고를 수 있음 (장바구니는 그대로) */}
+        <div style={{ width: 260, display: 'flex' }}>
+          <button onClick={() => setOrderType(null)} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', color: BK, border: 'none', borderRadius: 999, fontSize: 28, padding: '10px 20px', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            <OrderTypeIcon size={32} strokeWidth={2.5} aria-hidden="true" />
+            {orderTypeInfo.label}
+            <span style={{ fontSize: 24, fontWeight: 700, color: '#444', marginLeft: 4 }}>변경</span>
+          </button>
+        </div>
         <span style={{ fontSize: 42, fontWeight: 900, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,0.15)' }}>진흥원 카페</span>
-        <button style={{ background: '#fff', color: '#333', border: 'none', borderRadius: 18, fontSize: 30, padding: '12px 24px', fontWeight: 600, cursor: 'pointer' }}>
-          🌐 언어
-        </button>
+        <div style={{ width: 260, display: 'flex', justifyContent: 'flex-end' }}>
+          <button style={{ background: '#fff', color: '#333', border: 'none', borderRadius: 18, fontSize: 30, padding: '12px 24px', fontWeight: 600, cursor: 'pointer' }}>
+            🌐 언어
+          </button>
+        </div>
       </div>
 
       {/* ── 카테고리 탭 ── */}
@@ -548,6 +582,12 @@ export default function CafePage() {
         <div style={{ position: 'absolute', inset: 0, background: '#fff', zIndex: 50, display: 'flex', flexDirection: 'column' }}>
           <div style={{ background: Y, padding: '42px 48px', flexShrink: 0 }}>
             <h1 style={{ margin: 0, fontSize: 57, fontWeight: 900, textAlign: 'center', color: BK }}>진흥원 카페</h1>
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 18 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12, background: '#fff', color: BK, borderRadius: 999, padding: '10px 30px', fontSize: 36, fontWeight: 800 }}>
+                <OrderTypeIcon size={40} strokeWidth={2.5} aria-hidden="true" />
+                이용 방식: {orderTypeInfo.label}
+              </span>
+            </div>
           </div>
 
           <div style={{ flex: 1, overflowY: 'auto', padding: 60 }}>
@@ -668,7 +708,7 @@ export default function CafePage() {
               </div>
             )}
             <div style={{ display: 'flex', gap: 24 }}>
-              <button onClick={resetAll} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: 'none', background: '#e53e3e', color: '#fff', fontSize: 39, fontWeight: 700, cursor: 'pointer' }}>전체취소</button>
+              <button onClick={startNewOrder} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: 'none', background: '#e53e3e', color: '#fff', fontSize: 39, fontWeight: 700, cursor: 'pointer' }}>전체취소</button>
               <button onClick={handleBack} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: `2px solid ${BK}`, background: '#fff', color: BK, fontSize: 39, fontWeight: 700, cursor: 'pointer' }}>이전</button>
               <button onClick={handleNext} disabled={nextDisabled} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: 'none', background: nextDisabled ? '#ccc' : Y, color: nextDisabled ? '#fff' : BK, fontSize: 39, fontWeight: 700, cursor: nextDisabled ? 'default' : 'pointer' }}>다음</button>
             </div>
@@ -880,13 +920,17 @@ export default function CafePage() {
             <div style={{ background: Y, borderRadius: 36, padding: '30px 60px', marginBottom: 48, display: 'inline-block' }}>
               <h2 style={{ fontSize: 60, fontWeight: 900, margin: 0, color: BK }}>결제 완료!</h2>
             </div>
+            <p style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, fontSize: 44, fontWeight: 800, color: BK, margin: '0 0 36px' }}>
+              <OrderTypeIcon size={48} strokeWidth={2.5} aria-hidden="true" />
+              {orderTypeInfo.label} 주문
+            </p>
             <p style={{ fontSize: 42, color: '#666', margin: '0 0 12px' }}>대기번호</p>
             <p style={{ fontSize: 192, fontWeight: 700, color: BK, margin: '0 0 42px', lineHeight: 1 }}>{orderNumber}</p>
             <p style={{ fontSize: 39, color: '#666', margin: '0 0 18px' }}>영수증 출력이 완료될 때까지 기다려 주세요.</p>
             <p style={{ fontSize: 36, color: '#999', lineHeight: 1.5, margin: '0 0 72px' }}>
               상품제조가 완료되어 대기번호가 호출되면<br />픽업대로 오시기 바랍니다. 감사합니다.
             </p>
-            <button onClick={() => { resetAll(); }} style={{ width: '100%', padding: '48px 0', borderRadius: 30, border: 'none', background: Y, color: BK, fontSize: 54, fontWeight: 700, cursor: 'pointer' }}>
+            <button onClick={startNewOrder} style={{ width: '100%', padding: '48px 0', borderRadius: 30, border: 'none', background: Y, color: BK, fontSize: 54, fontWeight: 700, cursor: 'pointer' }}>
               새 주문하기
             </button>
           </div>
