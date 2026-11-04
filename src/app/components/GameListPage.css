@@ -46,12 +46,13 @@
 }
 
 /* 4칸 격자에서 타일 하나가 2칸씩 차지해 2열×3행이 된다.
-   마지막 타일이 혼자 남으면 가운데(2~3번째 칸)에 같은 크기로 놓인다. */
+   마지막 타일이 혼자 남으면 가운데(2~3번째 칸)에 같은 크기로 놓인다.
+   행 수는 페이지마다 3행으로 고정해 게임이 적은 페이지에서도 타일 크기가 같다. */
 .game-list-grid {
   flex: 1;
   min-height: 0;
   box-sizing: border-box;
-  padding: 0 40px 40px;
+  padding: 0 40px 24px;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-rows: repeat(3, 1fr);
@@ -137,4 +138,60 @@
   font-size: 30px;
   font-weight: 800;
   line-height: 1.2;
+}
+
+/* 페이지 이동: 이전 페이지 · 현재 위치 · 다음 페이지 (스와이프 없이 버튼으로만) */
+.game-list-pager {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 0 40px 32px;
+}
+.game-list-pager-btn {
+  box-sizing: border-box;
+  min-height: 96px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 24px;
+  background: var(--gl-surface);
+  color: var(--gl-teal-dark);
+  border: 3px solid var(--gl-teal);
+  border-radius: 28px;
+  box-shadow: var(--gl-shadow);
+  font-family: inherit;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+.game-list-pager-btn:active:not(:disabled) {
+  transform: scale(0.97);
+  background: #e3f2ee;
+}
+.game-list-pager-btn:focus-visible {
+  outline: 6px solid var(--gl-focus);
+  outline-offset: 5px;
+}
+.game-list-pager-btn:disabled {
+  background: #efebe3;
+  border-color: #d4ccbd;
+  color: #6b6458;
+  box-shadow: none;
+  cursor: default;
+}
+.game-list-pager-status {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--gl-ink);
+  white-space: nowrap;
 }
