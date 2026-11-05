@@ -1,1163 +1,1228 @@
-import { useMemo, useState, useEffect } from "react";
-import BackButton from "./BackButton";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent as ReactMouseEvent, ReactNode, RefObject } from "react";
 import { useNavigate } from "react-router";
 import {
-  ChevronLeft, ChevronRight, Check,
-  RefreshCw, Star, Info, CreditCard, Smartphone, X as XIcon,
+  ArrowDown, ArrowLeft, ArrowRight, Ban, Banknote, CalendarDays, Check, ChevronLeft, ChevronRight, ChevronsLeft,
+  ChevronsRight, CircleCheckBig, CreditCard, Delete, House, Keyboard, LayoutGrid, LoaderCircle, Lock, MapPin,
+  RotateCcw, Search, Ticket, X,
 } from "lucide-react";
+import BusDialog from "./BusDialog";
+import {
+  BACK_ROW, BUS_COMPANY, BUS_GRADE, DEPARTURE, DESTINATIONS, INITIALS, MAX_DAYS_AHEAD, MAX_SEATS, PASSENGER_LABEL,
+  PASSENGER_TYPES, REGIONS, SEAT_ROWS, TIME_BANDS, TRIPS_PER_PAGE,
+  addDays, buildTrips, formatClock, formatKioskDate, formatWon, hourOf, isPastCutoff, toLocalISO, weekdayLong,
+} from "./busData";
+import type { PassengerType, Region, Trip } from "./busData";
+import { eraseJamo, matchesSearch, typeJamo } from "./busHangul";
+import "./BusPage.css";
+
+// 전주 고속버스터미널 승차권 구매 연습.
+// 터미널 안내판 「키오스크 발권 순서」 승차권 구매 1~9번 화면(전주 발권기 사진)의 배치·버튼 이름·누르는 순서를 따른다.
+//   1 첫 화면 → 2 출발일·도착지 → 3 도착지 목록 → 4 출발시간 → 5~7 좌석·승객 구분·선택완료 → 8 결제 → 9 발권
+//   → (교육용 추가) 승차권 받기 → 연습 완료
+// 사진만으로 알 수 없는 동작은 같은 계열 체험 사이트(광주 유·스퀘어)에서 확인한 대로 맞췄다:
+//   도착지를 누르면 바로 출발시간 화면 · 좌석 팝업은 어른/어린이/초등/취소 · 결제취소는 첫 화면으로.
+// 실제 예매·결제·카드 투입·출력은 하지 않고 화면 안에서만 흉내 낸다. 개인정보나 카드 정보는 받지 않는다.
 
 // ═══════════════════════════════════════════════════
-// TYPES
+// TYPES · CONSTANTS
 // ═══════════════════════════════════════════════════
-type Screen =
-  | "dep_search" | "arr_search"
-  | "date_select"
-  | "results"       // 출발편 or 귀가편 배차 조회
-  | "seat_select"   // 출발편 or 귀가편 좌석 선택
-  | "booking_summary"
-  | "payment" | "card_processing" | "easy_select" | "easy_processing"
-  | "complete";
+type Screen = "home" | "date" | "dest" | "trips" | "seats" | "pay" | "issue" | "done";
+type DialogKind = "restart" | "limit" | "closed" | "cancelPay" | null;
 
-type BusType = "고속" | "고시" | "시외";
-type Grade   = "일반" | "우등" | "프리미엄";
-type PassengerType = "일반" | "초등생" | "보훈";
-interface Terminal { name: string; type: BusType; region: string; }
-interface BusTrip {
-  id: string; company: string; departureTime: string; duration: string;
-  originalPrice: number; price: number; discount: number;
-  seatsLeft: number; grade: Grade;
+interface SelectedSeat { num: number; type: PassengerType; }
+
+/** 승객 구분 팝업을 띄울 좌석 위치 (버스 화면 기준 좌표, 축소 전 px) */
+interface SeatAnchor {
+  num: number;
+  top: number;
+  bottom: number;
+  left: number;
+  limitTop: number;
+  limitBottom: number;
 }
-interface SelectedSeat { seatNum: number; type: PassengerType; }
 
-// ═══════════════════════════════════════════════════
-// CONSTANTS
-// ═══════════════════════════════════════════════════
-const PURPLE = "#7B2FE8";
-const PURPLE_LIGHT = "#F3EEFF";
-const BADGE_BG: Record<BusType, string> = { 고속:"#1A3DA8", 고시:"#1A6094", 시외:"#2B7A45" };
-const GRADE_COLOR: Record<Grade, string> = { 일반:"#888", 우등:PURPLE, 프리미엄:"#D6336C" };
-const TERMINALS: Terminal[] = [
-  { name:"서울경부",        type:"고속", region:"서울" },
-  { name:"센트럴시티(서울)", type:"고속", region:"서울" },
-  { name:"동서울",          type:"고시", region:"서울" },
-  { name:"서울남부",        type:"시외", region:"서울" },
-  { name:"인천",            type:"고시", region:"인천/경기" },
-  { name:"수원",            type:"고시", region:"인천/경기" },
-  { name:"성남종합",        type:"고시", region:"인천/경기" },
-  { name:"대전복합",        type:"고시", region:"대전/충남" },
-  { name:"천안",            type:"시외", region:"대전/충남" },
-  { name:"광주(유·스퀘어)", type:"고시", region:"광주/전남" },
-  { name:"전주고속터미널",  type:"고속", region:"전북" },
-  { name:"군산",            type:"시외", region:"전북" },
-  { name:"부산",            type:"고속", region:"부산/경남" },
-  { name:"창원종합",        type:"고시", region:"부산/경남" },
-  { name:"동대구",          type:"고시", region:"대구/경북" },
-  { name:"포항",            type:"시외", region:"대구/경북" },
-];
-const REGIONS   = ["전체","서울","인천/경기","대전/충남","광주/전남","전북","부산/경남","대구/경북"];
-const COMPANIES = ["동양고속","금호고속","천일고속","삼화고속"];
-const BASE_TIMES = [
-  "05:00","05:20","05:40","06:00","06:30","07:00","07:30","08:05",
-  "08:40","09:20","10:00","10:45","11:30","12:10","13:00","14:00",
-  "15:00","16:00","17:00","18:00","19:00","20:00","21:00","21:30",
-];
-const TIME_CHIPS     = ["전체","06시","09시","12시","15시","18시","21시"];
-const DAYS_KO        = ["일","월","화","수","목","금","토"];
-const TOTAL_SEATS    = 28;
-const PASSENGER_TYPES: PassengerType[] = ["일반","초등생","보훈"];
-const EASY_PAY_OPTIONS = [
-  { id:"toss",  label:"토스페이",   color:"#0064FF", textColor:"#fff" },
-  { id:"kakao", label:"카카오페이", color:"#FAE100", textColor:"#1A1A1A" },
-  { id:"naver", label:"네이버페이", color:"#03C75A", textColor:"#fff" },
+/** '카드 넣기'를 누른 뒤 발권 화면으로 넘어가기까지 */
+const PAY_MS = 2200;
+/** 승차권 한 장이 나오는 시간 */
+const ISSUE_STEP_MS = 1000;
+/** 화면·팝업이 바뀐 직후 이 시간 안의 누름은 무시한다(두 번 누름이 다음 화면 버튼을 누르지 않게) */
+const TAP_GUARD_MS = 350;
+const CLOCK_MS = 10000;
+
+/** 도착지 검색 화면 자판 (두벌식 배열에서 터미널 이름에 쓰는 자모) */
+const KEY_ROWS = [
+  ["ㅂ", "ㅈ", "ㄷ", "ㄱ", "ㅅ", "ㅛ", "ㅕ", "ㅑ", "ㅐ", "ㅔ"],
+  ["ㅁ", "ㄴ", "ㅇ", "ㄹ", "ㅎ", "ㅗ", "ㅓ", "ㅏ", "ㅣ"],
+  ["ㅋ", "ㅌ", "ㅊ", "ㅍ", "ㅠ", "ㅜ", "ㅡ"],
 ];
 
 // ═══════════════════════════════════════════════════
-// HELPERS
+// SMALL PARTS
 // ═══════════════════════════════════════════════════
-function formatDisplay(iso:string){
-  const [y,m,d]=iso.split("-").map(Number);
-  const day=DAYS_KO[new Date(y,m-1,d).getDay()];
-  return `${y}.${String(m).padStart(2,"0")}.${String(d).padStart(2,"0")} (${day})`;
-}
-function formatShort(iso:string){
-  const [y,m,d]=iso.split("-").map(Number);
-  const day=DAYS_KO[new Date(y,m-1,d).getDay()];
-  return `${y}.${String(m).padStart(2,"0")}.${String(d).padStart(2,"0")}(${day})`;
-}
-function formatChip(iso:string){
-  // "2026.05.19(화)" 형식
-  const [y,m,d]=iso.split("-").map(Number);
-  const day=DAYS_KO[new Date(y,m-1,d).getDay()];
-  return `${y}.${String(m).padStart(2,"0")}.${String(d).padStart(2,"0")}(${day})`;
-}
-function hash(s:string){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h;}
-function buildTrips(dep:string,arr:string,date:string,tf:string):BusTrip[]{
-  const h=hash(`${dep}|${arr}|${date}`);
-  const grades:Grade[]=["일반","우등","프리미엄"];
-  const base:Record<Grade,number>={일반:17000,우등:22000,프리미엄:28600};
-  return BASE_TIMES
-    .filter(t=>tf==="전체"||parseInt(t)>=parseInt(tf))
-    .map((time,i)=>{
-      const grade=grades[((h>>>i)+i)%3];
-      const company=COMPANIES[((h>>>(i+2))+i*3)%COMPANIES.length];
-      const seatsLeft=4+((h+i*7)%22);
-      const hasDiscount=grade==="프리미엄"&&((h>>>(i+3))&1)===1;
-      const orig=base[grade];
-      return{id:`trip-${dep}-${arr}-${date}-${i}`,company,departureTime:time,duration:"2시간 35분",
-        originalPrice:orig,price:hasDiscount?Math.round(orig*0.95/100)*100:orig,
-        discount:hasDiscount?5:0,seatsLeft,grade};
-    });
-}
-function buildOccupied(tripId:string):boolean[]{
-  const h=hash(tripId);
-  return Array.from({length:TOTAL_SEATS},(_,i)=>((h>>>(i%20))&1)===1);
-}
-function buildSeatRows():(number|null)[][]{
-  const rows:(number|null)[][]=[];
-  for(let s=1;s<=24;s+=3)rows.push([s,s+1,s+2]);
-  rows.push([25,26,27,28]);
-  return rows;
+/** 발권기 위쪽 남색 안내 줄. 지금 할 일을 가장 큰 글씨로 보여 준다. */
+function TitleBar({ titleRef, children, sub }: {
+  titleRef: RefObject<HTMLHeadingElement | null>; children: ReactNode; sub?: ReactNode;
+}) {
+  return (
+    <header className="bus-titlebar">
+      <h1 ref={titleRef} tabIndex={-1} className="bus-title">{children}</h1>
+      {sub && <p className="bus-title-sub">{sub}</p>}
+    </header>
+  );
 }
 
-// ═══════════════════════════════════════════════════
-// PURE COMPONENTS
-// ═══════════════════════════════════════════════════
-function TypeBadge({type,small}:{type:BusType;small?:boolean}){
-  return <span className="inline-block rounded font-bold text-white"
-    style={{background:BADGE_BG[type],fontSize:small?"20px":"22px",padding:small?"4px 10px":"6px 14px"}}>{type}</span>;
+type ChairState = "free" | "taken" | "chosen";
+
+/**
+ * 위에서 내려다본 버스 의자: 양쪽 팔걸이 · 등받이 · 앞쪽 방석.
+ * 좌석도와 범례에 같은 그림을 쓴다. 판매된 좌석은 큰 ✕를 겹친다.
+ */
+function Chair({ state, width = 88, height = 100 }: { state: ChairState; width?: number; height?: number }) {
+  return (
+    <svg className={`bus-chair is-${state}`} viewBox="0 0 88 100" width={width} height={height}
+      aria-hidden="true" focusable="false">
+      <rect x="3" y="24" width="17" height="58" rx="8.5" />
+      <rect x="68" y="24" width="17" height="58" rx="8.5" />
+      <rect x="13" y="3" width="62" height="74" rx="17" />
+      <path d="M12 76 Q44 62 76 76 V83 Q76 97 62 97 H26 Q12 97 12 83 Z" />
+      <rect x="28" y="79" width="32" height="11" rx="5.5" />
+      {state === "taken" && <path className="bus-chair-x" d="M10 8 L78 92 M78 8 L10 92" />}
+    </svg>
+  );
 }
 
-function MonthCalendar({year,month,selectedDate,minDate,onSelect,onNext,onPrev,canGoPrev}:{
-  year:number;month:number;selectedDate:string;minDate:string;
-  onSelect:(d:string)=>void;onNext:()=>void;onPrev:()=>void;canGoPrev:boolean;
-}){
-  const daysInMonth=new Date(year,month+1,0).getDate();
-  const firstDow=new Date(year,month,1).getDay();
-  const cells:(number|null)[]=[...Array(firstDow).fill(null),...Array.from({length:daysInMonth},(_,i)=>i+1)];
-  return(
-    <div className="px-4 pb-2">
-      <div className="flex items-center py-3">
-        <button onClick={onPrev} disabled={!canGoPrev}
-          style={{opacity:canGoPrev?1:.25,background:"none",border:"none",cursor:canGoPrev?"pointer":"default",padding:4}}>
-          <ChevronLeft size={40} className="text-gray-700"/>
-        </button>
-        <span className="flex-1 text-center font-bold text-gray-900" style={{fontSize:"34px"}}>
-          {year}. {String(month+1).padStart(2,"0")}
-        </span>
-        <button onClick={onNext} style={{background:"none",border:"none",cursor:"pointer",padding:4}}>
-          <ChevronRight size={40} className="text-gray-700"/>
-        </button>
-      </div>
-      <div className="grid grid-cols-7 mb-1">
-        {DAYS_KO.map((d,i)=>(
-          <div key={d} className="text-center py-1"
-            style={{fontSize:"32px",fontWeight:"600",color:i===0?"#EF4444":i===6?"#3B82F6":"#999"}}>{d}</div>
+/** 발권기 아래쪽 남색 버튼 줄 */
+function BottomBar({ children }: { children: ReactNode }) {
+  return <div className="bus-bottombar">{children}</div>;
+}
+
+/** 발권기 왼쪽 아래 집 모양 버튼. 발권 첫 화면으로 간다. */
+function HomeKey({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="bus-key bus-key--home" onClick={onClick}>
+      <House size={44} strokeWidth={2.5} aria-hidden="true" />
+      <span>처음으로</span>
+    </button>
+  );
+}
+
+function PrevKey({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="bus-key bus-key--prev" onClick={onClick}>이전으로</button>
+  );
+}
+
+/** 출발일과 이전날·다음날 (출발일 화면·출발시간 화면 공용) */
+function DateRow({ date, today, maxDate, onChange, compact }: {
+  date: string; today: string; maxDate: string; onChange: (next: string) => void; compact?: boolean;
+}) {
+  return (
+    <div className={compact ? "bus-date-row is-compact" : "bus-date-row"}>
+      <button type="button" className="bus-day-btn" onClick={() => onChange(addDays(date, -1))} disabled={date <= today}>
+        <ChevronLeft size={36} strokeWidth={3} aria-hidden="true" />
+        이전날
+      </button>
+      <p className="bus-date-value" aria-live="polite">
+        <span className="bus-sr-only">출발일 </span>
+        {formatKioskDate(date)}
+      </p>
+      <button type="button" className="bus-day-btn" onClick={() => onChange(addDays(date, 1))} disabled={date >= maxDate}>
+        다음날
+        <ChevronRight size={36} strokeWidth={3} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+/** 사진 4의 « ‹ 1 2 › » 쪽 넘기기 */
+function Pager({ page, count, onChange }: { page: number; count: number; onChange: (p: number) => void }) {
+  const last = count - 1;
+  return (
+    <nav className="bus-pager" aria-label="출발시간 목록 쪽 넘기기">
+      <button type="button" className="bus-pager-btn" aria-label="첫 쪽" onClick={() => onChange(0)} disabled={page === 0}>
+        <ChevronsLeft size={40} strokeWidth={3} aria-hidden="true" />
+      </button>
+      <button type="button" className="bus-pager-btn" aria-label="이전 쪽" onClick={() => onChange(page - 1)} disabled={page === 0}>
+        <ChevronLeft size={40} strokeWidth={3} aria-hidden="true" />
+      </button>
+      <span className="bus-pager-nums">
+        {Array.from({ length: count }, (_, i) => (
+          <button key={i} type="button" className="bus-pager-num" aria-label={`${i + 1}쪽`}
+            aria-current={i === page ? "page" : undefined} onClick={() => onChange(i)}>
+            {i + 1}
+          </button>
         ))}
-      </div>
-      <div className="grid grid-cols-7 gap-y-0.5">
-        {cells.map((d,i)=>{
-          if(d===null)return <div key={`e-${i}`}/>;
-          const ds=`${year}-${String(month+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
-          const past=ds<minDate,sel=ds===selectedDate;
-          const dow=(firstDow+d-1)%7;
-          return(
-            <button key={d} onClick={()=>!past&&onSelect(ds)} disabled={past}
-              className="flex items-center justify-center py-0.5">
-              <span className="w-16 h-16 flex items-center justify-center rounded-full"
-                style={{background:sel?PURPLE:"transparent",
-                  color:sel?"#fff":past?"#ccc":dow===0?"#EF4444":dow===6?"#3B82F6":"#222",
-                  fontWeight:sel?"700":"400",fontSize:"36px"}}>{d}</span>
+      </span>
+      <button type="button" className="bus-pager-btn" aria-label="다음 쪽" onClick={() => onChange(page + 1)} disabled={page >= last}>
+        <ChevronRight size={40} strokeWidth={3} aria-hidden="true" />
+      </button>
+      <button type="button" className="bus-pager-btn" aria-label="마지막 쪽" onClick={() => onChange(last)} disabled={page >= last}>
+        <ChevronsRight size={40} strokeWidth={3} aria-hidden="true" />
+      </button>
+    </nav>
+  );
+}
+
+/** 도착지 검색 화면 자판. 실제 키보드로 입력해도 같은 검색창에 들어간다. */
+function SearchKeyboard({ onKey, onErase, onClear, onClose }: {
+  onKey: (k: string) => void; onErase: () => void; onClear: () => void; onClose: () => void;
+}) {
+  return (
+    <div className="bus-kb" role="group" aria-label="한글 자판">
+      {KEY_ROWS.map((row, i) => (
+        <div key={i} className="bus-kb-row">
+          {row.map(k => (
+            <button key={k} type="button" className="bus-kb-key" onClick={() => onKey(k)}>{k}</button>
+          ))}
+          {i === 2 && (
+            <button type="button" className="bus-kb-key bus-kb-key--wide" onClick={onErase} aria-label="한 글자 지우기">
+              <Delete size={40} strokeWidth={2.5} aria-hidden="true" />
+              지우기
             </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function CardProcessingScreen({onDone}:{onDone:()=>void}){
-  const [phase,setPhase]=useState<"swipe"|"notice">("swipe");
-  useEffect(()=>{const t1=setTimeout(()=>setPhase("notice"),1600);const t2=setTimeout(()=>onDone(),3200);return()=>{clearTimeout(t1);clearTimeout(t2);};},[onDone]);
-  return(
-    <div className="bg-white flex flex-col items-center justify-center gap-8 px-8" style={{height:"100%"}}>
-      {phase==="swipe"?(<>
-        <div style={{animation:"cardBounce .8s ease-in-out infinite alternate",fontSize:"182px"}}>💳</div>
-        <p className="text-gray-500 font-semibold text-center" style={{fontSize:"34px"}}>카드를 인식하는 중입니다…</p>
-      </>):(
-        <div className="flex flex-col items-center gap-6 text-center">
-          <div className="rounded-full w-24 h-24 flex items-center justify-center" style={{background:PURPLE_LIGHT}}>
-            <CreditCard size={96} style={{color:PURPLE}}/>
-          </div>
-          <p className="font-bold text-gray-800" style={{fontSize:"38px"}}>연습용 키오스크입니다.</p>
-          <p className="text-gray-500" style={{fontSize:"30px"}}>실제 결제가 되지 않습니다.</p>
+          )}
         </div>
-      )}
-      <style>{`@keyframes cardBounce{from{transform:translateY(0) rotate(-6deg)}to{transform:translateY(-18px) rotate(6deg)}}`}</style>
+      ))}
+      <div className="bus-kb-row">
+        <button type="button" className="bus-kb-key bus-kb-key--wide" onClick={onClear}>모두 지우기</button>
+        <button type="button" className="bus-kb-key bus-kb-key--close" onClick={onClose}>
+          <Keyboard size={40} strokeWidth={2.5} aria-hidden="true" />
+          자판 닫기
+        </button>
+      </div>
     </div>
   );
 }
 
-function EasyProcessingScreen({provider,onDone}:{provider:typeof EASY_PAY_OPTIONS[number];onDone:()=>void}){
-  useEffect(()=>{const t=setTimeout(()=>onDone(),2400);return()=>clearTimeout(t);},[onDone]);
-  return(
-    <div className="bg-white flex flex-col items-center justify-center gap-8 px-8" style={{height:"100%"}}>
-      <div className="text-center space-y-2">
-        <p className="font-bold text-gray-800" style={{fontSize:"42px"}}>{provider.label}</p>
-        <p className="font-bold text-gray-800" style={{fontSize:"38px"}}>연습용 키오스크입니다.</p>
-        <p className="text-gray-500" style={{fontSize:"30px"}}>실제 결제가 되지 않습니다.</p>
-      </div>
-      <div className="flex gap-2">
-        {[0,1,2].map(i=>(<div key={i} className="w-2.5 h-2.5 rounded-full"
-          style={{background:provider.color,animation:`dp 1s ${i*.2}s ease-in-out infinite`}}/>))}
-      </div>
-      <style>{`@keyframes dp{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}`}</style>
-    </div>
+/**
+ * 좌석을 누르면 좌석도 위에 뜨는 승객 구분 팝업 (사진 6: 어른 / 어린이/초등 / 취소).
+ * - 어른·어린이/초등: 그 구분으로 좌석을 정한다(이미 고른 좌석이면 구분을 바꾼다).
+ * - 취소: 이 좌석을 고르지 않는다(이미 고른 좌석이면 선택을 푼다).
+ * - 바깥 누름: 체험 사이트처럼 반응하지 않는다(팝업에서 골라야 닫힌다).
+ * - Esc: 키보드 사용자를 위해 아무것도 바꾸지 않고 닫는다(사이트에는 없는 동작).
+ */
+function SeatPopup({ anchor, current, onPick, onCancelSeat, onDismiss, returnFocus }: {
+  anchor: SeatAnchor;
+  current: PassengerType | null;
+  onPick: (type: PassengerType) => void;
+  onCancelSeat: () => void;
+  onDismiss: () => void;
+  returnFocus: () => HTMLElement | null;
+}) {
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  // 좌석 바로 아래에 띄우고, 아래 공간이 모자라면 좌석 위에 띄운다. 고른 좌석 번호는 가리지 않는다.
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const h = box.offsetHeight;
+    let top = anchor.bottom + 12;
+    if (top + h > anchor.limitBottom) top = anchor.top - 12 - h;
+    box.style.top = `${Math.max(anchor.limitTop, top)}px`;
+    box.style.left = `${anchor.left}px`;
+  }, [anchor]);
+
+  return (
+    <BusDialog boxRef={boxRef} labelledBy="bus-seatpop-title" describedBy="bus-seatpop-desc"
+      onCancel={onDismiss} closeOnBackdrop={false} returnFocus={returnFocus}
+      className="bus-seatpop" backdropClassName="bus-dialog-backdrop--light">
+      <h2 id="bus-seatpop-title" className="bus-seatpop-title">{anchor.num}번 좌석</h2>
+      <p id="bus-seatpop-desc" className="bus-sr-only">
+        {current ? "다른 구분을 누르면 바뀌고, 취소를 누르면 좌석 선택이 풀립니다." : "승객 구분을 고르세요."}
+      </p>
+      {PASSENGER_TYPES.map(type => (
+        <button key={type} type="button" className="bus-seatpop-btn" aria-pressed={current === type}
+          data-autofocus={(current ?? "adult") === type ? "" : undefined} onClick={() => onPick(type)}>
+          {current === type && <Check size={40} strokeWidth={3.5} aria-hidden="true" />}
+          {PASSENGER_LABEL[type]}
+        </button>
+      ))}
+      <button type="button" className="bus-seatpop-btn bus-seatpop-btn--cancel" onClick={onCancelSeat}
+        aria-label={current ? `취소 (${anchor.num}번 좌석 선택 풀기)` : "취소"}>
+        <X size={40} strokeWidth={3} aria-hidden="true" />
+        취소
+      </button>
+    </BusDialog>
   );
 }
 
 // ═══════════════════════════════════════════════════
 // MAIN
 // ═══════════════════════════════════════════════════
-export default function BusPage(){
-  const navigate=useNavigate();
-  const today=new Date().toISOString().split("T")[0];
-  const now=new Date();
-  const todayYear=now.getFullYear();
-  const todayMonth=now.getMonth();
+export default function BusPage() {
+  const navigate = useNavigate();
+  const pageRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const seatMapRef = useRef<HTMLElement>(null);
+  const takeRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const issueListRef = useRef<HTMLDivElement>(null);
 
-  // ── 화면 ─────────────────────────────────────────
-  const [screen,setScreen]=useState<Screen>("dep_search");
-  const [departure,setDeparture]=useState("");
-  const [arrival,setArrival]=useState("");
-  const [selectedEasyPay,setSelectedEasyPay]=useState<typeof EASY_PAY_OPTIONS[number]|null>(null);
-  const [bookingNum]=useState(()=>Math.floor(Math.random()*900000+100000));
+  const [now, setNow] = useState(() => new Date());
+  const today = toLocalISO(now);
+  const maxDate = addDays(today, MAX_DAYS_AHEAD);
 
-  // ── 왕복 / 편도 ───────────────────────────────────
-  const [isRoundTrip,setIsRoundTrip]=useState(false);
-  const [bookingPhase,setBookingPhase]=useState<"outbound"|"return">("outbound");
-  // 날짜
-  const [travelDate,setTravelDate]=useState(today);   // 가는 날
-  const [returnDate,setReturnDate]=useState(today);   // 오는 날
-  const [calendarTarget,setCalendarTarget]=useState<"outbound"|"return">("outbound"); // 달력이 편집 중인 날
-  const [calYear,setCalYear]=useState(todayYear);
-  const [calMonth,setCalMonth]=useState(todayMonth);
-  // 시간 필터
-  const [timeFilter,setTimeFilter]=useState("전체");       // 출발편 필터
-  const [returnTimeFilter,setReturnTimeFilter]=useState("전체"); // 귀가편 필터
+  const [screen, setScreen]     = useState<Screen>("home");
+  const [date, setDate]         = useState(today);
+  const [destId, setDestId]     = useState<string | null>(null);
+  const [tripKey, setTripKey]   = useState<string | null>(null);
+  const [seats, setSeats]       = useState<SelectedSeat[]>([]);
+  const [region, setRegion]     = useState<Region>("전체");
+  const [initial, setInitial]   = useState<string | null>(null);
+  const [query, setQuery]       = useState("");
+  const [kbOpen, setKbOpen]     = useState(false);
+  const [band, setBand]         = useState<number | null>(null);
+  const [tripPage, setTripPage] = useState(0);
+  const [payPhase, setPayPhase] = useState<"ready" | "paying">("ready");
+  const [issued, setIssued]     = useState(0);
+  const [popup, setPopup]       = useState<SeatAnchor | null>(null);
+  const [dialog, setDialog]     = useState<DialogKind>(null);
 
-  // ── 출발편 ────────────────────────────────────────
-  const [selectedTrip,setSelectedTrip]=useState<BusTrip|null>(null);
-  const [selectedSeats,setSelectedSeats]=useState<SelectedSeat[]>([]);
-  const [focusedSeatNum,setFocusedSeatNum]=useState<number|null>(null);
-  const [activeType,setActiveType]=useState<PassengerType>("일반");
+  const dest = DESTINATIONS.find(d => d.id === destId) ?? null;
+  const trips = useMemo(() => (dest ? buildTrips(dest, date) : []), [dest, date]);
+  const trip = trips.find(t => t.key === tripKey) ?? null;
+  // 발권 마감(출발 1분 전)이 지난 운행은 목록에 보이지 않는다
+  const openTrips = trips.filter(t => !isPastCutoff(date, t.time, now));
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const bandDisabled = (h: number) =>
+    (date === today && h * 60 + 120 <= nowMinutes) || !openTrips.some(t => hourOf(t.time) >= h);
+  const activeBand = band !== null && bandDisabled(band) ? null : band;
+  const listTrips = activeBand === null ? openTrips : openTrips.filter(t => hourOf(t.time) >= activeBand);
+  const pageCount = Math.max(1, Math.ceil(listTrips.length / TRIPS_PER_PAGE));
+  const page = Math.min(tripPage, pageCount - 1);
+  const pageTrips = listTrips.slice(page * TRIPS_PER_PAGE, (page + 1) * TRIPS_PER_PAGE);
+  const destList = DESTINATIONS.filter(d =>
+    (region === "전체" || d.region === region) && (initial === null || d.initial === initial) && matchesSearch(d.name, query));
+  const filtersOn = region !== "전체" || initial !== null || query !== "";
 
-  // ── 귀가편 ────────────────────────────────────────
-  const [returnTrip,setReturnTrip]=useState<BusTrip|null>(null);
-  const [returnSeats,setReturnSeats]=useState<SelectedSeat[]>([]);
-  const [returnFocused,setReturnFocused]=useState<number|null>(null);
-  const [returnActiveType,setReturnActiveType]=useState<PassengerType>("일반");
+  const total = dest ? seats.reduce((sum, s) => sum + dest.fare[s.type], 0) : 0;
+  const groups = PASSENGER_TYPES
+    .map(type => ({ type, count: seats.filter(s => s.type === type).length }))
+    .filter(g => g.count > 0);
+  const hasSelection = destId !== null || date !== today || seats.length > 0;
+  const paying = payPhase === "paying";
+  const printed = seats.length > 0 && issued >= seats.length;
 
-  // ── Terminal Search ───────────────────────────────
-  const [region,setRegion]=useState("전체");
-  const [busTypeFilter,setBusTypeFilter]=useState<"전체"|BusType>("전체");
+  // ── 시계 (첫 화면 현재 시간 · 지난 출발시간 숨기기) ─────────
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), CLOCK_MS);
+    return () => window.clearInterval(id);
+  }, []);
 
-  // ── Derived (phase-aware) ─────────────────────────
-  const isReturn=bookingPhase==="return";
+  // 자정이 지나 고른 날짜가 지난 날이 되면, 운행을 고르기 전 화면에서는 오늘로 맞춘다.
+  useEffect(() => {
+    if (date >= today) return;
+    if (screen === "home" || screen === "date" || screen === "dest" || screen === "trips") {
+      setDate(today); setTripKey(null); setSeats([]); setTripPage(0); setBand(null);
+    }
+  }, [date, today, screen]);
 
-  const depTerminal=useMemo(()=>TERMINALS.find(t=>t.name===departure),[departure]);
-  const arrTerminal=useMemo(()=>TERMINALS.find(t=>t.name===arrival),[arrival]);
+  // ── 모의 결제·발권 타이머 ─────────────────────────
+  // '카드 넣기'를 누른 뒤에만 돈다. 화면이 바뀌거나 버스 화면을 떠나면(전체 메뉴 등) 정리되어
+  // 늦게 발권·완료 상태로 바뀌지 않는다. 한 번에 타이머는 하나뿐이다.
+  useEffect(() => {
+    if (screen !== "pay" || payPhase !== "paying") return;
+    const t = window.setTimeout(() => {
+      setIssued(0);
+      setScreen("issue");
+    }, PAY_MS);
+    return () => window.clearTimeout(t);
+  }, [screen, payPhase]);
 
-  // results 화면에서 쓸 변수들 (phase-aware)
-  const resultDep   = isReturn ? arrival    : departure;
-  const resultArr   = isReturn ? departure  : arrival;
-  const resultDate  = isReturn ? returnDate : travelDate;
-  const resultFilter= isReturn ? returnTimeFilter : timeFilter;
-  const resultDepTerm= isReturn ? arrTerminal : depTerminal;
-  const resultArrTerm= isReturn ? depTerminal : arrTerminal;
+  // 승차권을 한 장씩 발권한다
+  useEffect(() => {
+    if (screen !== "issue" || issued >= seats.length) return;
+    const t = window.setTimeout(() => setIssued(n => n + 1), ISSUE_STEP_MS);
+    return () => window.clearTimeout(t);
+  }, [screen, issued, seats.length]);
 
-  const trips=useMemo(()=>buildTrips(resultDep,resultArr,resultDate,resultFilter),
-    [resultDep,resultArr,resultDate,resultFilter]);
+  // ── 포커스: 화면이 바뀌면 제목으로, 승차권이 다 나오면 '승차권 받기'로 ─────
+  useEffect(() => {
+    titleRef.current?.focus({ preventScroll: true });
+  }, [screen]);
+  useEffect(() => {
+    if (screen === "issue" && printed) takeRef.current?.focus({ preventScroll: true });
+  }, [screen, printed]);
 
-  // seat_select 에서 쓸 변수들
-  const activeTrip    = isReturn ? returnTrip    : selectedTrip;
-  const activeSeats   = isReturn ? returnSeats   : selectedSeats;
-  const activeFocused = isReturn ? returnFocused : focusedSeatNum;
-  const activePType   = isReturn ? returnActiveType : activeType;
+  // 발권 표가 길면(최대 10매) 표 안에서만 스크롤하고, 지금 발권 중인 줄이 보이게 맞춘다.
+  useEffect(() => {
+    const box = issueListRef.current;
+    if (screen !== "issue" || !box) return;
+    const row = box.querySelectorAll<HTMLElement>("tbody tr")[Math.min(issued, seats.length - 1)];
+    if (!row) return;
+    const head = box.querySelector("thead")?.offsetHeight ?? 0;
+    const top = row.offsetTop - head;
+    const bottom = row.offsetTop + row.offsetHeight;
+    if (top < box.scrollTop) box.scrollTop = top;
+    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight;
+  }, [screen, issued, seats.length]);
 
-  const seatOccupied=useMemo(()=>activeTrip?buildOccupied(activeTrip.id):Array(TOTAL_SEATS).fill(false),[activeTrip]);
-  const seatRows=useMemo(()=>buildSeatRows(),[]);
-  const occupiedCount=seatOccupied.filter(Boolean).length;
-  const remainingSeats=TOTAL_SEATS-occupiedCount;
-
-  const payDeadline=`${formatShort(today)} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
-
-  // 요금 계산
-  function unitPricesFor(trip:BusTrip|null):Record<PassengerType,number>{
-    return trip?{일반:trip.price,초등생:Math.floor(trip.price*.5),보훈:Math.floor(trip.price*.5)}:{일반:0,초등생:0,보훈:0};
-  }
-  const outboundUnitPrices=useMemo(()=>unitPricesFor(selectedTrip),[selectedTrip]);
-  const returnUnitPrices  =useMemo(()=>unitPricesFor(returnTrip),[returnTrip]);
-  const outboundTotal=selectedSeats.reduce((s,x)=>s+outboundUnitPrices[x.type],0);
-  const returnTotal  =returnSeats.reduce((s,x)=>s+returnUnitPrices[x.type],0);
-  const grandTotal   =outboundTotal+(isRoundTrip?returnTotal:0);
-
-  // 현재 phase 총액 (seat_select 하단 표시용)
-  const activeTotal=activeSeats.reduce((s,x)=>s+(isReturn?returnUnitPrices[x.type]:outboundUnitPrices[x.type]),0);
-
-  function seatBreakdownFor(seats:SelectedSeat[]){
-    const counts:Partial<Record<PassengerType,number>>={};
-    for(const s of seats)counts[s.type]=(counts[s.type]??0)+1;
-    return PASSENGER_TYPES.filter(pt=>counts[pt]).map(pt=>`${pt} ${counts[pt]}`).join(" / ");
-  }
-
-  // ── Calendar helpers ───────────────────────────────
-  function advanceMonth(){if(calMonth===11){setCalYear(y=>y+1);setCalMonth(0);}else setCalMonth(m=>m+1);}
-  function retreatMonth(){
-    if(calYear===todayYear&&calMonth===todayMonth)return;
-    if(calMonth===0){setCalYear(y=>y-1);setCalMonth(11);}else setCalMonth(m=>m-1);
-  }
-  const canGoPrevMonth=!(calYear===todayYear&&calMonth===todayMonth);
-
-  function handleCalendarSelect(ds:string){
-    if(calendarTarget==="outbound"){
-      setTravelDate(ds);
-      if(returnDate<ds)setReturnDate(ds);
-    }else{
-      setReturnDate(ds);
+  // ── 빠른 두 번 누름 방지 ─────────────────────────
+  const shownAt = useRef(0);
+  const guardKey = `${screen}|${popup?.num ?? ""}|${dialog ?? ""}|${payPhase}|${printed}`;
+  useLayoutEffect(() => {
+    shownAt.current = performance.now();
+  }, [guardKey]);
+  function blockEarlyTap(e: ReactMouseEvent) {
+    if (performance.now() - shownAt.current < TAP_GUARD_MS) {
+      e.preventDefault();
+      e.stopPropagation();
     }
   }
 
-  // ── Seat logic (phase-aware) ───────────────────────
-  function handleSeatTap(sn:number){
-    if(seatOccupied[sn-1])return;
-    const setSeats=isReturn?setReturnSeats:setSelectedSeats;
-    const setFocus=isReturn?setReturnFocused:setFocusedSeatNum;
-    const seats=activeSeats;
-    const existing=seats.find(s=>s.seatNum===sn);
-    if(existing){
-      if(activeFocused===sn){setSeats(prev=>prev.filter(s=>s.seatNum!==sn));setFocus(null);}
-      else setFocus(sn);
-    }else{
-      setSeats(prev=>[...prev,{seatNum:sn,type:activePType}]);
-      setFocus(sn);
+  // ── 이동 ─────────────────────────────────────────
+  function go(next: Screen) {
+    setNow(new Date()); // 화면을 옮길 때마다 시각을 새로 읽어 마감된 출발시간이 남지 않게 한다
+    setPopup(null);
+    setDialog(null);
+    setKbOpen(false);
+    setScreen(next);
+  }
+  function resetPurchase() {
+    setDate(toLocalISO(new Date()));
+    setDestId(null); setTripKey(null); setSeats([]);
+    setRegion("전체"); setInitial(null); setQuery(""); setKbOpen(false);
+    setBand(null); setTripPage(0);
+    setPayPhase("ready"); setIssued(0);
+    setPopup(null); setDialog(null);
+  }
+  function goKioskHome() {
+    resetPurchase();
+    setNow(new Date());
+    setScreen("home");
+  }
+  /** 왼쪽 아래 '처음으로': 고른 내용이 있으면 지울지 먼저 묻는다 */
+  function requestHome() {
+    if (hasSelection) setDialog("restart");
+    else goKioskHome();
+  }
+
+  // 날짜: 바꾸면 그 날짜에 딸린 운행·좌석·요금만 지운다(도착지는 그대로)
+  function changeDate(next: string) {
+    if (next < today || next > maxDate || next === date) return;
+    setNow(new Date());
+    setDate(next); setTripKey(null); setSeats([]); setTripPage(0); setBand(null);
+  }
+
+  // 도착지 목록: 지역·첫 글자·검색어로 거른다
+  function chooseRegion(r: Region) {
+    setRegion(r);
+    setQuery("");
+    if (r === "전체") setInitial(null);
+  }
+  function toggleInitial(c: string) {
+    setInitial(prev => (prev === c ? null : c));
+    setQuery("");
+  }
+  function changeQuery(next: string) {
+    setQuery(next);
+    if (next) { setRegion("전체"); setInitial(null); }
+  }
+  function clearDestFilters() {
+    setRegion("전체"); setInitial(null); setQuery("");
+  }
+  // 사진·체험 사이트처럼 도착지를 누르면 바로 출발시간 화면으로 간다. 다른 곳을 고르면 운행·좌석·요금을 지운다.
+  function chooseDest(id: string) {
+    if (id !== destId) {
+      setDestId(id); setTripKey(null); setSeats([]); setTripPage(0); setBand(null);
     }
+    go("trips");
   }
-  function handleTypeTap(type:PassengerType){
-    if(isReturn){
-      setReturnActiveType(type);
-      if(returnFocused!==null)setReturnSeats(prev=>prev.map(s=>s.seatNum===returnFocused?{...s,type}:s));
-    }else{
-      setActiveType(type);
-      if(focusedSeatNum!==null)setSelectedSeats(prev=>prev.map(s=>s.seatNum===focusedSeatNum?{...s,type}:s));
+
+  // 출발시간
+  function chooseBand(h: number | null) {
+    setBand(h);
+    setTripPage(0);
+  }
+  // 다른 시간을 고르면 좌석을 지운다. 같은 시간을 다시 고르면 고른 좌석을 그대로 둔다.
+  function chooseTrip(t: Trip) {
+    if (t.seatsLeft === 0) return;
+    if (isPastCutoff(date, t.time, new Date())) {
+      setDialog("closed");
+      return;
     }
-  }
-
-  function handleSeatDone(){
-    if(isRoundTrip&&!isReturn){
-      // 출발편 완료 → 귀가편 배차 조회로
-      setBookingPhase("return");
-      setReturnSeats([]);setReturnFocused(null);setReturnActiveType("일반");
-      setScreen("results");
-    }else{
-      setScreen("booking_summary");
+    if (t.key !== tripKey) {
+      setTripKey(t.key); setSeats([]);
     }
+    go("seats");
   }
 
-  function shiftResultDate(delta:number){
-    const cur=isReturn?returnDate:travelDate;
-    const d=new Date(cur);d.setDate(d.getDate()+delta);
-    const minD=isReturn?travelDate:today;
-    if(d>=new Date(minD)){
-      const ns=d.toISOString().split("T")[0];
-      if(isReturn)setReturnDate(ns);else setTravelDate(ns);
+  // 좌석: 누르면 승객 구분 팝업을 연다. 팝업에서 고르기 전에는 좌석이 정해지지 않는다.
+  function tapSeat(num: number, el: HTMLButtonElement) {
+    if (!trip || trip.occupied.has(num)) return;
+    const chosen = seats.some(s => s.num === num);
+    if (!chosen && seats.length >= MAX_SEATS) {
+      setDialog("limit");
+      return;
     }
-  }
-
-  function swapTerminals(){const tmp=departure;setDeparture(arrival);setArrival(tmp);}
-
-  function resetAll(){
-    setSelectedTrip(null);setSelectedSeats([]);setFocusedSeatNum(null);setActiveType("일반");
-    setReturnTrip(null);setReturnSeats([]);setReturnFocused(null);setReturnActiveType("일반");
-    setBookingPhase("outbound");setSelectedEasyPay(null);setScreen("results");
-  }
-
-  function filteredTerminals(excludeName:string){
-    return TERMINALS.filter(t=>{
-      if(t.name===excludeName)return false;
-      if(region!=="전체"&&t.region!==region)return false;
-      if(busTypeFilter!=="전체"&&t.type!==busTypeFilter)return false;
-      return true;
+    const pageEl = pageRef.current;
+    const mapEl = seatMapRef.current;
+    if (!pageEl || !mapEl) return;
+    const pr = pageEl.getBoundingClientRect();
+    const k = pr.width / pageEl.offsetWidth || 1; // 공통 화면 축소 배율을 되돌린다
+    const r = el.getBoundingClientRect();
+    const mr = mapEl.getBoundingClientRect();
+    setPopup({
+      num,
+      top: (r.top - pr.top) / k,
+      bottom: (r.bottom - pr.top) / k,
+      left: (mr.left - pr.left) / k + 20,
+      limitTop: (mr.top - pr.top) / k + 8,
+      limitBottom: (mr.bottom - pr.top) / k - 8,
     });
   }
-
-  // ── Route Bar ─────────────────────────────────────
-  function RouteBar({canSwap,showStar}:{canSwap?:boolean;showStar?:boolean}){
-    return(
-      <div className="flex items-center px-4 py-3 border-b border-gray-100">
-        <div className="flex-1 min-w-0">
-          <p style={{fontSize:"26px",color:"#9ca3af",marginBottom:4}}>출발</p>
-          <p className={`font-bold leading-tight ${departure?"text-gray-900":"text-gray-400"}`} style={{fontSize:"32px"}}>{departure||"출발지선택"}</p>
-          {depTerminal&&<div className="mt-1"><TypeBadge type={depTerminal.type} small/></div>}
-        </div>
-        <button onClick={canSwap&&departure&&arrival?swapTerminals:undefined}
-          className="mx-3 w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center flex-shrink-0"
-          style={{color:canSwap?"#555":"#ccc"}}>
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <path d="M3 7h14M3 7l3-3M3 7l3 3M17 13H3M17 13l-3-3M17 13l-3 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
-        </button>
-        <div className="flex-1 min-w-0 text-right">
-          <p style={{fontSize:"26px",color:"#9ca3af",marginBottom:4}}>도착</p>
-          <p className={`font-bold leading-tight ${arrival?"text-gray-900":"text-gray-400"}`} style={{fontSize:"32px"}}>{arrival||"도착지선택"}</p>
-          {arrTerminal&&<div className="mt-1 flex justify-end"><TypeBadge type={arrTerminal.type} small/></div>}
-        </div>
-        {showStar&&<button className="ml-3 flex-shrink-0"><Star size={40} className="text-gray-300"/></button>}
-      </div>
-    );
+  function pickPassenger(type: PassengerType) {
+    if (!popup) return;
+    const num = popup.num;
+    setSeats(prev => (prev.some(s => s.num === num)
+      ? prev.map(s => (s.num === num ? { ...s, type } : s))
+      : [...prev, { num, type }].sort((a, b) => a.num - b.num)));
+    setPopup(null);
+  }
+  function cancelSeat() {
+    if (!popup) return;
+    const num = popup.num;
+    setSeats(prev => prev.filter(s => s.num !== num));
+    setPopup(null);
+  }
+  function finishSeats() {
+    if (!trip || seats.length === 0) return;
+    if (isPastCutoff(date, trip.time, new Date())) {
+      setDialog("closed");
+      return;
+    }
+    setPayPhase("ready");
+    go("pay");
+  }
+  /** 발권 마감이 지난 운행을 고른 채였을 때: 운행·좌석을 지우고 출발시간 화면으로 */
+  function backToTrips() {
+    setTripKey(null); setSeats([]); setPayPhase("ready");
+    go("trips");
   }
 
-  // ── Terminal Search ────────────────────────────────
-  function renderTerminalSearch(mode:"dep"|"arr"){
-    const list=filteredTerminals(mode==="dep"?arrival:departure);
-    return(
-      <div className="bg-white flex flex-col" style={{height:"100%"}}>
-        <div className="flex items-center px-4 py-4 border-b border-gray-100">
-          <BackButton onClick={()=>mode==="dep"?navigate("/"):setScreen("dep_search")} />
-          <h1 className="flex-1 text-center font-bold text-gray-900" style={{fontSize:"34px"}}>{mode==="dep"?"출발지 검색":"도착지 검색"}</h1>
-          <div style={{width:241}}/>
-        </div>
-        <RouteBar canSwap={!!(departure&&arrival)}/>
-        <div className="px-4 py-3">
-          <div className="flex items-center gap-2 bg-gray-100 rounded-2xl px-4 py-3">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="text-gray-400 flex-shrink-0">
-              <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.5"/><path d="M11 11l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-            </svg>
-            <span className="text-gray-400" style={{fontSize:"30px"}}>터미널, 지역명 검색/최근 검색/즐겨찾기</span>
-          </div>
-        </div>
-        <div className="flex items-center gap-6 px-4 py-2 border-b border-gray-100 bg-gray-50">
-          {(["전체","고속","시외"] as const).map(bt=>{
-            const active=busTypeFilter===bt;
-            return(
-              <button key={bt} onClick={()=>setBusTypeFilter(bt as "전체"|BusType)} className="flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0"
-                  style={{borderColor:active?PURPLE:"#bbb",background:active?PURPLE:"white"}}>
-                  {active&&<span className="w-2 h-2 rounded-full bg-white block"/>}
-                </span>
-                <span className="font-medium text-gray-700" style={{fontSize:"30px"}}>{bt}</span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex flex-1 min-h-0 overflow-hidden">
-          <div className="w-[180px] flex-shrink-0 bg-gray-50 border-r border-gray-100 overflow-y-auto">
-            {REGIONS.map(r=>(
-              <button key={r} onClick={()=>setRegion(r)} className="w-full text-left border-b border-gray-100"
-                style={{fontSize:"34px",fontWeight:region===r?"700":"500",color:region===r?PURPLE:"#555",
-                  borderLeft:`4px solid ${region===r?PURPLE:"transparent"}`,background:region===r?"white":"transparent",
-                  padding:"16px 12px",display:"block"}}>
-                {r}
-              </button>
-            ))}
-          </div>
-          <div className="flex-1 overflow-y-auto">
-            <div className="px-4 py-2 bg-gray-50 border-b border-gray-100 sticky top-0">
-              <span style={{fontSize:"28px",color:"#9ca3af",fontWeight:"600"}}>TOP {list.length}</span>
-            </div>
-            {list.map(terminal=>(
-              <button key={terminal.name}
-                onClick={()=>{
-                  if(mode==="dep"){setDeparture(terminal.name);setRegion("전체");setBusTypeFilter("전체");setScreen("arr_search");}
-                  else{setArrival(terminal.name);setRegion("전체");setBusTypeFilter("전체");setScreen("date_select");}
-                }}
-                className="w-full flex items-center justify-between px-4 py-4 border-b border-gray-100 active:bg-gray-50 text-left">
-                <div className="flex items-center gap-3"><TypeBadge type={terminal.type}/><span className="font-medium text-gray-800" style={{fontSize:"32px"}}>{terminal.name}</span></div>
-                <Info size={32} className="text-gray-300 flex-shrink-0"/>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
+  // 결제
+  function insertCard() {
+    if (payPhase !== "ready" || !trip) return;
+    if (isPastCutoff(date, trip.time, new Date())) {
+      setDialog("closed");
+      return;
+    }
+    setPayPhase("paying");
+  }
+  function requestCancelPay() {
+    if (payPhase !== "ready") return;
+    setDialog("cancelPay");
+  }
+  function takeTickets() {
+    if (screen !== "issue" || !printed) return;
+    go("done");
   }
 
-  // ═══════════════════════════════════════════════════════
-  // SCREEN ROUTING
-  // ═══════════════════════════════════════════════════════
+  // ══════════════════════════════════════════════════
+  // SCREENS
+  // ══════════════════════════════════════════════════
+  // 고른 값이 없는 상태로 뒤 단계에 들어오는 일은 없지만, 혹시 그러면 출발일 화면을 보여 준다.
+  const view: Screen =
+    (screen === "trips" && !dest) || ((screen === "seats" || screen === "pay" || screen === "issue" || screen === "done") && (!dest || !trip))
+      ? "date" : screen;
 
-  if(screen==="dep_search")return renderTerminalSearch("dep");
-  if(screen==="arr_search")return renderTerminalSearch("arr");
+  let content: ReactNode = null;
 
-  // ── 일정 선택 ────────────────────────────────────────
-  if(screen==="date_select"){
-    const activeDate=calendarTarget==="outbound"?travelDate:returnDate;
-    const activeCalFilter=calendarTarget==="outbound"?timeFilter:returnTimeFilter;
-    const calMinDate=calendarTarget==="outbound"?today:travelDate;
-    const [y,m,d]=travelDate.split("-").map(Number);
-    const travelDay=DAYS_KO[new Date(y,m-1,d).getDay()];
-
-    return(
-      <div className="bg-white flex flex-col" style={{height:"100%"}}>
-        <div className="flex items-center px-4 py-4 border-b border-gray-100">
-          <BackButton onClick={()=>setScreen("arr_search")} />
-          <h1 className="flex-1 text-center font-bold text-gray-900" style={{fontSize:"34px"}}>일정 선택</h1>
-          <div style={{width:241}}/>
-        </div>
-        <RouteBar canSwap showStar/>
-
-        {/* 왕복 토글 */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-          <span className="font-semibold text-gray-800" style={{fontSize:"32px"}}>
-            {isRoundTrip?"오는 날 선택":"가는 날 선택"}
-          </span>
-          <button
-            onClick={()=>{
-              setIsRoundTrip(r=>{
-                if(!r){setCalendarTarget("outbound");setReturnDate(travelDate);}
-                return!r;
-              });
-            }}
-            className="flex items-center gap-2"
-          >
-            <div className="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0"
-              style={{borderColor:isRoundTrip?PURPLE:"#bbb",background:isRoundTrip?PURPLE:"white"}}>
-              {isRoundTrip&&<Check size={22} strokeWidth={3} className="text-white"/>}
-            </div>
-            <span className="font-medium text-gray-700" style={{fontSize:"32px"}}>왕복</span>
-          </button>
-        </div>
-
-        {/* 날짜 탭 (왕복일 때 가는날/오는날 두 탭) */}
-        {isRoundTrip?(
-          <div className="flex border-b border-gray-100">
-            {(["outbound","return"] as const).map(target=>{
-              const dateStr=target==="outbound"?travelDate:returnDate;
-              const label=target==="outbound"?"가는 날":"오는 날";
-              const isActive=calendarTarget===target;
-              return(
-                <button key={target} onClick={()=>setCalendarTarget(target)}
-                  className="flex-1 py-3 flex flex-col items-center gap-0.5"
-                  style={{borderBottom:isActive?`2px solid ${PURPLE}`:"2px solid transparent"}}>
-                  <span className="font-bold" style={{fontSize:"32px",color:isActive?PURPLE:"#888"}}>
-                    {formatChip(dateStr)}
-                  </span>
-                  <span style={{fontSize:"30px",color:isActive?PURPLE:"#aaa"}}>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        ):(
-          <div className="text-center py-4 border-b border-gray-100">
-            <p className="font-bold text-gray-900" style={{fontSize:"34px"}}>
-              {`${y}.${String(m).padStart(2,"0")}.${String(d).padStart(2,"0")}(${travelDay})`}
+  // ── 사진 1. 첫 화면 ───────────────────────────────
+  if (view === "home") {
+    content = (
+      <>
+        <h1 ref={titleRef} tabIndex={-1} className="bus-sr-only">전주 고속버스터미널 승차권 발권기 연습</h1>
+        <p className="bus-home-band">[현금 · 카드 겸용 / 환불]</p>
+        <div className="bus-home-status">
+          <p className="bus-home-place">
+            <MapPin size={44} strokeWidth={2.5} aria-hidden="true" />
+            <span className="bus-home-place-name">{DEPARTURE}</span>
+            <span className="bus-home-no">연습용</span>
+          </p>
+          <div className="bus-home-clock">
+            <p className="bus-home-date">{today} {weekdayLong(today)}</p>
+            <p className="bus-home-time">
+              <span className="bus-home-time-label">현재<br />시간</span>
+              <strong>{formatClock(now)}</strong>
             </p>
-            <p style={{fontSize:"26px",color:PURPLE,marginTop:4}}>가는 날</p>
-            <div className="mt-1 mx-auto rounded-full h-0.5 w-16" style={{background:PURPLE}}/>
           </div>
-        )}
+        </div>
+        <main className="bus-home-menu">
+          <button type="button" className="bus-home-btn bus-home-btn--buy" onClick={() => go("date")}>
+            승차권 구매
+          </button>
+          <button type="button" className="bus-home-btn bus-home-btn--off" disabled aria-describedby="bus-home-guide">
+            <span>예매한 승차권</span>
+            <span className="bus-home-btn-off">
+              <Lock size={30} strokeWidth={2.5} aria-hidden="true" />
+              이번 연습에서는 누를 수 없어요
+            </span>
+          </button>
+          <button type="button" className="bus-home-btn bus-home-btn--off" disabled aria-describedby="bus-home-guide">
+            <span>승차권 환불</span>
+            <span className="bus-home-btn-off">
+              <Lock size={30} strokeWidth={2.5} aria-hidden="true" />
+              이번 연습에서는 누를 수 없어요
+            </span>
+          </button>
+          <p id="bus-home-guide" className="bus-home-guide">이번 연습에서는 승차권 구매를 해볼 수 있어요.</p>
+          <p className="bus-home-note">※ 연습용 화면입니다. 실제 예매·결제는 진행되지 않습니다.</p>
+        </main>
+        <div className="bus-home-lang">
+          <div className="bus-lang-row" role="group" aria-label="화면 언어" aria-describedby="bus-lang-note">
+            <button type="button" className="bus-lang is-on" aria-pressed="true">
+              <Check size={30} strokeWidth={3.5} aria-hidden="true" />
+              한국어
+            </button>
+            <button type="button" className="bus-lang" disabled>English</button>
+            <button type="button" className="bus-lang" disabled>中國語</button>
+            <button type="button" className="bus-lang" disabled>日本語</button>
+          </div>
+          <p id="bus-lang-note" className="bus-lang-note">이번 연습은 한국어 화면만 쓸 수 있어요.</p>
+        </div>
+      </>
+    );
+  }
 
-        <div className="flex-1 overflow-y-auto">
-          <MonthCalendar
-            year={calYear} month={calMonth}
-            selectedDate={activeDate} minDate={calMinDate}
-            onSelect={handleCalendarSelect}
-            onNext={advanceMonth} onPrev={retreatMonth} canGoPrev={canGoPrevMonth}
-          />
-          {/* 시간 필터 */}
-          <div className="px-4 pb-4">
-            <p style={{fontSize:"28px",fontWeight:"600",color:"#6b7280",marginBottom:12}}>출발 시간대</p>
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {TIME_CHIPS.map(chip=>{
-                const active=activeCalFilter===chip;
-                return(
-                  <button key={chip}
-                    onClick={()=>calendarTarget==="outbound"?setTimeFilter(chip):setReturnTimeFilter(chip)}
-                    className="flex-shrink-0 rounded-full px-6 py-3 font-semibold border"
-                    style={{fontSize:"30px",background:active?PURPLE:"white",color:active?"#fff":"#555",borderColor:active?PURPLE:"#ddd"}}>
-                    {chip}
+  // ── 사진 2. 출발일 확인 · 도착지 ────────────────────
+  else if (view === "date") {
+    content = (
+      <>
+        <TitleBar titleRef={titleRef}>도착지를 선택하세요.</TitleBar>
+        <main className="bus-body bus-date">
+          <p className="bus-date-label">
+            <CalendarDays size={44} strokeWidth={2.5} aria-hidden="true" />
+            출발일
+          </p>
+          <DateRow date={date} today={today} maxDate={maxDate} onChange={changeDate} />
+          <p className="bus-date-help">{date === today ? "오늘 날짜입니다." : "지난 날짜는 고를 수 없습니다."}</p>
+
+          <div className="bus-route">
+            <div className="bus-route-box">
+              <span className="bus-route-label">
+                <MapPin size={34} strokeWidth={2.5} aria-hidden="true" />
+                출발지
+              </span>
+              <span className="bus-route-value">{DEPARTURE}</span>
+            </div>
+            <ArrowRight className="bus-route-arrow" size={56} strokeWidth={3} aria-hidden="true" />
+            <button type="button" className={dest ? "bus-route-box bus-route-box--to is-set" : "bus-route-box bus-route-box--to"}
+              onClick={() => go("dest")}>
+              <span className="bus-route-label">
+                <MapPin className="bus-pin-green" size={34} strokeWidth={2.5} aria-hidden="true" />
+                도착지
+              </span>
+              <span className="bus-route-value">{dest ? dest.name : "도착지 선택"}</span>
+            </button>
+          </div>
+
+          <p className="bus-date-notice">
+            <strong>연습용 화면</strong>입니다.<br />실제 예매·결제는 진행되지 않습니다.
+          </p>
+          <p className="bus-date-rule">
+            ※ 출발 <strong>1분</strong> 전부터는 발권되지 않습니다.<br />다음 출발 차량을 이용해 주세요.
+          </p>
+        </main>
+        <BottomBar>
+          <HomeKey onClick={requestHome} />
+          <button type="button" className="bus-key bus-key--go" onClick={() => go("trips")} disabled={!dest}>
+            조회하기
+          </button>
+        </BottomBar>
+      </>
+    );
+  }
+
+  // ── 사진 3. 도착지 목록 ────────────────────────────
+  else if (view === "dest") {
+    content = (
+      <>
+        <TitleBar titleRef={titleRef}>도착지를 선택하세요.</TitleBar>
+        <main className="bus-body bus-dest">
+          <div className={kbOpen ? "bus-search is-active" : "bus-search"}>
+            <input ref={searchRef} className="bus-search-input" type="text" inputMode="none" autoComplete="off"
+              value={query} placeholder="도착지 터미널명 선택" aria-label="도착지 터미널명 검색"
+              onChange={e => changeQuery(e.target.value)}
+              onFocus={() => setKbOpen(true)} onClick={() => setKbOpen(true)}
+              onKeyDown={e => { if (e.key === "Escape") setKbOpen(false); }} />
+            {query ? (
+              <button type="button" className="bus-search-clear" aria-label="검색어 지우기" onClick={() => setQuery("")}>
+                <X size={40} strokeWidth={3} aria-hidden="true" />
+              </button>
+            ) : (
+              <Search className="bus-search-icon" size={44} strokeWidth={2.5} aria-hidden="true" />
+            )}
+          </div>
+
+          <div className="bus-dest-cols">
+            <div className="bus-region-list" role="group" aria-label="지역">
+              {REGIONS.map(r => (
+                <button key={r} type="button" className="bus-region-btn" aria-pressed={region === r && query === ""}
+                  onClick={() => chooseRegion(r)}>
+                  {r}
+                </button>
+              ))}
+            </div>
+            <div className="bus-initial-list" role="group" aria-label="도착지 첫 글자">
+              {INITIALS.map(c => (
+                <button key={c} type="button" className="bus-initial-btn" aria-pressed={initial === c}
+                  aria-label={`첫 글자 ${c}`} onClick={() => toggleInitial(c)}>
+                  {c}
+                </button>
+              ))}
+            </div>
+            <div className="bus-dest-area">
+              {query && <p className="bus-dest-result" role="status">‘{query}’ 검색 결과 {destList.length}곳</p>}
+              {destList.length > 0 ? (
+                <div className="bus-dest-grid">
+                  {destList.map(d => (
+                    <button key={d.id} type="button" className="bus-dest-btn" aria-pressed={d.id === destId}
+                      onClick={() => chooseDest(d.id)}>
+                      <span className="bus-dest-badge" aria-hidden="true">고속</span>
+                      <span className="bus-dest-name">{d.name}</span>
+                      {d.id === destId && <Check className="bus-dest-check" size={34} strokeWidth={3.5} aria-hidden="true" />}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="bus-empty" role="status">
+                  <p>찾는 도착지가 없습니다.</p>
+                  <button type="button" className="bus-empty-btn" onClick={clearDestFilters}>
+                    <RotateCcw size={36} strokeWidth={2.5} aria-hidden="true" />
+                    검색 조건 지우기
+                  </button>
+                </div>
+              )}
+              {filtersOn && destList.length > 0 && (
+                <button type="button" className="bus-filter-reset" onClick={clearDestFilters}>
+                  <RotateCcw size={32} strokeWidth={2.5} aria-hidden="true" />
+                  전체 도착지 보기
+                </button>
+              )}
+              <p className="bus-small">연습용 목적지입니다. 실제 운행 노선과 다를 수 있습니다.</p>
+            </div>
+          </div>
+
+          {kbOpen && (
+            <SearchKeyboard
+              onKey={k => changeQuery(typeJamo(query, k))}
+              onErase={() => changeQuery(eraseJamo(query))}
+              onClear={() => setQuery("")}
+              onClose={() => setKbOpen(false)} />
+          )}
+        </main>
+        <BottomBar>
+          <HomeKey onClick={requestHome} />
+          <PrevKey onClick={() => go("date")} />
+        </BottomBar>
+      </>
+    );
+  }
+
+  // ── 사진 4. 출발시간 ──────────────────────────────
+  else if (view === "trips" && dest) {
+    const noBus = openTrips.length === 0;
+    content = (
+      <>
+        <TitleBar titleRef={titleRef} sub={<>출발 <strong>1분</strong> 전부터는 발권되지 않습니다.</>}>
+          출발시간을 선택하세요.
+        </TitleBar>
+        <main className="bus-body bus-trips">
+          <p className="bus-trips-route">
+            {DEPARTURE}
+            <ArrowRight className="bus-trips-arrow" size={44} strokeWidth={3} aria-hidden="true" />
+            <span className="bus-sr-only">에서 </span>
+            {dest.name}
+          </p>
+          <DateRow date={date} today={today} maxDate={maxDate} onChange={changeDate} compact />
+
+          <div className="bus-trips-main">
+            <div className="bus-band-list" role="group" aria-label="출발 시간대">
+              <button type="button" className="bus-band-btn" aria-pressed={activeBand === null} onClick={() => chooseBand(null)}>
+                전체
+              </button>
+              {TIME_BANDS.map(h => {
+                const label = `${String(h).padStart(2, "0")}:00`;
+                return (
+                  <button key={h} type="button" className="bus-band-btn" aria-pressed={activeBand === h}
+                    aria-label={`${label} 이후 출발`} disabled={noBus || bandDisabled(h)} onClick={() => chooseBand(h)}>
+                    {label}
                   </button>
                 );
               })}
             </div>
-          </div>
-        </div>
-        <div className="p-4 border-t border-gray-100">
-          <button onClick={()=>{setBookingPhase("outbound");setScreen("results");}}
-            className="w-full rounded-2xl py-4 font-bold text-white"
-            style={{background:"#111",fontSize:"34px"}}>
-            {isRoundTrip?"왕복 조회":"편도 조회"}
-          </button>
-        </div>
-      </div>
-    );
-  }
 
-  // ── 배차 조회 (출발편 or 귀가편) ───────────────────────
-  if(screen==="results"){
-    const headerTitle=isReturn?"귀가편 배차 조회":"배차 조회";
-    return(
-      <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
-        {/* 헤더 */}
-        <div style={{display:"flex",alignItems:"center",padding:"16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
-          <BackButton onClick={()=>{
-            if(isReturn){setBookingPhase("outbound");setScreen("seat_select");}
-            else setScreen("date_select");
-          }} />
-          <h1 style={{flex:1,textAlign:"center",fontWeight:"700",fontSize:"34px",color:"#111"}}>{headerTitle}</h1>
-          <Star size={40} style={{color:"#ddd"}}/>
-        </div>
-
-        {/* 왕복 진행 표시 */}
-        {isRoundTrip&&(
-          <div style={{display:"flex",alignItems:"center",padding:"8px 16px",background:isReturn?"#F3EEFF":"#f8f8f8",borderBottom:"1px solid #f0f0f0",flexShrink:0,gap:8}}>
-            <div style={{display:"flex",alignItems:"center",gap:4}}>
-              <div style={{width:20,height:20,borderRadius:"50%",background:!isReturn?PURPLE:"#ddd",display:"flex",alignItems:"center",justifyContent:"center"}}>
-                {!isReturn?<Check size={22} color="white" strokeWidth={3}/>:<span style={{fontSize:24,color:"#999",fontWeight:"700"}}>1</span>}
+            <div className="bus-trip-table">
+              <div className="bus-trip-head" aria-hidden="true">
+                <span />
+                <span>출발시간</span>
+                <span>회사/소요시간</span>
+                <span>등급</span>
+                <span>잔여석</span>
+                <span />
               </div>
-              <span style={{fontSize:24,fontWeight:isReturn?"400":"700",color:isReturn?"#aaa":PURPLE}}>출발편</span>
-            </div>
-            <div style={{flex:1,height:1,background:"#ddd"}}/>
-            <div style={{display:"flex",alignItems:"center",gap:4}}>
-              <div style={{width:20,height:20,borderRadius:"50%",background:isReturn?PURPLE:"#ddd",display:"flex",alignItems:"center",justifyContent:"center"}}>
-                <span style={{fontSize:24,color:isReturn?"white":"#999",fontWeight:"700"}}>2</span>
-              </div>
-              <span style={{fontSize:24,fontWeight:isReturn?"700":"400",color:isReturn?PURPLE:"#aaa"}}>귀가편</span>
-            </div>
-          </div>
-        )}
-
-        {/* 노선 */}
-        <div style={{display:"flex",justifyContent:"space-between",padding:"10px 16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
-          <div>
-            <p style={{fontSize:"28px",color:"#aaa",marginBottom:4}}>출발</p>
-            <p style={{fontWeight:"700",fontSize:"34px",color:"#111"}}>{resultDep}</p>
-            {resultDepTerm&&<div style={{marginTop:3}}><TypeBadge type={resultDepTerm.type} small/></div>}
-          </div>
-          <div style={{textAlign:"right"}}>
-            <p style={{fontSize:"30px",color:"#aaa",marginBottom:4}}>도착</p>
-            <p style={{fontWeight:"700",fontSize:"34px",color:"#111"}}>{resultArr}</p>
-            {resultArrTerm&&<div style={{marginTop:3,display:"flex",justifyContent:"flex-end"}}><TypeBadge type={resultArrTerm.type} small/></div>}
-          </div>
-        </div>
-
-        {/* 날짜 네비 */}
-        <div style={{display:"flex",alignItems:"center",padding:"10px 16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
-          <button onClick={()=>shiftResultDate(-1)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><ChevronLeft size={44} style={{color:"#555"}}/></button>
-          <span style={{flex:1,textAlign:"center",fontWeight:"700",fontSize:"32px",color:"#111"}}>{formatShort(resultDate)}</span>
-          <button onClick={()=>shiftResultDate(1)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><ChevronRight size={44} style={{color:"#555"}}/></button>
-        </div>
-
-        {/* 배차 목록 */}
-        <div style={{flex:1,overflowY:"auto",padding:"12px 16px"}}>
-          <div style={{display:"flex",flexDirection:"column",gap:12}}>
-            {trips.map(trip=>(
-              <button key={trip.id}
-                onClick={()=>{
-                  if(isReturn){setReturnTrip(trip);setReturnSeats([]);setReturnFocused(null);setReturnActiveType("일반");}
-                  else{setSelectedTrip(trip);setSelectedSeats([]);setFocusedSeatNum(null);setActiveType("일반");}
-                  setScreen("seat_select");
-                }}
-                style={{width:"100%",textAlign:"left",background:"white",border:"1px solid #e8e8e8",borderRadius:16,padding:16,cursor:"pointer",boxShadow:"0 1px 8px rgba(0,0,0,0.07)"}}>
-                <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between"}}>
-                  <div style={{flex:1}}>
-                    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}>
-                      <TypeBadge type={resultDepTerm?.type??"고속"}/>
-                      <span style={{fontSize:"30px",color:"#666",fontWeight:"500"}}>{trip.company}</span>
-                    </div>
-                    <p style={{fontWeight:"900",fontSize:"57px",lineHeight:1.1,color:"#111",margin:"0 0 2px"}}>{trip.departureTime}</p>
-                    {trip.discount>0&&<p style={{fontSize:"30px",color:"#aaa",textDecoration:"line-through",margin:"0 0 1px"}}>{trip.originalPrice.toLocaleString()}원</p>}
-                    <div style={{display:"flex",alignItems:"center",gap:6}}>
-                      <p style={{fontWeight:"700",fontSize:"38px",color:"#111",margin:0}}>{trip.price.toLocaleString()}원</p>
-                      {trip.discount>0&&<span style={{fontSize:"30px",color:"#E53E3E",fontWeight:"700"}}>↓{trip.discount}%</span>}
-                    </div>
-                    <p style={{fontSize:"30px",color:"#aaa",marginTop:2}}>{trip.duration} 예상</p>
-                  </div>
-                  <div style={{textAlign:"right",marginLeft:16,flexShrink:0}}>
-                    <p style={{fontWeight:"900",fontSize:"53px",lineHeight:1,color:"#111",margin:"0 0 2px"}}>
-                      {trip.seatsLeft}<span style={{fontWeight:"700",fontSize:"30px",color:"#888"}}>석</span>
-                    </p>
-                    <span style={{fontWeight:"700",fontSize:"30px",color:GRADE_COLOR[trip.grade]}}>{trip.grade}</span>
-                    <br/><Info size={32} style={{color:"#ddd",marginTop:4}}/>
-                  </div>
+              {noBus ? (
+                <div className="bus-trip-empty" role="status">
+                  <p className="bus-trip-empty-title">
+                    {date === today ? "오늘은 더 발권할 수 있는 버스가 없습니다." : "이 날짜에는 버스가 없습니다."}
+                  </p>
+                  <p className="bus-trip-empty-desc">‘다음날’을 눌러 다른 날짜의 시간을 확인해 주세요.</p>
+                  <button type="button" className="bus-next-day-btn" onClick={() => changeDate(addDays(date, 1))}
+                    disabled={date >= maxDate}>
+                    다음날 시간 보기
+                    <ChevronRight size={44} strokeWidth={3} aria-hidden="true" />
+                  </button>
                 </div>
-              </button>
-            ))}
+              ) : (
+                <ul className="bus-trip-list" aria-label="출발시간 목록">
+                  {pageTrips.map(t => {
+                    const soldOut = t.seatsLeft === 0;
+                    const selected = t.key === tripKey;
+                    const label = soldOut
+                      ? `${t.time} 출발, ${BUS_COMPANY}, ${BUS_GRADE}, 매진, 고를 수 없음`
+                      : `${t.time} 출발, ${BUS_COMPANY}, 평균 ${dest.duration} 소요, ${BUS_GRADE}, 잔여석 ${t.seatsLeft}석`;
+                    return (
+                      <li key={t.key}>
+                        <button type="button" className={selected ? "bus-trip-row is-selected" : "bus-trip-row"}
+                          disabled={soldOut} aria-pressed={soldOut ? undefined : selected} aria-label={label}
+                          onClick={() => chooseTrip(t)}>
+                          <span className="bus-trip-mark">
+                            {selected && <Check size={36} strokeWidth={3.5} aria-hidden="true" />}
+                          </span>
+                          <span className="bus-trip-time">{t.time}</span>
+                          <span className="bus-trip-co">
+                            <span className="bus-trip-co-name">{BUS_COMPANY}</span>
+                            <span className="bus-trip-co-time">평균 {dest.duration} 소요</span>
+                          </span>
+                          <span className="bus-trip-grade">{BUS_GRADE}</span>
+                          <span className="bus-trip-seats">
+                            {soldOut
+                              ? <span className="bus-trip-soldout"><Ban size={30} strokeWidth={3} aria-hidden="true" />매진</span>
+                              : `${t.seatsLeft}석`}
+                          </span>
+                          <ChevronRight className="bus-trip-go" size={36} strokeWidth={3} aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           </div>
-        </div>
-
-        <div style={{background:"white",borderTop:"1px solid #f0f0f0",padding:"10px 16px",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}>
-          <p style={{fontSize:"28px",color:"#aaa",lineHeight:1.6,flex:1}}>
-            소요 시간은 교통상황에 따라 달라질 수 있습니다.<br/>
-            요금정보는 ⓘ를 선택하셔서 확인하실 수 있습니다.
-          </p>
-          <button style={{marginLeft:12,width:36,height:36,borderRadius:"50%",border:"1px solid #e0e0e0",background:"white",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",flexShrink:0}}>
-            <RefreshCw size={30} style={{color:"#888"}}/>
-          </button>
-        </div>
-      </div>
+          {!noBus && <Pager page={page} count={pageCount} onChange={setTripPage} />}
+          <p className="bus-small bus-small--center">※ 연습용 시간표입니다. 실제 운행 정보와 다릅니다.</p>
+        </main>
+        <BottomBar>
+          <HomeKey onClick={requestHome} />
+          <PrevKey onClick={() => go("dest")} />
+        </BottomBar>
+      </>
     );
   }
 
-  // ── 좌석 선택 (phase-aware) ────────────────────────────
-  if(screen==="seat_select"&&activeTrip){
-    const SEAT_H=100;
-    const SeatBox=({sn}:{sn:number|null})=>{
-      if(sn===null)return <div style={{height:SEAT_H}}/>;
-      const occ=seatOccupied[sn-1];
-      const selEntry=activeSeats.find(s=>s.seatNum===sn);
-      const sel=!!selEntry;
-      const focused=activeFocused===sn;
-      return(
-        <button onClick={()=>handleSeatTap(sn)} disabled={occ}
-          style={{display:"block",width:"100%",height:SEAT_H,boxSizing:"border-box",
-            border:sel?`2px solid ${focused?"#5B21B6":PURPLE}`:occ?"1.5px solid #e0e0e0":"1.5px solid #c8c8c8",
-            borderRadius:10,background:occ?"#f5f5f5":sel?(focused?"#EDE9FF":PURPLE_LIGHT):"white",
-            cursor:occ?"default":"pointer",position:"relative",padding:0}}>
-          {sel&&<Check size={10} strokeWidth={3} style={{color:focused?"#5B21B6":PURPLE,position:"absolute",top:4,right:5}}/>}
-          <span style={{position:"absolute",top:"50%",left:"50%",transform:"translate(-50%,-50%)",
-            display:"flex",flexDirection:"column",alignItems:"center",gap:1}}>
-            {occ?<XIcon size={26} strokeWidth={2} style={{color:"#ccc"}}/>
-              :sel?(<><span style={{fontSize:32,fontWeight:700,color:focused?"#5B21B6":PURPLE,lineHeight:1.1}}>{sn}</span>
-                <span style={{fontSize:24,fontWeight:700,color:focused?"#5B21B6":PURPLE}}>{selEntry?.type}</span></>)
-              :<span style={{fontSize:32,fontWeight:500,color:"#333"}}>{sn}</span>}
+  // ── 사진 5~7. 좌석 선택 · 승객 구분 · 선택완료 ─────────
+  // 의자 디자인과 정보 배치는 참고 화면을 따르고, 좌석 수는 전주 안내 사진의 28석으로 구성한다.
+  else if (view === "seats" && dest && trip) {
+    const seatButton = (num: number, row: number, col: number) => {
+      const taken = trip.occupied.has(num);
+      const chosen = seats.find(s => s.num === num);
+      // 체험 사이트처럼 좌석을 누르면 승객 구분을 고르는 동안에도 노란색으로 보인다
+      const pending = popup?.num === num;
+      const state: ChairState = taken ? "taken" : chosen ? "chosen" : "free";
+      const label = taken
+        ? `${num}번 좌석, 판매된 좌석`
+        : chosen
+          ? `${num}번 좌석, ${PASSENGER_LABEL[chosen.type]} 선택됨`
+          : `${num}번 좌석, 선택 가능`;
+      return (
+        <button key={num} type="button" data-seat={num}
+          className={`bus-seat is-${state}${pending ? " is-pending" : ""}`}
+          style={{ gridRow: row, gridColumn: col }}
+          disabled={taken} aria-pressed={taken ? undefined : !!chosen}
+          aria-haspopup={taken ? undefined : "dialog"} aria-label={label}
+          onClick={e => tapSeat(num, e.currentTarget)}>
+          <span className="bus-seat-figure" aria-hidden="true">
+            <Chair state={pending && !taken ? "chosen" : state} />
+            <span className="bus-seat-num">{num}</span>
           </span>
         </button>
       );
     };
 
-    return(
-      <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
-        <div style={{display:"flex",alignItems:"center",padding:"16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
-          <BackButton onClick={()=>setScreen("results")} />
-          <h1 style={{flex:1,textAlign:"center",fontWeight:"700",fontSize:"34px",color:"#111",margin:0}}>
-            {isReturn?"귀가편 좌석 선택":"매수 및 좌석 선택"}
-          </h1>
-          <div style={{width:241}}/>
-        </div>
-
-        {/* 왕복 진행 표시 */}
-        {isRoundTrip&&(
-          <div style={{display:"flex",alignItems:"center",padding:"8px 16px",background:isReturn?"#F3EEFF":"#f8f8f8",borderBottom:"1px solid #f0f0f0",flexShrink:0,gap:8}}>
-            <div style={{display:"flex",alignItems:"center",gap:4}}>
-              <div style={{width:20,height:20,borderRadius:"50%",background:!isReturn?PURPLE:"#ddd",display:"flex",alignItems:"center",justifyContent:"center"}}>
-                {!isReturn?<Check size={22} color="white" strokeWidth={3}/>:<span style={{fontSize:24,color:"#999",fontWeight:"700"}}>1</span>}
-              </div>
-              <span style={{fontSize:24,fontWeight:isReturn?"400":"700",color:isReturn?"#aaa":PURPLE}}>출발편</span>
+    content = (
+      <>
+        <TitleBar titleRef={titleRef}>좌석을 선택하세요.</TitleBar>
+        <main className="bus-body bus-seats">
+          <section ref={seatMapRef} className="bus-seatmap" aria-label="좌석도">
+            <p className="bus-seatmap-tab">
+              <span className="bus-seatmap-dest">{dest.name}</span>
+              <span className="bus-seatmap-time"><span className="bus-sr-only">출발 </span>{trip.time}</span>
+            </p>
+            <div className="bus-front" aria-hidden="true">
+              <span className="bus-driver">
+                <svg className="bus-driver-fig" viewBox="0 0 124 156" width="124" height="156" focusable="false">
+                  <circle cx="62" cy="27" r="23" className="bus-wheel" />
+                  <circle cx="62" cy="27" r="6" className="bus-wheel-hub" />
+                  <path d="M39 27 H56 M68 27 H85 M62 33 V50" className="bus-wheel" />
+                  <rect x="4" y="74" width="18" height="56" rx="9" />
+                  <rect x="102" y="74" width="18" height="56" rx="9" />
+                  <rect x="16" y="46" width="92" height="76" rx="20" />
+                  <path d="M15 122 Q62 104 109 122 V134 Q109 152 91 152 H33 Q15 152 15 134 Z" />
+                  <rect x="40" y="126" width="44" height="15" rx="7.5" />
+                </svg>
+                <span className="bus-driver-label">운전석</span>
+              </span>
+              <span className="bus-door">
+                <svg className="bus-door-arrow" viewBox="0 0 224 160" width="224" height="160" focusable="false">
+                  <path d="M224 14 H96 A66 66 0 0 0 30 80 V146" />
+                  <path d="M12 126 L30 148 L48 126" />
+                </svg>
+                <span className="bus-door-label">출입문</span>
+              </span>
             </div>
-            <div style={{flex:1,height:1,background:"#ddd"}}/>
-            <div style={{display:"flex",alignItems:"center",gap:4}}>
-              <div style={{width:20,height:20,borderRadius:"50%",background:isReturn?PURPLE:"#ddd",display:"flex",alignItems:"center",justifyContent:"center"}}>
-                <span style={{fontSize:24,color:isReturn?"white":"#999",fontWeight:"700"}}>2</span>
-              </div>
-              <span style={{fontSize:24,fontWeight:isReturn?"700":"400",color:isReturn?PURPLE:"#aaa"}}>귀가편</span>
-            </div>
-          </div>
-        )}
-
-        <div style={{padding:"10px 16px",background:"#fafafa",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
-          <p style={{fontWeight:"600",fontSize:"32px",color:"#222",margin:0}}>
-            {isReturn?`${arrival} → ${departure}`:`${departure} → ${arrival}`}
-          </p>
-          <div style={{display:"flex",alignItems:"center",gap:8,marginTop:4}}>
-            <span style={{fontSize:"32px",color:"#888"}}>전체 <strong style={{color:"#333"}}>{TOTAL_SEATS}</strong>석</span>
-            <span style={{color:"#ddd"}}>|</span>
-            <span style={{fontSize:"32px",color:"#888"}}>잔여 <strong style={{color:"#333"}}>{remainingSeats}</strong>석</span>
-          </div>
-        </div>
-
-        <div style={{display:"flex",gap:8,padding:"10px 16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
-          {PASSENGER_TYPES.map(pt=>(
-            <button key={pt} onClick={()=>handleTypeTap(pt)}
-              style={{borderRadius:20,padding:"6px 16px",fontWeight:"600",fontSize:"30px",cursor:"pointer",
-                border:`1.5px solid ${activePType===pt?PURPLE:"#ddd"}`,
-                color:activePType===pt?PURPLE:"#666",background:activePType===pt?PURPLE_LIGHT:"white"}}>
-              {pt}
-            </button>
-          ))}
-          {activeFocused!==null&&(
-            <span style={{marginLeft:"auto",fontSize:"28px",color:"#888",alignSelf:"center"}}>{activeFocused}번 선택 중</span>
-          )}
-        </div>
-
-        <div style={{flex:1,overflowY:"auto",padding:"10px 16px 8px"}}>
-          <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}>
-            <span style={{fontSize:"30px",color:"#bbb"}}>운전석</span>
-            <span style={{fontSize:"30px",color:"#bbb"}}>출입구 ↓</span>
-          </div>
-          <div style={{display:"flex",flexDirection:"column",gap:8}}>
-            {seatRows.map((row,ri)=>{
-              const isLast=row.length===4;
-              if(isLast)return(
-                <div key={ri} style={{display:"grid",gridTemplateColumns:"1fr 1fr 0.65fr 1fr",gap:"0 8px",marginTop:2}}>
-                  {row.map(sn=><SeatBox key={sn} sn={sn}/>)}
-                </div>
-              );
-              const [a,b,c]=row;
-              return(
-                <div key={ri} style={{display:"grid",gridTemplateColumns:"1fr 1fr 0.65fr 1fr",gap:"0 8px",alignItems:"center"}}>
-                  <SeatBox sn={a}/><SeatBox sn={b}/>
-                  <div style={{height:SEAT_H}}/><SeatBox sn={c}/>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div style={{borderTop:"1px solid #f0f0f0",background:"white",padding:"12px 16px 20px",flexShrink:0}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-end",marginBottom:4}}>
-            <div>
-              <p style={{fontWeight:"700",fontSize:"36px",color:"#111",margin:0}}>총 결제금액({activeSeats.length}장)</p>
-              {seatBreakdownFor(activeSeats)&&<p style={{fontSize:"30px",color:"#aaa",marginTop:2}}>{seatBreakdownFor(activeSeats)}</p>}
-            </div>
-            <p style={{fontWeight:"900",fontSize:"52px",color:"#111",margin:0}}>{activeTotal.toLocaleString()}원</p>
-          </div>
-          <button onClick={handleSeatDone} disabled={activeSeats.length===0}
-            style={{width:"100%",borderRadius:16,padding:"14px 0",fontWeight:"700",fontSize:"40px",
-              background:activeSeats.length>0?"#111":"#E5E5E5",color:activeSeats.length>0?"white":"#aaa",
-              border:"none",cursor:activeSeats.length>0?"pointer":"default",marginTop:8}}>
-            {isRoundTrip&&!isReturn?"귀가편 선택하기":"선택완료"}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // ── 승차권 예약 ────────────────────────────────────────
-  if(screen==="booking_summary"&&selectedTrip){
-    const outNums=selectedSeats.map(s=>String(s.seatNum).padStart(2,"0")+"번").join(", ");
-    const retNums=returnSeats.map(s=>String(s.seatNum).padStart(2,"0")+"번").join(", ");
-
-    // 여정 카드 컴포넌트
-    const JourneyCard=({
-      label,dep,arr,depTerm,date,trip,seats,unitPrices,
-    }:{
-      label:string;dep:string;arr:string;depTerm:Terminal|undefined;
-      date:string;trip:BusTrip;seats:SelectedSeat[];unitPrices:Record<PassengerType,number>;
-    })=>{
-      const sNums=seats.map(s=>String(s.seatNum).padStart(2,"0")+"번").join(", ");
-      const subTotal=seats.reduce((s,x)=>s+unitPrices[x.type],0);
-      return(
-        <div>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0" style={{background:PURPLE}}>
-              <Check size={28} className="text-white" strokeWidth={3}/>
-            </div>
-            <span className="font-bold text-gray-900" style={{fontSize:"32px"}}>{label}</span>
-          </div>
-          <div className="border border-gray-200 rounded-2xl p-4 space-y-3" style={{boxShadow:"0 1px 6px rgba(0,0,0,0.06)"}}>
-            <div>
-              <p className="font-bold text-gray-900" style={{fontSize:"32px"}}>{formatDisplay(date)} {trip.departureTime}</p>
-              <div className="flex items-center gap-2 mt-1">
-                <TypeBadge type={depTerm?.type??"고속"}/>
-                <span className="text-gray-600 font-medium" style={{fontSize:"30px"}}>{trip.company}</span>
-                <span className="text-gray-300">|</span>
-                <span className="font-semibold" style={{fontSize:"30px",color:GRADE_COLOR[trip.grade]}}>{trip.grade}</span>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full border-2 flex-shrink-0" style={{borderColor:PURPLE}}/>
-                <span className="text-gray-400 mr-1" style={{fontSize:"30px"}}>출발</span>
-                <span className="font-bold text-gray-900" style={{fontSize:"32px"}}>{dep}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full flex-shrink-0" style={{background:"#F97316"}}/>
-                <span className="text-gray-400 mr-1" style={{fontSize:"30px"}}>도착</span>
-                <span className="font-bold text-gray-900" style={{fontSize:"32px"}}>{arr}</span>
-              </div>
-            </div>
-            <div className="border-t border-gray-100 pt-3 space-y-2">
-              {seats.length>0&&(
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-500" style={{fontSize:"30px"}}>🪑 좌석</span>
-                  <span className="font-bold text-gray-800" style={{fontSize:"30px"}}>{sNums}</span>
-                </div>
-              )}
-              <div className="flex justify-between items-start">
-                <span className="text-gray-500" style={{fontSize:"30px"}}>🪙 운임 {seats.length}장</span>
-                <div className="text-right">
-                  <span className="font-bold" style={{fontSize:"32px",color:PURPLE}}>{subTotal.toLocaleString()}원</span>
-                  {PASSENGER_TYPES.filter(pt=>seats.some(s=>s.type===pt)).map(pt=>{
-                    const cnt=seats.filter(s=>s.type===pt).length;
-                    return(<p key={pt} className="text-gray-400" style={{fontSize:"30px"}}> └ {pt} {cnt}명 {(unitPrices[pt]*cnt).toLocaleString()}원</p>);
-                  })}
-                </div>
-              </div>
-            </div>
-            <div className="border-t border-gray-100 pt-2">
-              <p className="font-semibold" style={{fontSize:"32px",color:PURPLE}}>결제기한 {payDeadline}</p>
-            </div>
-          </div>
-        </div>
-      );
-    };
-
-    return(
-      // h-svh + overflow:hidden → 내용은 내부 스크롤, 결제 바는 항상 하단 고정
-      <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
-
-        {/* 헤더 — 고정 */}
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",
-          padding:"16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
-          <button onClick={()=>{
-            if(isRoundTrip){setBookingPhase("return");setScreen("seat_select");}
-            else setScreen("seat_select");
-          }} style={{background:"none",border:"none",cursor:"pointer",color:"#333",padding:0}}>
-            <XIcon size={48}/>
-          </button>
-          <h1 style={{fontWeight:"700",fontSize:"34px",color:"#111",margin:0}}>승차권 예약</h1>
-          <div style={{width:24}}/>
-        </div>
-
-        {/* 내용 — 내부 스크롤 */}
-        <div style={{flex:1,overflowY:"auto",padding:"16px",display:"flex",flexDirection:"column",gap:20}}>
-
-          {/* 여정 1: 출발편 */}
-          <JourneyCard
-            label="여정 1"
-            dep={departure} arr={arrival} depTerm={depTerminal}
-            date={travelDate} trip={selectedTrip}
-            seats={selectedSeats} unitPrices={outboundUnitPrices}
-          />
-
-          {/* 여정 2: 귀가편 (왕복일 때만) */}
-          {isRoundTrip&&returnTrip&&(
-            <JourneyCard
-              label="여정 2"
-              dep={arrival} arr={departure} depTerm={arrTerminal}
-              date={returnDate} trip={returnTrip}
-              seats={returnSeats} unitPrices={returnUnitPrices}
-            />
-          )}
-
-          {/* 예약 안내 */}
-          <div style={{display:"flex",gap:8,background:"#fafafa",borderRadius:12,padding:16}}>
-            <Info size={30} style={{color:"#aaa",flexShrink:0,marginTop:1}}/>
-            <div>
-              <p style={{fontWeight:"600",color:"#555",fontSize:"25px",marginBottom:4}}>승차권 예약 안내</p>
-              <p style={{fontSize:"28px",color:"#888",lineHeight:1.6,margin:0}}>
-                결제기한내에 결제해야 승차권 구매가 완료됩니다.<br/>
-                앱을 종료하거나, 출발 5분(시외 10분)전 여정은 취소됩니다.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* 결제 바 — 항상 하단 고정 */}
-        <div style={{borderTop:"1px solid #f0f0f0",padding:"14px 16px 20px",flexShrink:0,background:"white"}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-            <span style={{fontSize:"32px",color:"#888"}}>
-              총 결제금액 ({isRoundTrip?"2개 여정":"1개 여정"}, {selectedSeats.length+(isRoundTrip?returnSeats.length:0)}장)
-            </span>
-            <span style={{fontWeight:"900",fontSize:"42px",color:"#111"}}>{grandTotal.toLocaleString()}원</span>
-          </div>
-          <button onClick={()=>setScreen("payment")}
-            style={{width:"100%",borderRadius:16,padding:"16px 0",fontWeight:"700",fontSize:"34px",
-              background:"#111",color:"white",border:"none",cursor:"pointer"}}>
-            결제하기
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // ── 결제 수단 선택 ─────────────────────────────────────
-  if(screen==="payment"&&selectedTrip){
-    const outNums=selectedSeats.map(s=>String(s.seatNum).padStart(2,"0")+"번").join(", ");
-    const retNums=returnSeats.map(s=>String(s.seatNum).padStart(2,"0")+"번").join(", ");
-    return(
-      <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
-        <div style={{display:"flex",alignItems:"center",padding:"16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
-          <BackButton onClick={()=>setScreen("booking_summary")} />
-          <h1 style={{flex:1,textAlign:"center",fontWeight:"700",fontSize:"34px",color:"#111",margin:0}}>결제 수단 선택</h1>
-          <div style={{width:241}}/>
-        </div>
-        <div style={{flex:1,overflowY:"auto",padding:"20px"}}>
-          <div style={{border:"1px solid #e8e8e8",borderRadius:16,padding:20,marginBottom:16}}>
-            <p style={{fontWeight:"700",color:"#111",fontSize:"30px",marginBottom:12,paddingBottom:10,borderBottom:"1px solid #f0f0f0"}}>예매 정보</p>
-            {[
-              {label:"노선",     value:`${departure} → ${arrival}`},
-              {label:"출발일",   value:formatDisplay(travelDate)},
-              {label:"출발편",   value:`${selectedTrip.company} (${selectedTrip.grade}) ${selectedTrip.departureTime} | ${outNums}`},
-              ...(isRoundTrip&&returnTrip?[
-                {label:"귀가일",   value:formatDisplay(returnDate)},
-                {label:"귀가편",   value:`${returnTrip.company} (${returnTrip.grade}) ${returnTrip.departureTime} | ${retNums}`},
-              ]:[]),
-            ].map(({label,value})=>(
-              <div key={label} style={{display:"flex",justifyContent:"space-between",marginBottom:8}}>
-                <span style={{fontSize:"32px",color:"#aaa"}}>{label}</span>
-                <span style={{fontWeight:"600",color:"#333",fontSize:"30px",textAlign:"right",maxWidth:"60%"}}>{value}</span>
-              </div>
-            ))}
-            <div style={{display:"flex",justifyContent:"space-between",borderTop:"1px solid #f0f0f0",paddingTop:12,marginTop:4}}>
-              <span style={{fontWeight:"700",fontSize:"30px",color:"#111"}}>총 결제 금액</span>
-              <span style={{fontWeight:"900",fontSize:"38px",color:PURPLE}}>{grandTotal.toLocaleString()}원</span>
-            </div>
-          </div>
-
-          <p style={{fontWeight:"700",fontSize:"28px",color:"#333",marginBottom:12}}>결제 방법을 선택하세요</p>
-
-          <button onClick={()=>setScreen("card_processing")}
-            style={{width:"100%",borderRadius:16,padding:"32px 0",display:"flex",flexDirection:"column",
-              alignItems:"center",gap:12,marginBottom:12,background:"#111",border:"none",cursor:"pointer",
-              boxShadow:"0 4px 12px rgba(0,0,0,0.2)"}}>
-            <CreditCard size={88} style={{color:"white"}}/>
-            <span style={{color:"white",fontWeight:"700",fontSize:"38px"}}>카드 결제</span>
-          </button>
-
-          <button onClick={()=>setScreen("easy_select")}
-            style={{width:"100%",borderRadius:16,padding:"32px 0",display:"flex",flexDirection:"column",
-              alignItems:"center",gap:12,background:PURPLE_LIGHT,border:`2px solid ${PURPLE}`,cursor:"pointer",
-              boxShadow:`0 2px 8px rgba(123,47,232,0.15)`}}>
-            <Smartphone size={88} style={{color:PURPLE}}/>
-            <span style={{color:PURPLE,fontWeight:"700",fontSize:"38px"}}>간편 결제</span>
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if(screen==="card_processing")return <CardProcessingScreen onDone={()=>setScreen("complete")}/>;
-
-  if(screen==="easy_select"){
-    return(
-      <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
-        <div style={{display:"flex",alignItems:"center",padding:"16px",borderBottom:"1px solid #f0f0f0",flexShrink:0}}>
-          <BackButton onClick={()=>setScreen("payment")} />
-          <h1 style={{flex:1,textAlign:"center",fontWeight:"700",fontSize:"34px",color:"#111",margin:0}}>간편 결제 선택</h1>
-          <div style={{width:241}}/>
-        </div>
-        <div style={{flex:1,overflowY:"auto",padding:"20px 16px",display:"flex",flexDirection:"column",gap:16}}>
-          <p style={{textAlign:"center",fontSize:"28px",color:"#888",margin:0}}>사용하실 간편결제를 선택해주세요</p>
-          {EASY_PAY_OPTIONS.map(opt=>(
-            <button key={opt.id} onClick={()=>{setSelectedEasyPay(opt);setScreen("easy_processing");}}
-              style={{width:"100%",borderRadius:16,padding:"28px 0",display:"flex",alignItems:"center",
-                justifyContent:"center",background:opt.color,border:"none",cursor:"pointer",
-                boxShadow:"0 2px 8px rgba(0,0,0,0.12)"}}>
-              <span style={{fontWeight:"700",fontSize:"42px",color:opt.textColor}}>{opt.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if(screen==="easy_processing"&&selectedEasyPay)
-    return <EasyProcessingScreen provider={selectedEasyPay} onDone={()=>setScreen("complete")}/>;
-
-  // ── 예매 완료 ──────────────────────────────────────────
-  if(screen==="complete"&&selectedTrip){
-    const outNums=selectedSeats.map(s=>String(s.seatNum).padStart(2,"0")+"번").join(", ");
-    const retNums=returnSeats.map(s=>String(s.seatNum).padStart(2,"0")+"번").join(", ");
-    return(
-      // h-svh + overflow:hidden → 티켓 내용 내부 스크롤, 버튼은 항상 하단 고정
-      <div style={{height:"100%",display:"flex",flexDirection:"column",background:"white",overflow:"hidden"}}>
-
-        {/* 헤더 — 고정 */}
-        <div style={{padding:"16px",borderBottom:"1px solid #f0f0f0",textAlign:"center",flexShrink:0}}>
-          <h1 style={{fontWeight:"700",fontSize:"34px",color:"#111",margin:0}}>예매 완료</h1>
-        </div>
-
-        {/* 내용 — 내부 스크롤 */}
-        <div style={{flex:1,overflowY:"auto",padding:"24px 16px",display:"flex",flexDirection:"column",alignItems:"center",gap:20}}>
-          <div style={{width:88,height:88,borderRadius:"50%",background:PURPLE_LIGHT,display:"flex",alignItems:"center",justifyContent:"center"}}>
-            <Check size={96} style={{color:PURPLE}} strokeWidth={3}/>
-          </div>
-          <div style={{textAlign:"center"}}>
-            <p style={{fontWeight:"700",fontSize:"46px",color:"#111",margin:"0 0 6px"}}>예매가 완료되었습니다!</p>
-            <p style={{fontSize:"30px",color:"#aaa",margin:0}}>예매번호: <strong style={{color:"#555"}}>{bookingNum}</strong></p>
-          </div>
-
-          {/* 출발편 티켓 */}
-          <div style={{width:"100%",border:`2px dashed ${PURPLE}`,borderRadius:16,padding:20}}>
-            <p style={{fontWeight:"700",fontSize:"32px",color:PURPLE,margin:"0 0 12px"}}>출발편</p>
-            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}>
-              <div>
-                <p style={{fontSize:"30px",color:"#aaa",margin:"0 0 4px"}}>출발</p>
-                <p style={{fontWeight:"700",fontSize:"32px",color:"#111",margin:0}}>{departure}</p>
-              </div>
-              <div style={{width:28,height:28,borderRadius:"50%",border:"1px solid #e0e0e0",display:"flex",alignItems:"center",justifyContent:"center"}}>
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7h10M8 3l4 4-4 4" stroke="#aaa" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-              </div>
-              <div style={{textAlign:"right"}}>
-                <p style={{fontSize:"30px",color:"#aaa",margin:"0 0 4px"}}>도착</p>
-                <p style={{fontWeight:"700",fontSize:"32px",color:"#111",margin:0}}>{arrival}</p>
-              </div>
-            </div>
-            <div style={{borderTop:"1px dashed #e0e0e0",paddingTop:12,display:"flex",flexDirection:"column",gap:8}}>
-              {[
-                {l:"출발일시",v:`${formatDisplay(travelDate)} ${selectedTrip.departureTime}`},
-                {l:"버스",    v:`${selectedTrip.company} (${selectedTrip.grade})`},
-                {l:"좌석",   v:outNums||"-"},
-                {l:"승객",   v:seatBreakdownFor(selectedSeats)||"-"},
-                {l:"운임",   v:`${outboundTotal.toLocaleString()}원`},
-              ].map(({l,v})=>(
-                <div key={l} style={{display:"flex",justifyContent:"space-between"}}>
-                  <span style={{fontSize:"30px",color:"#aaa"}}>{l}</span>
-                  <span style={{fontWeight:"600",fontSize:"30px",color:"#333",textAlign:"right",maxWidth:"65%"}}>{v}</span>
-                </div>
+            <div className="bus-seat-grid" style={{ gridTemplateRows: `repeat(${SEAT_ROWS.length + 1}, minmax(0, 1fr))` }}>
+              {SEAT_ROWS.map(([a, b, c], r) => (
+                <Fragment key={r}>
+                  {seatButton(a, r + 1, 1)}
+                  {seatButton(b, r + 1, 2)}
+                  {seatButton(c, r + 1, 4)}
+                </Fragment>
               ))}
+              {BACK_ROW.map((n, i) => seatButton(n, SEAT_ROWS.length + 1, i + 1))}
             </div>
-          </div>
+          </section>
 
-          {/* 귀가편 티켓 (왕복) */}
-          {isRoundTrip&&returnTrip&&(
-            <div style={{width:"100%",border:"2px dashed #F97316",borderRadius:16,padding:20}}>
-              <p style={{fontWeight:"700",fontSize:"32px",color:"#F97316",margin:"0 0 12px"}}>귀가편</p>
-              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}>
-                <div>
-                  <p style={{fontSize:"30px",color:"#aaa",margin:"0 0 4px"}}>출발</p>
-                  <p style={{fontWeight:"700",fontSize:"32px",color:"#111",margin:0}}>{arrival}</p>
-                </div>
-                <div style={{width:28,height:28,borderRadius:"50%",border:"1px solid #e0e0e0",display:"flex",alignItems:"center",justifyContent:"center"}}>
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7h10M8 3l4 4-4 4" stroke="#aaa" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                </div>
-                <div style={{textAlign:"right"}}>
-                  <p style={{fontSize:"30px",color:"#aaa",margin:"0 0 4px"}}>도착</p>
-                  <p style={{fontWeight:"700",fontSize:"32px",color:"#111",margin:0}}>{departure}</p>
-                </div>
-              </div>
-              <div style={{borderTop:"1px dashed #e0e0e0",paddingTop:12,display:"flex",flexDirection:"column",gap:8}}>
-                {[
-                  {l:"출발일시",v:`${formatDisplay(returnDate)} ${returnTrip.departureTime}`},
-                  {l:"버스",    v:`${returnTrip.company} (${returnTrip.grade})`},
-                  {l:"좌석",   v:retNums||"-"},
-                  {l:"승객",   v:seatBreakdownFor(returnSeats)||"-"},
-                  {l:"운임",   v:`${returnTotal.toLocaleString()}원`},
-                ].map(({l,v})=>(
-                  <div key={l} style={{display:"flex",justifyContent:"space-between"}}>
-                    <span style={{fontSize:"30px",color:"#aaa"}}>{l}</span>
-                    <span style={{fontWeight:"600",fontSize:"30px",color:"#333",textAlign:"right",maxWidth:"65%"}}>{v}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          <aside className="bus-seatinfo" aria-label="선택 정보">
+            <p className="bus-seatinfo-route">
+              <span className="bus-nowrap">
+                {DEPARTURE}
+                <ArrowRight className="bus-seatinfo-arrow" size={40} strokeWidth={3} aria-hidden="true" />
+              </span>
+              <span className="bus-sr-only">에서 </span>{dest.name}
+            </p>
+            <ul className="bus-legend" aria-label="좌석 표시">
+              <li><Chair state="free" width={64} height={73} /><span>선택 가능<br />좌석</span></li>
+              <li><Chair state="taken" width={64} height={73} /><span>판매된<br />좌석</span></li>
+              <li><Chair state="chosen" width={64} height={73} /><span>선택된<br />좌석</span></li>
+            </ul>
 
-          {/* 결제 정보 */}
-          <div style={{width:"100%",display:"flex",flexDirection:"column",gap:10,paddingBottom:4}}>
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-              <span style={{fontWeight:"600",fontSize:"32px",color:"#555"}}>결제수단</span>
-              <span style={{fontSize:"32px",color:"#333"}}>{selectedEasyPay?selectedEasyPay.label:"카드 결제"}</span>
+            <div className="bus-seatinfo-sel" aria-live="polite">
+              {seats.length === 0 ? (
+                <>
+                  <p className="bus-seatinfo-hint">
+                    <ChevronsLeft className="bus-seatinfo-chev" size={112} strokeWidth={3.5} aria-hidden="true" />
+                    <span>좌석을<br />선택하세요.</span>
+                  </p>
+                  <p className="bus-seatinfo-limit">승차권 1회 최대 발권 매수는 {MAX_SEATS}매입니다.</p>
+                </>
+              ) : (
+                <>
+                  <table className="bus-fare-table">
+                    <caption className="bus-sr-only">승객 구분별 매수와 금액</caption>
+                    <thead className="bus-sr-only">
+                      <tr><th scope="col">승객 구분과 1매 요금</th><th scope="col">매수</th><th scope="col">금액</th></tr>
+                    </thead>
+                    {groups.map(g => (
+                      <tbody key={g.type} className="bus-fare-group">
+                        <tr>
+                          <th scope="row">
+                            <span className="bus-fare-type">{PASSENGER_LABEL[g.type]}</span>
+                            <span className="bus-fare-unit">{formatWon(dest.fare[g.type])}</span>
+                          </th>
+                          <td className="bus-fare-count">{g.count}매</td>
+                          <td className="bus-fare-sum">{formatWon(g.count * dest.fare[g.type])}</td>
+                        </tr>
+                        <tr>
+                          <td className="bus-fare-seats" colSpan={3}>
+                            좌석 {seats.filter(s => s.type === g.type).map(s => s.num).join(", ")}번
+                          </td>
+                        </tr>
+                      </tbody>
+                    ))}
+                  </table>
+                  <p className="bus-seatinfo-label">총 {seats.length}매 선택 (최대 {MAX_SEATS}매)</p>
+                  <p className="bus-seatinfo-limit">고른 좌석을 다시 누르면 바꾸거나 취소할 수 있습니다.</p>
+                </>
+              )}
             </div>
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-              <span style={{fontWeight:"700",fontSize:"32px",color:"#333"}}>총 결제금액</span>
-              <span style={{fontWeight:"900",fontSize:"42px",color:PURPLE}}>{grandTotal.toLocaleString()}원</span>
-            </div>
-          </div>
-        </div>
 
-        {/* 버튼 — 항상 하단 고정 */}
-        <div style={{padding:"12px 16px 20px",borderTop:"1px solid #f0f0f0",flexShrink:0,background:"white",display:"flex",flexDirection:"column",gap:10}}>
-          <button onClick={resetAll}
-            style={{width:"100%",borderRadius:16,padding:"16px 0",fontWeight:"700",fontSize:"34px",
-              background:"#111",color:"white",border:"none",cursor:"pointer"}}>
-            다른 편 조회
+            <div className="bus-total">
+              <span>총 결제 금액</span>
+              <strong>{formatWon(total)}</strong>
+            </div>
+          </aside>
+          <p className="bus-seatmap-note">※ 일부 버스의 경우 실제 좌석 배치와 다를 수 있습니다.</p>
+        </main>
+        <BottomBar>
+          <HomeKey onClick={requestHome} />
+          <PrevKey onClick={() => go("trips")} />
+          <button type="button" className="bus-key bus-key--go" onClick={finishSeats} disabled={seats.length === 0}>
+            선택완료
           </button>
-        </div>
-      </div>
+        </BottomBar>
+      </>
     );
   }
 
-  return null;
+  // ── 사진 8. 결제 (카드 넣기) ────────────────────────
+  else if (view === "pay" && dest && trip) {
+    content = (
+      <>
+        <TitleBar titleRef={titleRef}>{paying ? "결제 중입니다." : "IC카드를 투입해 주세요."}</TitleBar>
+        <main className="bus-body bus-pay">
+          <section className="bus-pay-summary" aria-label="구매 내용">
+            <p className="bus-pay-when">{formatKioskDate(date)} {trip.time}</p>
+            <div className="bus-pay-detail">
+              <div className="bus-pay-route">
+                <p className="bus-pay-stop"><span className="bus-pay-badge">출발</span><span className="bus-pay-place">{DEPARTURE}</span></p>
+                <p className="bus-pay-duration">평균 {dest.duration} 소요</p>
+                <p className="bus-pay-stop"><span className="bus-pay-badge">도착</span><span className="bus-pay-place">{dest.name}</span></p>
+              </div>
+              <dl className="bus-pay-info">
+                <div><dt>버스회사</dt><dd>{BUS_COMPANY}</dd></div>
+                <div><dt>버스등급</dt><dd>{BUS_GRADE}</dd></div>
+                <div><dt>좌석번호</dt><dd>{seats.map(s => s.num).join(", ")}</dd></div>
+                <div>
+                  <dt>티켓수량</dt>
+                  <dd>{seats.length} ({groups.map(g => `${PASSENGER_LABEL[g.type]} ${g.count}매`).join(", ")})</dd>
+                </div>
+              </dl>
+            </div>
+            <p className="bus-pay-amount"><span>결제금액</span><strong>{formatWon(total)}</strong></p>
+            <p className="bus-pay-small">※ 소요시간은 교통상황에 따라 달라질 수 있습니다.</p>
+          </section>
+
+          <section className={paying ? "bus-pay-machine is-paying" : "bus-pay-machine"} aria-label="결제 장치 그림">
+            <div className="bus-slot bus-slot--cash">
+              <div className="bus-bill" aria-hidden="true">
+                <span className="bus-bill-mouth" />
+                <span className="bus-bill-note"><Banknote size={48} strokeWidth={2} /></span>
+              </div>
+              <p className="bus-slot-name">지폐 넣는 곳</p>
+              <p className="bus-slot-off">이번 연습에서는<br />쓰지 않습니다</p>
+            </div>
+            <ArrowLeft className="bus-pay-arrow is-cash" size={40} strokeWidth={3} aria-hidden="true" />
+            <div className="bus-kiosk" aria-hidden="true">
+              <span className="bus-kiosk-screen" />
+              <span className="bus-kiosk-slots"><i className="is-cash" /><i className="is-card" /></span>
+              <span className="bus-kiosk-out" />
+            </div>
+            <ArrowRight className="bus-pay-arrow is-card" size={40} strokeWidth={3} aria-hidden="true" />
+            <div className="bus-slot bus-slot--card">
+              <div className="bus-card-scene" aria-hidden="true">
+                <span className="bus-card"><span className="bus-card-chip" /></span>
+                {!paying && <ArrowDown className="bus-card-arrow" size={48} strokeWidth={3} />}
+                <span className="bus-reader"><span className="bus-reader-mouth" /><span className="bus-reader-led" /></span>
+              </div>
+              <p className="bus-slot-name">카드 넣는 곳</p>
+              <button type="button" className={paying ? "bus-card-btn is-busy" : "bus-card-btn"} onClick={insertCard}
+                disabled={paying}>
+                {paying
+                  ? <><LoaderCircle className="bus-spin" size={44} strokeWidth={2.5} aria-hidden="true" />결제 중…</>
+                  : <><CreditCard size={44} strokeWidth={2.5} aria-hidden="true" />카드 넣기</>}
+              </button>
+            </div>
+          </section>
+
+          <div className="bus-pay-guide" aria-live="polite">
+            <p className="bus-pay-guide-main">{paying ? "잠시만 기다려 주세요." : "카드를 넣어 주세요."}</p>
+            <p className="bus-pay-guide-sub">
+              {paying ? "결제가 끝나면 승차권이 나옵니다." : "이번 연습은 카드 결제로 진행합니다."}
+            </p>
+            <p className="bus-pay-alert">※ 키오스크 연습용입니다. 실제로 결제되지 않습니다.</p>
+          </div>
+        </main>
+        <BottomBar>
+          <button type="button" className="bus-key bus-key--wide" onClick={requestCancelPay} disabled={paying}>
+            결제취소
+          </button>
+        </BottomBar>
+      </>
+    );
+  }
+
+  // ── 사진 9. 승차권 발권 → (교육용 추가) 승차권 받기 ─────
+  else if (view === "issue" && dest && trip) {
+    content = (
+      <>
+        <TitleBar titleRef={titleRef}>{printed ? "승차권을 받아 주세요." : "승차권을 발권 중입니다."}</TitleBar>
+        <main className="bus-body bus-issue">
+          <section className="bus-issue-panel" aria-label="승차권 발권">
+            <p className="bus-issue-band">승차권발권</p>
+            <div className={printed ? "bus-issue-visual is-printed" : "bus-issue-visual"} aria-hidden="true">
+              <div className="bus-mini-kiosk">
+                <span className="bus-mini-screen" />
+                <span className="bus-mini-slots"><i /><i /><i /></span>
+                <span className="bus-mini-out"><i /></span>
+              </div>
+              <div className="bus-printer">
+                <div className="bus-printer-body"><span className="bus-printer-mouth" /></div>
+                <span className="bus-printer-paper"><Ticket size={40} strokeWidth={2.5} />승차권</span>
+                <span className="bus-printer-label">승차권 나오는 곳</span>
+              </div>
+            </div>
+          </section>
+
+          <div ref={issueListRef} className="bus-issue-scroll" tabIndex={0} role="region" aria-label="발권 상태 목록">
+            <table className="bus-issue-table">
+              <caption className="bus-sr-only">발권 상태</caption>
+              <thead>
+                <tr><th scope="col">승차권 종류</th><th scope="col">요금</th><th scope="col">좌석</th><th scope="col">발권상태</th></tr>
+              </thead>
+              <tbody>
+                {seats.map((s, i) => (
+                  <tr key={s.num}>
+                    <td>{PASSENGER_LABEL[s.type]}</td>
+                    <td>{formatWon(dest.fare[s.type])}</td>
+                    <td>{s.num}</td>
+                    <td>
+                      {i < issued
+                        ? <span className="bus-issue-state is-done"><Check size={36} strokeWidth={3.5} aria-hidden="true" />발권완료</span>
+                        : <span className="bus-issue-state"><LoaderCircle className="bus-spin" size={36} strokeWidth={2.5} aria-hidden="true" />발권중</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="bus-issue-count" role="status">발권 완료 {Math.min(issued, seats.length)}매 / 전체 {seats.length}매</p>
+
+          {printed ? (
+            <button ref={takeRef} type="button" className="bus-take-btn" onClick={takeTickets}>
+              <Ticket size={52} strokeWidth={2.5} aria-hidden="true" />
+              승차권 받기
+            </button>
+          ) : (
+            <p className="bus-small bus-small--center">승차권이 다 나올 때까지 기다려 주세요.</p>
+          )}
+          <p className="bus-pay-alert">※ 키오스크 연습용입니다. 실제로 승차권이 발권되지 않습니다.</p>
+        </main>
+      </>
+    );
+  }
+
+  // ── (교육용 추가) 연습 완료 ──────────────────────────
+  else if (view === "done" && dest && trip) {
+    content = (
+      <>
+        <TitleBar titleRef={titleRef}>승차권 구매 연습을 마쳤어요!</TitleBar>
+        <main className="bus-body bus-done">
+          <div className="bus-done-msg">
+            <CircleCheckBig className="bus-done-icon" size={104} strokeWidth={2.5} aria-hidden="true" />
+            <p className="bus-done-main">카드와 승차권을 꼭 챙겨 주세요.</p>
+            <p className="bus-done-sub">
+              받은 승차권 {seats.length}장{seats.length > 4 && " · 위아래로 밀어 모두 볼 수 있어요"}
+            </p>
+          </div>
+          <ul className="bus-tickets" aria-label={`받은 승차권 ${seats.length}장`} tabIndex={0}>
+            {seats.map(s => (
+              <li key={s.num} className="bus-ticket">
+                <p className="bus-ticket-head">
+                  <Ticket size={36} strokeWidth={2.5} aria-hidden="true" />
+                  연습용 · 실제 탑승 불가
+                </p>
+                <p className="bus-ticket-route">{DEPARTURE} → {dest.name}</p>
+                <dl className="bus-ticket-info">
+                  <div><dt>출발</dt><dd>{formatKioskDate(date)} {trip.time}</dd></div>
+                  <div><dt>버스</dt><dd>{BUS_COMPANY} · {BUS_GRADE}</dd></div>
+                  <div><dt>좌석</dt><dd>{s.num}번</dd></div>
+                  <div><dt>승객</dt><dd>{PASSENGER_LABEL[s.type]} {formatWon(dest.fare[s.type])}</dd></div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <p className="bus-note">연습이라 실제 결제나 예매는 이루어지지 않았습니다.</p>
+        </main>
+        <BottomBar>
+          <button type="button" className="bus-key bus-key--main" onClick={goKioskHome}>
+            <RotateCcw size={44} strokeWidth={2.5} aria-hidden="true" />
+            다시 연습하기
+          </button>
+          <button type="button" className="bus-key bus-key--prev" onClick={() => navigate("/")}>
+            <LayoutGrid size={44} strokeWidth={2.5} aria-hidden="true" />
+            전체 메뉴
+          </button>
+        </BottomBar>
+      </>
+    );
+  }
+
+  // ── 팝업 ─────────────────────────────────────────
+  const overlays = (
+    <>
+      {popup && view === "seats" && (
+        <SeatPopup anchor={popup} current={seats.find(s => s.num === popup.num)?.type ?? null}
+          onPick={pickPassenger} onCancelSeat={cancelSeat} onDismiss={() => setPopup(null)}
+          returnFocus={() => pageRef.current?.querySelector<HTMLElement>(`[data-seat="${popup.num}"]`) ?? null} />
+      )}
+      {dialog === "restart" && (
+        <BusDialog role="alertdialog" labelledBy="bus-dlg-title" describedBy="bus-dlg-desc"
+          onCancel={() => setDialog(null)} className="bus-dialog">
+          <h2 id="bus-dlg-title" className="bus-dialog-title">처음 화면으로 갈까요?</h2>
+          <p id="bus-dlg-desc" className="bus-dialog-desc">지금까지 고른 날짜·도착지·좌석이 모두 지워집니다.</p>
+          <div className="bus-dialog-actions">
+            <button type="button" className="bus-dialog-btn" data-autofocus="" onClick={() => setDialog(null)}>
+              계속 고르기
+            </button>
+            <button type="button" className="bus-dialog-btn bus-dialog-btn--main" onClick={goKioskHome}>
+              <House size={44} strokeWidth={2.5} aria-hidden="true" />
+              처음으로
+            </button>
+          </div>
+        </BusDialog>
+      )}
+      {dialog === "cancelPay" && (
+        <BusDialog role="alertdialog" labelledBy="bus-dlg-title" describedBy="bus-dlg-desc"
+          onCancel={() => setDialog(null)} className="bus-dialog">
+          <h2 id="bus-dlg-title" className="bus-dialog-title">결제를 취소할까요?</h2>
+          <p id="bus-dlg-desc" className="bus-dialog-desc">고른 좌석이 모두 지워지고 처음 화면으로 돌아갑니다.</p>
+          <div className="bus-dialog-actions">
+            <button type="button" className="bus-dialog-btn" data-autofocus="" onClick={() => setDialog(null)}>
+              계속 결제하기
+            </button>
+            <button type="button" className="bus-dialog-btn bus-dialog-btn--main" onClick={goKioskHome}>
+              결제취소
+            </button>
+          </div>
+        </BusDialog>
+      )}
+      {dialog === "limit" && (
+        <BusDialog role="alertdialog" labelledBy="bus-dlg-title" describedBy="bus-dlg-desc"
+          onCancel={() => setDialog(null)} className="bus-dialog">
+          <h2 id="bus-dlg-title" className="bus-dialog-title">한 번에 {MAX_SEATS}매까지 고를 수 있습니다</h2>
+          <p id="bus-dlg-desc" className="bus-dialog-desc">
+            승차권 1회 최대 발권 매수는 {MAX_SEATS}매입니다.<br />
+            다른 좌석을 고르려면 이미 고른 좌석을 눌러 ‘취소’를 누르세요.
+          </p>
+          <div className="bus-dialog-actions">
+            <button type="button" className="bus-dialog-btn bus-dialog-btn--main" onClick={() => setDialog(null)}>
+              확인
+            </button>
+          </div>
+        </BusDialog>
+      )}
+      {dialog === "closed" && (
+        <BusDialog role="alertdialog" labelledBy="bus-dlg-title" describedBy="bus-dlg-desc"
+          onCancel={backToTrips} className="bus-dialog">
+          <h2 id="bus-dlg-title" className="bus-dialog-title">발권할 수 없는 버스입니다</h2>
+          <p id="bus-dlg-desc" className="bus-dialog-desc">
+            출발 1분 전부터는 발권되지 않습니다.<br />다른 출발시간을 선택해 주세요.
+          </p>
+          <div className="bus-dialog-actions">
+            <button type="button" className="bus-dialog-btn bus-dialog-btn--main" onClick={backToTrips}>
+              확인
+            </button>
+          </div>
+        </BusDialog>
+      )}
+    </>
+  );
+
+  return (
+    <div ref={pageRef} className={`bus-page bus-page--${view}`} onClickCapture={blockEarlyTap}>
+      {content}
+      {overlays}
+    </div>
+  );
 }

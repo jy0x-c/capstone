@@ -1,0 +1,2292 @@
+/* 전주 고속버스터미널 승차권 구매 연습 (기준 해상도 1080×1920, 공통 상단 바 100px 아래 1080×1820 영역)
+   모든 선택자는 bus- 접두사로 이 화면에만 적용한다.
+   배치·버튼 이름·색 역할은 전주 발권기 사진(1~9)을 따르고, 글씨·누르는 곳·대비만 키웠다.
+   - 남색: 위쪽 안내 줄 · 아래쪽 버튼 줄 · 정보 줄
+   - 코랄/주황: 승차권 구매 · 선택완료(주황 테두리) · 카드 넣기 · 승차권 받기
+   - 청록: 고른 출발시간 줄
+   - 보라: 결제금액 띠
+   좌석 선택 화면만은 최신 참고 좌석 화면을 따라 파란색(#00169a) 줄 · 노란 선택 좌석 · 자주 테두리 범례를 쓴다. */
+.bus-page {
+  --bus-navy: #27365f;        /* 흰 글씨 대비 11.8:1 */
+  --bus-navy-2: #3b4d80;      /* 아래 줄의 일반 버튼 (흰 글씨 대비 8.3:1) */
+  --bus-navy-deep: #18223f;
+  --bus-navy-tint: #e3e8f3;
+  --bus-ink: #0f172a;
+  --bus-ink-2: #334155;       /* 흰 바탕 대비 10:1 */
+  --bus-bg: #eef1f6;
+  --bus-surface: #ffffff;
+  --bus-line: #c3cbd8;
+  --bus-coral: #d9512c;       /* 사진의 코랄 (굵은 큰 글씨 기준 흰 글씨 대비 4.1:1) */
+  --bus-coral-dark: #8f2c12;
+  --bus-coral-tint: #ffe9df;
+  --bus-orange-text: #fdba74; /* 남색 위 주황 글씨 (대비 7:1) */
+  --bus-teal: #0f766e;
+  --bus-teal-tint: #c9efea;
+  --bus-purple: #5b3cc4;      /* 결제금액 띠 (흰 글씨 대비 7.3:1) */
+  --bus-blue: #1d4ed8;
+  --bus-green: #4d7c0f;
+  --bus-red: #b91c1c;
+  --bus-amber-bg: #fff6d8;
+  --bus-amber-line: #e3bf5c;
+  --bus-amber-ink: #5f3d00;
+  --bus-off-bg: #5f6a88;      /* 이번 연습에서 쓰지 않는 남색 메뉴 (흰 글씨 대비 5.6:1) */
+
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bus-bg);
+  color: var(--bus-ink);
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+.bus-page *,
+.bus-page *::before,
+.bus-page *::after {
+  box-sizing: border-box;
+}
+/* 기본값 지우기: :where()로 우선순위를 0으로 두어 아래 개별 규칙(여백 등)이 이긴다 */
+:where(.bus-page) :where(p, h1, h2, ul, ol, dl, dd) {
+  margin: 0;
+}
+:where(.bus-page) :where(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+:where(.bus-page) button {
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+.bus-page button:disabled {
+  cursor: default;
+}
+.bus-page button:focus-visible,
+.bus-page input:focus-visible {
+  outline: 6px solid var(--bus-blue);
+  outline-offset: 4px;
+}
+/* 남색 줄 위에서는 밝은 노란 초점 테두리 */
+.bus-bottombar button:focus-visible,
+.bus-home-status button:focus-visible {
+  outline-color: #fde047;
+}
+.bus-page [tabindex="-1"]:focus {
+  outline: none;
+}
+.bus-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── 발권기 틀: 위쪽 안내 줄 · 본문 · 아래쪽 버튼 줄 ── */
+.bus-titlebar {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 120px;
+  padding: 18px 40px;
+  background: var(--bus-navy);
+  color: #ffffff;
+}
+.bus-title {
+  font-size: 50px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+.bus-title-sub {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #dbe3f3;
+}
+.bus-title-sub strong {
+  color: var(--bus-orange-text);
+}
+.bus-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.bus-bottombar {
+  flex-shrink: 0;
+  display: flex;
+  gap: 16px;
+  padding: 18px 24px 22px;
+  background: var(--bus-navy);
+}
+.bus-key {
+  min-height: 112px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 24px;
+  border-radius: 18px;
+  border: 3px solid #8ea0c8;
+  background: var(--bus-navy-2);
+  color: #ffffff;
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.bus-key:active:not(:disabled) {
+  transform: scale(0.98);
+}
+/* 집 모양 버튼: 사진처럼 왼쪽 끝의 네모 버튼. 아이콘만으로 뜻을 전하지 않도록 글자를 함께 둔다. */
+.bus-key--home {
+  flex: 0 0 168px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  font-size: 32px;
+}
+.bus-key--prev,
+.bus-key--go,
+.bus-key--wide,
+.bus-key--main {
+  flex: 1 1 0;
+}
+/* 조회하기·선택완료: 사진처럼 남색 바탕에 주황 테두리·주황 글씨, 누를 수 없을 때는 옅은 회색 */
+.bus-key--go {
+  background: var(--bus-navy-deep);
+  border: 5px solid #f97316;
+  color: var(--bus-orange-text);
+}
+.bus-key--go:disabled {
+  background: #e5e8ee;
+  border: 3px solid #e5e8ee;
+  color: #4b5563;
+}
+.bus-key--main {
+  background: var(--bus-blue);
+  border-color: #9db8ff;
+}
+.bus-key--wide:disabled,
+.bus-key--prev:disabled {
+  background: #cfd6e2;
+  border-color: #cfd6e2;
+  color: #3f4b63;
+}
+
+.bus-note {
+  flex-shrink: 0;
+  padding: 18px 26px;
+  border-radius: 20px;
+  background: var(--bus-amber-bg);
+  border: 2px solid var(--bus-amber-line);
+  color: var(--bus-amber-ink);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  word-break: keep-all;
+}
+.bus-small {
+  flex-shrink: 0;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--bus-ink-2);
+  word-break: keep-all;
+}
+.bus-small--center {
+  text-align: center;
+}
+
+/* ── 사진 1. 첫 화면 ── */
+.bus-page--home {
+  background: var(--bus-surface);
+}
+.bus-home-band {
+  flex-shrink: 0;
+  padding: 24px 32px;
+  text-align: center;
+  background: var(--bus-coral);
+  color: #ffffff;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.bus-home-status {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 22px 40px;
+  background: var(--bus-navy);
+  color: #ffffff;
+}
+.bus-home-place {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fbbf24;
+}
+.bus-home-place-name {
+  font-size: 50px;
+  font-weight: 900;
+}
+.bus-home-no {
+  margin-left: 8px;
+  padding: 4px 14px;
+  border: 2px solid #c9d3ea;
+  border-radius: 12px;
+  color: #ffffff;
+  font-size: 30px;
+  font-weight: 700;
+}
+.bus-home-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.bus-home-date {
+  font-size: 32px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.bus-home-time {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.bus-home-time-label {
+  font-size: 30px; /* 사진처럼 두 줄로 쌓은 ‘현재/시간’ 이름표 */
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+}
+.bus-home-time strong {
+  font-size: 84px;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.bus-home-menu {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 32px 48px;
+}
+.bus-home-btn {
+  width: 780px;
+  max-width: 100%;
+  min-height: 176px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 32px;
+  border: none;
+  border-radius: 26px;
+  color: #ffffff;
+  font-size: 60px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.bus-home-btn--buy {
+  background: var(--bus-coral);
+  box-shadow: 0 10px 20px -10px rgba(143, 44, 18, 0.7);
+}
+.bus-home-btn--buy:active {
+  background: var(--bus-coral-dark);
+  transform: scale(0.98);
+}
+/* 이번 연습에서 쓰지 않는 메뉴: 사진과 같은 자리·남색 계열을 두되, 옅은 남색·점선·자물쇠·안내 글로 누를 수 없음을 알린다 */
+.bus-home-btn--off {
+  background: var(--bus-off-bg);
+  outline: 4px dashed #c9d0e0;
+  outline-offset: -12px;
+}
+.bus-home-btn-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 30px;
+  font-weight: 700;
+  color: #eef1f8;
+}
+.bus-home-guide {
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--bus-navy);
+  word-break: keep-all;
+}
+.bus-home-note {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--bus-red);
+  word-break: keep-all;
+}
+.bus-home-lang {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 0 40px 44px;
+}
+.bus-lang-row {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+}
+.bus-lang {
+  min-width: 200px;
+  min-height: 92px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 22px;
+  border-radius: 46px;
+  border: 3px dashed #c9d0e0;
+  background: var(--bus-off-bg);
+  color: #ffffff;
+  font-size: 32px;
+  font-weight: 800;
+}
+/* 지금 쓰는 언어: 흰 바탕 + 남색 테두리 + 체크 (사진의 '한국어'처럼) */
+.bus-lang.is-on {
+  border: 4px solid var(--bus-navy);
+  background: var(--bus-surface);
+  color: var(--bus-navy);
+}
+.bus-lang-note {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--bus-ink-2);
+}
+
+/* ── 사진 2. 출발일 · 도착지 ── */
+.bus-page--date .bus-body {
+  background: var(--bus-surface);
+}
+.bus-date {
+  gap: 24px;
+  padding: 40px 48px 32px;
+}
+.bus-date-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 40px;
+  font-weight: 800;
+  color: var(--bus-ink);
+}
+.bus-date-label svg {
+  color: #2563eb;
+}
+.bus-date-row {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0;
+  border-top: 3px solid var(--bus-ink);
+  border-bottom: 3px solid var(--bus-ink);
+}
+.bus-day-btn {
+  flex-shrink: 0;
+  min-width: 196px;
+  min-height: 100px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 18px;
+  border-radius: 50px;
+  border: 3px solid #64748b;
+  background: var(--bus-surface);
+  color: var(--bus-ink);
+  font-size: 34px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.bus-day-btn:active:not(:disabled) {
+  background: var(--bus-navy-tint);
+  transform: scale(0.97);
+}
+.bus-day-btn:disabled {
+  border-style: dashed;
+  border-color: #a3adbf;
+  background: #f1f3f7;
+  color: #5b6680;
+}
+.bus-date-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  font-size: 52px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.bus-date-row.is-compact {
+  padding: 10px 0;
+  border-top-width: 2px;
+  border-bottom-width: 2px;
+}
+.bus-date-row.is-compact .bus-day-btn {
+  min-width: 180px;
+  min-height: 96px;
+  font-size: 32px;
+}
+.bus-date-row.is-compact .bus-date-value {
+  font-size: 46px;
+}
+.bus-date-help {
+  text-align: center;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--bus-ink-2);
+}
+.bus-route {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 16px;
+}
+.bus-route-box {
+  min-height: 236px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px 18px;
+  border-radius: 28px;
+  background: var(--bus-surface);
+  border: 4px solid var(--bus-ink);
+  color: var(--bus-ink);
+  text-align: center;
+}
+.bus-route-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--bus-ink-2);
+}
+.bus-route-value {
+  font-size: 54px;
+  font-weight: 900;
+  line-height: 1.2;
+  word-break: keep-all;
+}
+.bus-route-arrow {
+  align-self: center;
+  justify-self: center;
+  color: var(--bus-ink);
+}
+/* 사진 2: 연한 회색 칸에 초록 핀 · 코랄 '도착지 선택'. 누르는 칸임이 보이도록 초록 테두리를 준다. */
+.bus-route-box--to {
+  background: #f1f4f8;
+  border: 5px solid #84cc16;
+}
+.bus-pin-green {
+  color: var(--bus-green);
+}
+.bus-route-box--to .bus-route-value {
+  color: var(--bus-coral);
+}
+.bus-route-box--to.is-set .bus-route-value {
+  font-size: 44px;
+  color: var(--bus-navy);
+}
+.bus-route-box--to:active {
+  background: #e7f5d0;
+  transform: scale(0.98);
+}
+.bus-date-notice {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--bus-ink);
+  word-break: keep-all;
+}
+.bus-date-notice strong {
+  color: var(--bus-red);
+}
+.bus-date-rule {
+  margin-top: auto;
+  text-align: center;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--bus-ink-2);
+}
+.bus-date-rule strong {
+  font-size: 1.2em;
+  color: var(--bus-red);
+}
+
+/* ── 사진 3. 도착지 목록 ── */
+.bus-dest {
+  gap: 16px;
+  padding: 20px 24px;
+}
+.bus-search {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 96px;
+  padding: 0 16px 0 36px;
+  border-radius: 48px;
+  background: #f6f7fa;
+  border: 3px solid #b8c2d4;
+}
+.bus-search.is-active {
+  border-color: var(--bus-blue);
+  background: var(--bus-surface);
+}
+.bus-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 88px;
+  border: none;
+  background: transparent;
+  color: var(--bus-ink);
+  font-family: inherit;
+  font-size: 38px;
+  font-weight: 800;
+}
+.bus-search-input::placeholder {
+  color: #6b7488;
+  font-weight: 700;
+}
+.bus-search-input:focus {
+  outline: none;
+}
+.bus-search:focus-within {
+  outline: 6px solid var(--bus-blue);
+  outline-offset: 4px;
+}
+.bus-search-icon {
+  flex-shrink: 0;
+  margin-right: 16px;
+  color: #5b6680;
+}
+.bus-search-clear {
+  flex-shrink: 0;
+  width: 80px;
+  height: 80px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 3px solid #94a3b8;
+  background: var(--bus-surface);
+  color: var(--bus-ink-2);
+}
+.bus-dest-cols {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 216px 96px minmax(0, 1fr);
+  gap: 14px;
+}
+.bus-region-list {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+.bus-region-btn {
+  flex-shrink: 0;
+  min-height: 100px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 3px solid transparent;
+  background: #e2e7f0;
+  color: var(--bus-ink);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.2;
+  word-break: keep-all;
+}
+.bus-region-btn[aria-pressed="true"] {
+  background: var(--bus-navy);
+  border-color: var(--bus-navy-deep);
+  border-left: 12px solid #f97316;
+  color: #ffffff;
+}
+.bus-initial-list {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* 사진 3의 노란 초성 단추 */
+.bus-initial-btn {
+  flex: 1 1 0;
+  min-height: 72px;
+  border-radius: 14px;
+  border: 3px solid #d99a2b;
+  background: #fcd577;
+  color: #4a2f00;
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+}
+.bus-initial-btn[aria-pressed="true"] {
+  background: var(--bus-coral);
+  border: 5px solid var(--bus-coral-dark);
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.bus-dest-area {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+.bus-dest-result {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--bus-navy);
+}
+.bus-dest-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(112px, auto);
+  gap: 12px;
+}
+.bus-dest-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 3px solid #b6bfd0;
+  background: var(--bus-surface);
+  color: var(--bus-ink);
+  text-align: left;
+}
+.bus-dest-btn:active {
+  background: var(--bus-navy-tint);
+  transform: scale(0.98);
+}
+/* 사진 3의 파란 네모 = 체험 사이트에서 확인한 '고속' 표시 */
+.bus-dest-badge {
+  flex-shrink: 0;
+  min-width: 76px;
+  padding: 10px 6px;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 30px;
+  font-weight: 800;
+  text-align: center;
+}
+.bus-dest-name {
+  min-width: 0;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.2;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.bus-dest-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  color: var(--bus-teal);
+}
+.bus-dest-btn[aria-pressed="true"] {
+  border-color: var(--bus-teal);
+  box-shadow: inset 0 0 0 3px var(--bus-teal);
+  background: var(--bus-teal-tint);
+}
+.bus-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 36px 20px;
+  border-radius: 20px;
+  background: var(--bus-surface);
+  border: 2px dashed #a3adbf;
+  text-align: center;
+  font-size: 36px;
+  font-weight: 800;
+  color: var(--bus-ink-2);
+}
+.bus-empty-btn,
+.bus-filter-reset {
+  min-height: 100px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 28px;
+  border-radius: 20px;
+  border: 3px solid var(--bus-navy);
+  background: var(--bus-surface);
+  color: var(--bus-navy);
+  font-size: 34px;
+  font-weight: 800;
+}
+.bus-filter-reset {
+  align-self: flex-start;
+}
+/* 화면 자판: 검색창을 누르면 아래쪽에 겹쳐 뜬다. 위쪽 검색 결과는 그대로 보인다. */
+.bus-kb {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: #d5dce8;
+  border-top: 4px solid var(--bus-navy);
+  box-shadow: 0 -12px 24px -12px rgba(15, 23, 42, 0.45);
+}
+.bus-kb-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.bus-kb-key {
+  flex: 1 1 0;
+  max-width: 96px;
+  min-height: 92px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 14px;
+  border: 3px solid #8f9bb3;
+  background: var(--bus-surface);
+  color: var(--bus-ink);
+  font-size: 40px;
+  font-weight: 800;
+}
+.bus-kb-key:active {
+  background: var(--bus-navy-tint);
+  transform: scale(0.96);
+}
+.bus-kb-key--wide {
+  flex: 2.4 1 0;
+  max-width: 260px;
+  font-size: 32px;
+}
+.bus-kb-key--close {
+  flex: 2.4 1 0;
+  max-width: 260px;
+  background: var(--bus-navy);
+  border-color: var(--bus-navy-deep);
+  color: #ffffff;
+  font-size: 32px;
+}
+
+/* ── 사진 4. 출발시간 ── */
+.bus-trips {
+  gap: 12px;
+  padding: 16px 24px;
+}
+.bus-trips-route {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 44px;
+  font-weight: 900;
+  line-height: 1.25;
+  color: var(--bus-ink);
+  word-break: keep-all;
+}
+.bus-trips-arrow {
+  margin: 0 12px;
+  color: var(--bus-ink-2);
+}
+.bus-trips-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 12px;
+}
+/* 왼쪽 시간대 단추 (사진 4의 세로 띠) */
+.bus-band-list {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bus-band-btn {
+  flex: 1 1 0;
+  min-height: 70px;
+  border-radius: 12px;
+  border: 3px solid #b6bfd0;
+  background: #e6ebf3;
+  color: var(--bus-ink);
+  font-size: 30px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bus-band-btn[aria-pressed="true"] {
+  background: #2563eb;
+  border-color: #1e3a8a;
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.bus-band-btn:disabled {
+  border-style: dashed;
+  background: #f4f6f9;
+  color: #6b7488;
+}
+.bus-trip-table {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bus-surface);
+  border: 2px solid var(--bus-line);
+  border-radius: 20px;
+}
+/* 열 제목과 각 줄이 같은 칸 너비를 쓴다 */
+.bus-trip-head,
+.bus-trip-row {
+  display: grid;
+  grid-template-columns: 40px 150px minmax(0, 1fr) 100px 124px 36px;
+  align-items: center;
+  column-gap: 6px;
+}
+.bus-trip-head {
+  flex-shrink: 0;
+  min-height: 64px;
+  padding: 0 19px; /* 목록 안쪽 여백 8 + 줄 테두리 3 + 줄 안쪽 여백 8 */
+  background: var(--bus-navy-tint);
+  border-bottom: 2px solid var(--bus-line);
+  color: var(--bus-navy);
+  font-size: 30px;
+  font-weight: 800;
+  text-align: center;
+}
+.bus-trip-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  overflow-y: auto;
+}
+.bus-trip-row {
+  width: 100%;
+  min-height: 108px;
+  padding: 0 8px;
+  border-radius: 12px;
+  border: 3px solid #dde2ea;
+  background: var(--bus-surface);
+  color: var(--bus-ink);
+  text-align: center;
+}
+.bus-trip-row:active:not(:disabled) {
+  background: var(--bus-navy-tint);
+}
+.bus-trip-mark {
+  display: flex;
+  justify-content: center;
+  color: var(--bus-teal);
+}
+.bus-trip-time {
+  font-size: 46px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.bus-trip-co {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-left: 10px;
+  text-align: left;
+}
+.bus-trip-co-name {
+  font-size: 30px;
+  font-weight: 800;
+}
+.bus-trip-co-time {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--bus-ink-2);
+}
+.bus-trip-grade {
+  font-size: 34px;
+  font-weight: 800;
+  color: #c2410c; /* 사진처럼 등급은 주황·빨강 글씨 */
+}
+.bus-trip-seats {
+  font-size: 36px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bus-trip-go {
+  color: #64748b;
+}
+/* 고른 운행: 사진 4의 청록 줄 + 굵은 테두리 + 체크 */
+.bus-trip-row.is-selected {
+  background: var(--bus-teal-tint);
+  border-color: var(--bus-teal);
+  box-shadow: inset 0 0 0 3px var(--bus-teal);
+}
+/* 매진: 회색 줄 · 점선 · '매진' 글자 */
+.bus-trip-row:disabled {
+  border-style: dashed;
+  border-color: #a3adbf;
+  background: #e9ecf1;
+  color: #4b5563;
+}
+.bus-trip-row:disabled .bus-trip-grade,
+.bus-trip-row:disabled .bus-trip-co-time {
+  color: #4b5563;
+}
+.bus-trip-soldout {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #991b1b;
+}
+.bus-trip-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 32px;
+  text-align: center;
+}
+.bus-trip-empty-title {
+  font-size: 42px;
+  font-weight: 900;
+  line-height: 1.3;
+  color: var(--bus-navy);
+  word-break: keep-all;
+}
+.bus-trip-empty-desc {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--bus-ink-2);
+  word-break: keep-all;
+}
+.bus-next-day-btn {
+  min-height: 112px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 36px;
+  border-radius: 24px;
+  border: 3px solid var(--bus-navy-deep);
+  background: var(--bus-navy);
+  color: #ffffff;
+  font-size: 40px;
+  font-weight: 800;
+}
+.bus-next-day-btn:disabled {
+  background: #cfd6e2;
+  border-color: #cfd6e2;
+  color: #3f4b63;
+}
+.bus-pager {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.bus-pager-nums {
+  display: inline-flex;
+  gap: 12px;
+  margin: 0 24px;
+}
+.bus-pager-btn,
+.bus-pager-num {
+  min-width: 96px;
+  min-height: 96px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  border: 3px solid #94a3b8;
+  background: var(--bus-surface);
+  color: var(--bus-navy);
+  font-size: 38px;
+  font-weight: 800;
+}
+.bus-pager-num[aria-current="page"] {
+  background: var(--bus-navy);
+  border-color: var(--bus-navy-deep);
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 8px;
+}
+.bus-pager-btn:disabled {
+  border-style: dashed;
+  background: #f1f3f7;
+  color: #8a94a8;
+}
+
+/* ── 사진 5~7. 좌석 선택: 왼쪽 좌석도 · 오른쪽 선택 정보 ──
+   의자 디자인과 정보 배치는 참고 화면을 따르고, 좌석 수는 전주 안내 사진의 28석으로 구성한다.
+   - 짙은 파란색(#00169a) 위쪽 안내 줄 · 아래쪽 버튼 줄 · 총 결제 금액
+   - 연회색 바탕 위 흰 둥근 상자: 좌석도 / 노선 / 범례(밝은 자주 테두리) / 안내·구매 내역
+   - 의자 그림: 선택 가능 흰색 · 판매된 연회색 + ✕ · 선택된 노란색 */
+.bus-page--seats {
+  --bus-kiosk-blue: #00169a;  /* 참고 화면의 파란색 (흰 글씨 대비 12.6:1) */
+  --bus-seat-yellow: #f6c945; /* 선택된 좌석 (검은 번호 대비 11:1) */
+  --bus-legend-line: #e56bf7;
+  background: #f2f2f2;
+}
+.bus-page--seats .bus-titlebar,
+.bus-page--seats .bus-bottombar {
+  background: var(--bus-kiosk-blue);
+}
+.bus-page--seats .bus-key--home,
+.bus-page--seats .bus-key--prev {
+  background: var(--bus-kiosk-blue);
+  border-color: #ffffff;
+}
+.bus-seats {
+  display: grid;
+  grid-template-columns: 500px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  column-gap: 28px;
+  row-gap: 12px;
+  padding: 44px 24px 12px;
+  overflow: hidden;
+}
+
+/* 왼쪽: 흰 둥근 버스 안 */
+.bus-seatmap {
+  position: relative;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 46px 20px 14px;
+  background: var(--bus-surface);
+  border-radius: 28px;
+}
+/* 맨 위 목적지 · 출발 시각: 상자 위쪽 테두리에 걸친 흰 칸 */
+.bus-seatmap-tab {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 22px;
+  background: var(--bus-surface);
+  border: 4px solid #e6e6e6;
+  border-radius: 20px;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.bus-seatmap-dest {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  word-break: keep-all;
+}
+.bus-seatmap-time {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 운전석(왼쪽 위) · 출입문과 통로 방향 곡선 화살표(오른쪽 위) */
+.bus-front {
+  position: relative;
+  flex: 0 0 160px;
+  color: #374151;
+}
+.bus-driver {
+  position: absolute;
+  top: 2px;
+  left: -4px;
+  width: 124px;
+  height: 156px;
+}
+.bus-driver-fig > rect,
+.bus-driver-fig > path {
+  fill: var(--bus-surface);
+  stroke: #8a94a3;
+  stroke-width: 3;
+}
+.bus-driver-fig .bus-wheel {
+  fill: none;
+  stroke: #8a94a3;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.bus-driver-fig .bus-wheel-hub {
+  fill: #8a94a3;
+}
+.bus-driver-label {
+  position: absolute;
+  top: 64px;
+  left: 16px;
+  width: 92px;
+  text-align: center;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  color: #374151;
+}
+/* 화살표 세로 줄이 통로(3번째 칸) 가운데에 오도록: 칸 너비 115px × 2.5 − 30px */
+.bus-door {
+  position: absolute;
+  top: 0;
+  left: 257px;
+  right: -20px;
+  height: 160px;
+}
+.bus-door-arrow {
+  display: block;
+  fill: none;
+  stroke: #8a94a3;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bus-door-label {
+  position: absolute;
+  top: 70px;
+  left: 98px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #374151;
+  white-space: nowrap;
+}
+
+/* 4칸 격자: 1~24번은 1·2·4번째 칸(3번째 칸은 통로), 맨 뒷줄 25~28번은 4칸 모두 (27번이 통로 자리)
+   각 칸 전체가 누르는 곳이다. 칸끼리 겹치지 않고, 초점 테두리는 칸 안쪽에 그린다. */
+.bus-seat-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* 행 수는 BusPage에서 좌석 배치 데이터에 맞춰 지정한다 (8줄 + 맨 뒷줄). */
+}
+.bus-seat {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: #111827;
+}
+.bus-page .bus-seat:focus-visible {
+  outline: 6px solid var(--bus-blue);
+  outline-offset: -6px;
+}
+.bus-seat-figure {
+  position: relative;
+  width: 88px;
+  height: 100px;
+}
+.bus-seat-figure .bus-chair {
+  display: block;
+}
+/* 좌석 번호: 등받이 가운데에 크게 */
+.bus-seat-num {
+  position: absolute;
+  top: 6px;
+  left: 14px;
+  right: 14px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 38px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.bus-seat.is-free:active .bus-chair :is(rect, path) {
+  fill: #fdf0bf;
+}
+.bus-seat.is-free:active .bus-seat-figure {
+  transform: scale(0.96);
+}
+/* 판매된 좌석: 번호는 남기되(회색), ✕ 위에서도 읽히게 바탕색 테두리를 준다 */
+.bus-seat.is-taken .bus-seat-num {
+  color: #5b6472;
+  text-shadow: 0 0 3px #eceff3, 0 0 3px #eceff3, 0 0 3px #eceff3;
+}
+/* 승객 구분을 고르는 중인 좌석: 노란 의자 + 파란 점선 테두리 */
+.bus-seat.is-pending {
+  outline: 5px dashed var(--bus-kiosk-blue);
+  outline-offset: -5px;
+}
+
+/* 의자 그림 (좌석도 · 범례 공용) */
+.bus-chair :is(rect, path) {
+  fill: var(--bus-surface);
+  stroke: #1f2937;
+  stroke-width: 3;
+}
+.bus-chair.is-chosen :is(rect, path) {
+  fill: var(--bus-seat-yellow);
+}
+.bus-chair.is-taken :is(rect, path) {
+  fill: #eceff3;
+  stroke: #b3bac5;
+}
+.bus-chair.is-taken .bus-chair-x {
+  fill: none;
+  stroke: #a0a8b4;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+/* 좌석도 아래 안내 (두 칸에 걸쳐 한 줄) */
+.bus-seatmap-note {
+  grid-column: 1 / -1;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #232323;
+  word-break: keep-all;
+}
+
+/* 오른쪽: 노선 / 범례 / 안내·구매 내역 / 총 결제 금액 (위에서 아래로) */
+.bus-seatinfo {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.bus-seatinfo-route,
+.bus-legend,
+.bus-seatinfo-sel {
+  background: var(--bus-surface);
+  border-radius: 28px;
+}
+.bus-seatinfo-route {
+  flex: 0 0 196px;
+  padding: 30px 30px;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.3;
+  word-break: keep-all;
+}
+.bus-nowrap {
+  white-space: nowrap;
+}
+.bus-seatinfo-arrow {
+  display: inline-block;
+  margin: 0 12px;
+  vertical-align: -0.12em;
+}
+.bus-legend {
+  flex: 0 0 236px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 5px solid var(--bus-legend-line);
+}
+.bus-legend li {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  word-break: keep-all;
+}
+.bus-seatinfo-sel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 26px 24px;
+  overflow-y: auto;
+}
+.bus-seatinfo-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding-top: 26px;
+  font-size: 54px;
+  font-weight: 900;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--bus-ink);
+}
+.bus-seatinfo-chev {
+  flex-shrink: 0;
+  color: #22c3dc; /* 참고 화면의 하늘·청록색 겹화살표 (장식) */
+}
+.bus-fare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.bus-fare-table th,
+.bus-fare-table td {
+  padding: 10px 4px 4px;
+}
+.bus-fare-table th {
+  text-align: left;
+}
+/* 구분 한 묶음(구분·1매 요금·매수·금액 / 좌석 번호) 아래에만 구분선 */
+.bus-fare-group + .bus-fare-group tr:first-child > * {
+  border-top: 2px solid #e2e7ef;
+  padding-top: 16px;
+}
+.bus-fare-type {
+  display: block;
+  font-size: 34px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.bus-fare-unit {
+  display: block;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--bus-ink-2);
+}
+.bus-fare-count {
+  text-align: center;
+  font-size: 34px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.bus-fare-sum {
+  text-align: right;
+  font-size: 34px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.bus-page .bus-fare-seats {
+  padding: 4px 4px 14px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--bus-ink);
+  word-break: keep-all;
+}
+.bus-seatinfo-label {
+  padding-top: 12px;
+  border-top: 2px solid #e2e7ef;
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--bus-ink);
+}
+.bus-seatinfo-limit {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--bus-ink);
+  word-break: keep-all;
+}
+.bus-seatinfo-label + .bus-seatinfo-limit {
+  margin-top: auto;
+  font-size: 30px;
+  color: var(--bus-ink-2);
+}
+.bus-total {
+  flex: 0 0 256px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 30px 34px 28px;
+  border-radius: 28px;
+  background: var(--bus-kiosk-blue, var(--bus-navy));
+  color: #ffffff;
+}
+.bus-total span {
+  font-size: 38px;
+  font-weight: 800;
+}
+.bus-total strong {
+  align-self: flex-end;
+  font-size: 76px;
+  font-weight: 900;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 좌석 승객 구분 팝업 (사진 6: 좌석도 위 작은 세로 목록, 버튼 색은 참고 화면의 파란색) */
+.bus-seatpop {
+  position: absolute;
+  width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px 18px;
+  background: var(--bus-surface);
+  border: 4px solid var(--bus-kiosk-blue, var(--bus-navy));
+  border-radius: 22px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.45);
+}
+.bus-seatpop-title {
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--bus-kiosk-blue, var(--bus-navy));
+}
+.bus-seatpop-btn {
+  min-height: 104px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 16px;
+  border: 3px solid var(--bus-kiosk-blue, var(--bus-navy));
+  background: var(--bus-kiosk-blue, var(--bus-navy));
+  color: #ffffff;
+  font-size: 42px;
+  font-weight: 900;
+}
+.bus-seatpop-btn:active {
+  transform: scale(0.97);
+}
+/* 지금 고른 구분: 선택된 좌석과 같은 노란색 + 체크 */
+.bus-seatpop-btn[aria-pressed="true"] {
+  background: var(--bus-seat-yellow, #f6c945);
+  border-color: #1f2937;
+  color: #111827;
+}
+.bus-seatpop-btn--cancel {
+  background: var(--bus-surface);
+  color: var(--bus-kiosk-blue, var(--bus-navy));
+  font-size: 40px;
+}
+/* 바깥은 체험 사이트처럼 눌러도 반응하지 않는다. 좌석이 잘 보이도록 아주 옅게만 덮는다. */
+.bus-page--seats .bus-dialog-backdrop--light {
+  background: rgba(15, 23, 42, 0.12);
+}
+
+/* ── 사진 8. 결제 ── */
+.bus-pay {
+  gap: 16px;
+  padding: 20px 24px;
+}
+.bus-pay-summary {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 24px;
+  background: var(--bus-surface);
+  border: 3px solid #94a3b8;
+  border-radius: 24px;
+}
+.bus-pay-when {
+  font-size: 38px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.bus-pay-detail {
+  display: grid;
+  grid-template-columns: 430px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+.bus-pay-route {
+  display: flex;
+  flex-direction: column;
+}
+.bus-pay-stop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.bus-pay-badge {
+  flex-shrink: 0;
+  width: 80px;
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--bus-navy);
+  color: #ffffff;
+  font-size: 30px;
+  font-weight: 800;
+}
+.bus-pay-place {
+  min-width: 0;
+  font-size: 38px;
+  font-weight: 900;
+  line-height: 1.2;
+  word-break: keep-all;
+}
+/* 출발과 도착을 잇는 세로선 위에 소요시간 */
+.bus-pay-duration {
+  margin-left: 38px;
+  padding: 10px 0 10px 50px;
+  border-left: 5px solid var(--bus-navy);
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--bus-ink-2);
+}
+.bus-pay-info {
+  display: flex;
+  flex-direction: column;
+}
+.bus-pay-info div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 2px solid #e2e7ef;
+}
+.bus-pay-info dt {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--bus-ink-2);
+}
+.bus-pay-info dd {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.3;
+  word-break: keep-all;
+}
+.bus-pay-amount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 28px;
+  border-radius: 44px;
+  background: var(--bus-purple);
+  color: #ffffff;
+}
+.bus-pay-amount span {
+  font-size: 36px;
+  font-weight: 800;
+}
+.bus-pay-amount strong {
+  font-size: 58px;
+  font-weight: 900;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.bus-pay-small {
+  text-align: center;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--bus-ink-2);
+}
+/* 발권기 그림: 왼쪽 지폐 넣는 곳 ← 가운데 발권기 → 오른쪽 카드 넣는 곳 */
+.bus-pay-machine {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px 150px 40px minmax(0, 1.25fr);
+  align-items: center;
+  gap: 8px;
+  padding: 20px;
+  border-radius: 24px;
+  background: #dde3ec;
+  border: 3px solid #a9b6c9;
+}
+.bus-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.bus-slot-name {
+  font-size: 34px;
+  font-weight: 900;
+}
+.bus-slot-off {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--bus-ink-2);
+}
+.bus-pay-arrow.is-cash {
+  color: #2563eb;
+}
+.bus-pay-arrow.is-card {
+  color: var(--bus-red);
+}
+/* 지폐 투입기 (검은 상자 + 초록 지폐) */
+.bus-bill {
+  position: relative;
+  width: 180px;
+  height: 120px;
+  margin-bottom: 30px; /* 아래로 나온 지폐가 이름표를 가리지 않게 */
+  border-radius: 16px;
+  background: #1f2937;
+}
+.bus-bill-mouth {
+  position: absolute;
+  left: 30px;
+  right: 30px;
+  top: 26px;
+  height: 14px;
+  border-radius: 7px;
+  background: #fbbf24;
+}
+.bus-bill-note {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: -22px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: #86efac;
+  color: #14532d;
+}
+/* 가운데 발권기 */
+.bus-kiosk {
+  justify-self: center;
+  width: 130px;
+  height: 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 10px;
+  border-radius: 18px 18px 8px 8px;
+  background: #f8fafc;
+  border: 3px solid #94a3b8;
+}
+.bus-kiosk-screen {
+  width: 100%;
+  height: 120px;
+  border-radius: 8px;
+  background: #bfdbfe;
+  border: 3px solid #475569;
+}
+.bus-kiosk-slots {
+  display: flex;
+  gap: 10px;
+}
+.bus-kiosk-slots i {
+  width: 38px;
+  height: 14px;
+  border-radius: 7px;
+  background: #1f2937;
+}
+.bus-kiosk-slots i.is-cash {
+  box-shadow: 0 0 0 4px #60a5fa;
+}
+.bus-kiosk-slots i.is-card {
+  box-shadow: 0 0 0 4px #f87171;
+}
+.bus-kiosk-out {
+  width: 70px;
+  height: 18px;
+  margin-top: auto;
+  border-radius: 9px;
+  background: #1f2937;
+}
+/* 카드 투입구 그림 */
+.bus-card-scene {
+  position: relative;
+  width: 300px;
+  height: 200px;
+}
+.bus-card {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 1;
+  width: 150px;
+  height: 96px;
+  margin-left: -75px;
+  border-radius: 12px;
+  background: #2563eb;
+  box-shadow: 0 8px 18px -8px rgba(30, 58, 138, 0.6);
+  animation: bus-card-bob 1.4s ease-in-out infinite;
+  transition: transform 0.7s ease;
+}
+.bus-card-chip {
+  position: absolute;
+  left: 16px;
+  top: 28px;
+  width: 36px;
+  height: 28px;
+  border-radius: 6px;
+  background: #e7c766;
+}
+.bus-card-arrow {
+  position: absolute;
+  left: calc(50% + 90px);
+  top: 24px;
+  color: var(--bus-red);
+  animation: bus-arrow-bob 1.4s ease-in-out infinite;
+}
+.bus-reader {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 2;
+  width: 250px;
+  height: 100px;
+  margin-left: -125px;
+  border-radius: 20px;
+  background: #1f2937;
+}
+.bus-reader-mouth {
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  width: 180px;
+  height: 18px;
+  margin-left: -90px;
+  border-radius: 9px;
+  background: #0b1120;
+}
+.bus-reader-led {
+  position: absolute;
+  right: 24px;
+  top: 36px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #64748b;
+}
+/* 카드 넣기를 누른 뒤: 카드가 투입구로 들어가고 불빛이 깜빡인다 */
+.bus-pay-machine.is-paying .bus-card {
+  animation: none;
+  transform: translateY(90px);
+}
+.bus-pay-machine.is-paying .bus-reader-led {
+  background: #4ade80;
+  animation: bus-led 0.8s ease-in-out infinite;
+}
+.bus-card-btn {
+  width: 100%;
+  min-height: 108px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 22px;
+  border: 4px solid var(--bus-coral-dark);
+  background: var(--bus-coral);
+  color: #ffffff;
+  font-size: 44px;
+  font-weight: 900;
+}
+.bus-card-btn:active:not(:disabled) {
+  background: var(--bus-coral-dark);
+  transform: scale(0.98);
+}
+.bus-card-btn.is-busy:disabled {
+  background: var(--bus-coral-tint);
+  border-color: var(--bus-coral);
+  color: var(--bus-coral-dark);
+}
+.bus-pay-guide {
+  flex-shrink: 0;
+  text-align: center;
+}
+.bus-pay-guide-main {
+  font-size: 48px;
+  font-weight: 900;
+  line-height: 1.3;
+  color: var(--bus-navy);
+}
+.bus-pay-guide-sub {
+  margin-top: 4px;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--bus-ink-2);
+  word-break: keep-all;
+}
+.bus-pay-alert {
+  flex-shrink: 0;
+  margin-top: 10px;
+  text-align: center;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--bus-red);
+  word-break: keep-all;
+}
+
+/* ── 사진 9. 승차권 발권 ── */
+.bus-issue {
+  gap: 18px;
+  padding: 24px;
+}
+.bus-issue-panel {
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--bus-surface);
+  border: 3px solid #94a3b8;
+  border-radius: 24px;
+}
+.bus-issue-band {
+  padding: 16px 28px;
+  background: var(--bus-navy);
+  color: #fde68a;
+  text-align: center;
+  font-size: 40px;
+  font-weight: 900;
+}
+.bus-issue-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 72px;
+  margin: 20px;
+  padding: 28px;
+  border-radius: 22px;
+  background: #dbe3ee;
+  border: 3px solid #a9b6c9;
+}
+/* 왼쪽: 발권기와 승차권 나오는 곳(빨간 동그라미) */
+.bus-mini-kiosk {
+  width: 130px;
+  height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 10px;
+  border-radius: 18px 18px 8px 8px;
+  background: #f8fafc;
+  border: 3px solid #94a3b8;
+}
+.bus-mini-screen {
+  width: 100%;
+  height: 100px;
+  border-radius: 8px;
+  background: #bfdbfe;
+  border: 3px solid #475569;
+}
+.bus-mini-slots {
+  display: flex;
+  gap: 8px;
+}
+.bus-mini-slots i {
+  width: 26px;
+  height: 12px;
+  border-radius: 6px;
+  background: #1f2937;
+}
+.bus-mini-out {
+  width: 92px;
+  height: 92px;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 6px solid #dc2626;
+}
+.bus-mini-out i {
+  width: 54px;
+  height: 14px;
+  border-radius: 7px;
+  background: #1f2937;
+}
+/* 오른쪽: 승차권이 나오는 출력구 */
+.bus-printer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 270px;
+}
+.bus-printer-body {
+  position: relative;
+  width: 320px;
+  height: 110px;
+  border-radius: 18px;
+  background: #111827;
+}
+.bus-printer-mouth {
+  position: absolute;
+  left: 50px;
+  right: 50px;
+  bottom: 22px;
+  height: 18px;
+  border-radius: 9px;
+  background: #4b5563;
+}
+.bus-printer-paper {
+  width: 180px;
+  height: 0;
+  margin-top: -32px;
+  padding-top: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+  border-radius: 0 0 10px 10px;
+  background: #ffffff;
+  border: 3px solid #94a3b8;
+  border-top: none;
+  color: var(--bus-navy);
+  font-size: 30px;
+  font-weight: 900;
+  animation: bus-print 1s ease-in-out infinite;
+}
+.bus-issue-visual.is-printed .bus-printer-paper {
+  height: 130px;
+  animation: none;
+  border-color: var(--bus-coral);
+}
+.bus-printer-label {
+  margin-top: auto;
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--bus-ink);
+}
+/* 발권 표: 매수가 많으면(최대 10매) 표 안에서만 스크롤하고 머리글은 위에 붙어 있다 */
+.bus-issue-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--bus-surface);
+  border: 2px solid var(--bus-line);
+  border-radius: 20px;
+}
+.bus-issue-scroll:focus-visible,
+.bus-tickets:focus-visible {
+  outline: 6px solid var(--bus-blue);
+  outline-offset: 4px;
+}
+.bus-issue-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 34px;
+  font-variant-numeric: tabular-nums;
+}
+.bus-issue-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.bus-issue-table th {
+  padding: 16px 10px;
+  background: var(--bus-navy);
+  color: #ffffff;
+  font-size: 32px;
+  font-weight: 800;
+}
+.bus-issue-table td {
+  padding: 16px 10px;
+  border-top: 2px solid #e2e7ef;
+  text-align: center;
+  font-weight: 800;
+}
+.bus-issue-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.bus-issue-state.is-done {
+  color: var(--bus-teal);
+}
+.bus-issue-count {
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--bus-navy);
+}
+.bus-take-btn {
+  flex-shrink: 0;
+  align-self: center;
+  min-width: 600px;
+  min-height: 124px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 40px;
+  border-radius: 28px;
+  border: 4px solid var(--bus-coral-dark);
+  background: var(--bus-coral);
+  color: #ffffff;
+  font-size: 50px;
+  font-weight: 900;
+}
+.bus-take-btn:active {
+  background: var(--bus-coral-dark);
+  transform: scale(0.98);
+}
+
+/* ── (교육용 추가) 연습 완료 ── */
+.bus-done {
+  gap: 24px;
+  padding: 32px;
+}
+.bus-done-msg {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.bus-done-icon {
+  color: var(--bus-teal);
+}
+.bus-done-main {
+  font-size: 48px;
+  font-weight: 900;
+  line-height: 1.3;
+  color: var(--bus-ink);
+  word-break: keep-all;
+}
+.bus-done-sub {
+  font-size: 36px;
+  font-weight: 700;
+  color: var(--bus-ink-2);
+}
+/* 받은 승차권: 많으면(최대 10장) 이 목록 안에서만 스크롤한다 */
+.bus-tickets {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 20px;
+}
+.bus-ticket {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 22px;
+  overflow: hidden;
+  background: var(--bus-surface);
+  border: 3px solid var(--bus-navy);
+  border-radius: 22px;
+}
+.bus-ticket-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bus-amber-bg);
+  border-bottom: 3px dashed var(--bus-amber-line);
+  color: var(--bus-amber-ink);
+  font-size: 32px;
+  font-weight: 900;
+}
+.bus-ticket-route {
+  padding: 0 24px;
+  font-size: 38px;
+  font-weight: 900;
+  line-height: 1.25;
+  color: var(--bus-navy);
+  word-break: keep-all;
+}
+.bus-ticket-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 24px;
+}
+.bus-ticket-info div {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.bus-ticket-info dt {
+  flex-shrink: 0;
+  width: 72px;
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--bus-ink-2);
+}
+.bus-ticket-info dd {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+}
+
+/* ── 확인 팝업 ── 버스 화면만 덮는다(공통 상단 바는 그대로) */
+.bus-dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  background: rgba(15, 23, 42, 0.6);
+}
+.bus-dialog-backdrop--light {
+  display: block;
+  padding: 0;
+  background: rgba(15, 23, 42, 0.3);
+}
+.bus-dialog {
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding: 56px 48px 48px;
+  text-align: center;
+  background: var(--bus-surface);
+  border-radius: 36px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+}
+.bus-dialog-title {
+  font-size: 50px;
+  font-weight: 900;
+  line-height: 1.3;
+  color: var(--bus-ink);
+  word-break: keep-all;
+}
+.bus-dialog-desc {
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--bus-ink-2);
+  word-break: keep-all;
+}
+.bus-dialog-actions {
+  width: 100%;
+  display: flex;
+  gap: 20px;
+  margin-top: 18px;
+}
+.bus-dialog-btn {
+  flex: 1 1 0;
+  min-height: 120px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 26px;
+  border: 4px solid var(--bus-navy);
+  background: var(--bus-surface);
+  color: var(--bus-navy);
+  font-size: 42px;
+  font-weight: 800;
+}
+.bus-dialog-btn--main {
+  background: var(--bus-navy);
+  color: #ffffff;
+}
+.bus-dialog-btn:active {
+  transform: scale(0.98);
+}
+
+.bus-spin {
+  animation: bus-spin 1s linear infinite;
+}
+
+@keyframes bus-card-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(14px); }
+}
+@keyframes bus-arrow-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(16px); }
+}
+@keyframes bus-led {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@keyframes bus-print {
+  0% { height: 0; }
+  100% { height: 130px; }
+}
+@keyframes bus-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bus-card,
+  .bus-card-arrow,
+  .bus-reader-led,
+  .bus-spin {
+    animation: none !important;
+  }
+  .bus-card {
+    transition: none;
+  }
+  .bus-printer-paper {
+    animation: none;
+    height: 80px;
+  }
+}
