@@ -5,8 +5,7 @@
 import { firstInitial } from "./busHangul";
 
 export const DEPARTURE = "전주";
-/** 좌석도는 28석 우등 한 가지로 통일한다. 운행 목록의 등급도 이와 맞춘다. */
-export const BUS_GRADE = "우등";
+export type BusGrade = "우등" | "프리미엄";
 /** 체험 사이트 운행 목록에 쓰인 회사명. 시간표·요금·잔여석은 이 회사의 실제 정보가 아니라 연습용 값이다. */
 export const BUS_COMPANY = "금호고속";
 /** 승차권 1회 최대 발권 매수 (참고 화면의 안내 문구: 10매) */
@@ -40,6 +39,8 @@ export interface Destination {
   duration: string;
   /** 1명 요금 (연습용) */
   fare: Record<PassengerType, number>;
+  /** 프리미엄 1명 요금 (실제 운임이 아닌 연습용 값) */
+  premiumFare: Record<PassengerType, number>;
   /** 출발시간 (24시간제, 연습용) */
   times: string[];
 }
@@ -51,36 +52,43 @@ const DESTINATION_LIST: DestinationInput[] = [
   {
     id: "gwangju", name: "광주(유·스퀘어)", region: "광주/전남", duration: "1시간 30분",
     fare: { adult: 10000, child: 5000 },
+    premiumFare: { adult: 15000, child: 7500 },
     times: ["06:30", "07:40", "09:00", "10:20", "11:40", "13:00", "14:20", "15:40", "16:20", "17:30", "18:30", "19:50", "21:00"],
   },
   {
     id: "daejeon", name: "대전복합", region: "대전/세종", duration: "1시간 30분",
     fare: { adult: 9000, child: 4500 },
+    premiumFare: { adult: 14000, child: 7000 },
     times: ["07:00", "09:00", "11:00", "13:00", "15:00", "17:00", "19:00"],
   },
   {
     id: "dongdaegu", name: "동대구", region: "대구/경북", duration: "2시간 50분",
     fare: { adult: 17000, child: 8500 },
+    premiumFare: { adult: 24000, child: 12000 },
     times: ["08:00", "12:00", "16:00", "19:30"],
   },
   {
     id: "dongseoul", name: "동서울", region: "서울", duration: "3시간 10분",
     fare: { adult: 20000, child: 10000 },
+    premiumFare: { adult: 28000, child: 14000 },
     times: ["07:10", "09:40", "12:10", "14:40", "17:10", "19:40"],
   },
   {
     id: "busan", name: "부산", region: "부산/경남", duration: "3시간 40분",
     fare: { adult: 25000, child: 12500 },
+    premiumFare: { adult: 35000, child: 17500 },
     times: ["08:30", "13:30", "17:30"],
   },
   {
     id: "seongnam", name: "성남", region: "인천/경기", duration: "2시간 50분",
     fare: { adult: 19000, child: 9500 },
+    premiumFare: { adult: 27000, child: 13500 },
     times: ["06:50", "10:50", "14:50", "18:50"],
   },
   {
     id: "central", name: "센트럴시티(서울)", region: "서울", duration: "2시간 50분",
     fare: { adult: 18000, child: 9000 },
+    premiumFare: { adult: 26000, child: 13000 },
     times: [
       "05:30", "06:30", "07:30", "08:30", "09:30", "10:30", "11:30", "12:30", "13:30", "14:30",
       "15:30", "16:30", "17:30", "18:30", "19:30", "20:30", "21:30", "22:30", "23:30",
@@ -89,6 +97,7 @@ const DESTINATION_LIST: DestinationInput[] = [
   {
     id: "incheon", name: "인천", region: "인천/경기", duration: "3시간",
     fare: { adult: 20000, child: 10000 },
+    premiumFare: { adult: 29000, child: 14500 },
     times: ["07:20", "10:20", "13:20", "16:20", "19:20"],
   },
 ];
@@ -96,15 +105,20 @@ const DESTINATION_LIST: DestinationInput[] = [
 export const DESTINATIONS: Destination[] = DESTINATION_LIST.map(d => ({ ...d, initial: firstInitial(d.name) }));
 
 // ═══════════════════════════════════════════════════
-// 좌석 배치 (전주 발권 안내 사진의 28석 우등)
-// 1~24번: 한 줄에 왼쪽 2석 · 통로 · 오른쪽 1석 (8줄)
-// 25~28번: 맨 뒷줄 4석 (27번이 통로 자리)
+// 우등: 최신 참고 이미지의 31석. 프리미엄: 별도의 21석 연습용 배치.
+// 실제 차량별 좌석 수와 배치는 다를 수 있다.
 // ═══════════════════════════════════════════════════
-export const SEAT_ROWS: [number, number, number][] = Array.from({ length: 8 }, (_, r) => [3 * r + 1, 3 * r + 2, 3 * r + 3]);
-export const BACK_ROW = [25, 26, 27, 28];
-/** 좌석도에 그려지는 좌석 번호 전체 (1~28). 전체 좌석 수·판매 좌석·잔여석은 모두 이 목록에서 나온다. */
-export const SEAT_NUMBERS: number[] = [...SEAT_ROWS.flat(), ...BACK_ROW];
-export const TOTAL_SEATS = SEAT_NUMBERS.length;
+const SEAT_ROWS: [number, number, number][] = Array.from({ length: 9 }, (_, r) => [3 * r + 1, 3 * r + 2, 3 * r + 3]);
+const BACK_ROW = [28, 29, 30, 31];
+const PREMIUM_ROWS: [number, number, number][] = Array.from({ length: 7 }, (_, r) => [3 * r + 1, 3 * r + 2, 3 * r + 3]);
+export const SEAT_LAYOUTS: Record<BusGrade, {
+  rows: [number, number, number][];
+  backRow: number[];
+  numbers: number[];
+}> = {
+  우등: { rows: SEAT_ROWS, backRow: BACK_ROW, numbers: [...SEAT_ROWS.flat(), ...BACK_ROW] },
+  프리미엄: { rows: PREMIUM_ROWS, backRow: [], numbers: PREMIUM_ROWS.flat() },
+};
 
 // ═══════════════════════════════════════════════════
 // 운행 (연습용)
@@ -112,6 +126,9 @@ export const TOTAL_SEATS = SEAT_NUMBERS.length;
 export interface Trip {
   key: string;
   time: string;
+  grade: BusGrade;
+  fare: Record<PassengerType, number>;
+  totalSeats: number;
   /** 이미 팔린 좌석 번호 */
   occupied: ReadonlySet<number>;
   /** 남은 좌석 = 전체 좌석 - 팔린 좌석. 좌석도와 목록 숫자가 항상 같다. */
@@ -143,23 +160,30 @@ function seededRandom(seed: number): () => number {
  * 하루에 한 편은 매진으로 두어 '매진' 표시를 연습할 수 있게 한다.
  */
 export function buildTrips(dest: Destination, date: string): Trip[] {
-  const soldOutIndex = hash(`${dest.id}|${date}|soldout`) % dest.times.length;
+  // 적은 운행 수에서도 프리미엄을 선택해 볼 수 있도록 매 세 번째 중 두 번째 운행에 배치한다.
+  // 매진 예시는 우등 운행에서 고른다.
+  const soldOutCandidates = dest.times.map((_, i) => i).filter(i => i % 3 !== 1);
+  const soldOutIndex = soldOutCandidates[hash(`${dest.id}|${date}|soldout`) % soldOutCandidates.length];
   return dest.times.map((time, i) => {
     const key = `${dest.id}|${date}|${time}`;
+    const grade: BusGrade = i % 3 === 1 ? "프리미엄" : "우등";
+    const fare = grade === "프리미엄" ? dest.premiumFare : dest.fare;
+    const numbers = SEAT_LAYOUTS[grade].numbers;
+    const totalSeats = numbers.length;
     let occupied: Set<number>;
     if (i === soldOutIndex) {
-      occupied = new Set(SEAT_NUMBERS);
+      occupied = new Set(numbers);
     } else {
       const rand = seededRandom(hash(key));
-      const count = 6 + Math.floor(rand() * 15); // 28석 중 6~20석이 이미 팔림 (8~22석 남음)
-      const pool = [...SEAT_NUMBERS];
+      const count = 3 + Math.floor(rand() * (totalSeats - MAX_SEATS - 3));
+      const pool = [...numbers];
       for (let j = pool.length - 1; j > 0; j--) {
         const k = Math.floor(rand() * (j + 1));
         [pool[j], pool[k]] = [pool[k], pool[j]];
       }
       occupied = new Set(pool.slice(0, count));
     }
-    return { key, time, occupied, seatsLeft: TOTAL_SEATS - occupied.size };
+    return { key, time, grade, fare, totalSeats, occupied, seatsLeft: totalSeats - occupied.size };
   });
 }
 

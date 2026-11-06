@@ -15,7 +15,7 @@ export function getOrderType(type: OrderType) {
 }
 
 // 첨부 포스터를 비율 그대로 1200×1389로 줄여 로컬에 저장한 파일
-const POSTER_SRC = "/images/cafe/cafe-start-poster.jpg";
+const POSTER_SRC = "/images/cafe/cafe-start-poster.png";
 
 /**
  * 카페 첫 화면 (기준 해상도 1080×1920, 공통 상단 바 아래 1820px 영역).
@@ -25,8 +25,7 @@ export default function CafeStartScreen({ onSelect }: { onSelect: (type: OrderTy
   return (
     <div className="cafe-start">
       <div className="cafe-start-header">
-        <h1 className="cafe-start-title">카페 주문 연습</h1>
-        <p className="cafe-start-sub">실제로 결제되지 않으니 편하게 연습해 보세요</p>
+
       </div>
 
       <div className="cafe-start-poster">

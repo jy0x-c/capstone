@@ -3,13 +3,13 @@ import type { MouseEvent as ReactMouseEvent, ReactNode, RefObject } from "react"
 import { useNavigate } from "react-router";
 import {
   ArrowDown, ArrowLeft, ArrowRight, Ban, Banknote, CalendarDays, Check, ChevronLeft, ChevronRight, ChevronsLeft,
-  ChevronsRight, CircleCheckBig, CreditCard, Delete, House, Keyboard, LayoutGrid, LoaderCircle, Lock, MapPin,
+  ChevronsRight, CircleCheckBig, CreditCard, Delete, House, Keyboard, LayoutGrid, LoaderCircle, MapPin,
   RotateCcw, Search, Ticket, X,
 } from "lucide-react";
 import BusDialog from "./BusDialog";
 import {
-  BACK_ROW, BUS_COMPANY, BUS_GRADE, DEPARTURE, DESTINATIONS, INITIALS, MAX_DAYS_AHEAD, MAX_SEATS, PASSENGER_LABEL,
-  PASSENGER_TYPES, REGIONS, SEAT_ROWS, TIME_BANDS, TRIPS_PER_PAGE,
+  BUS_COMPANY, DEPARTURE, DESTINATIONS, INITIALS, MAX_DAYS_AHEAD, MAX_SEATS, PASSENGER_LABEL,
+  PASSENGER_TYPES, REGIONS, SEAT_LAYOUTS, TIME_BANDS, TRIPS_PER_PAGE,
   addDays, buildTrips, formatClock, formatKioskDate, formatWon, hourOf, isPastCutoff, toLocalISO, weekdayLong,
 } from "./busData";
 import type { PassengerType, Region, Trip } from "./busData";
@@ -114,8 +114,13 @@ function PrevKey({ onClick }: { onClick: () => void }) {
 }
 
 /** 출발일과 이전날·다음날 (출발일 화면·출발시간 화면 공용) */
-function DateRow({ date, today, maxDate, onChange, compact }: {
-  date: string; today: string; maxDate: string; onChange: (next: string) => void; compact?: boolean;
+function DateRow({ date, today, maxDate, onChange, onOpenCalendar, compact }: {
+  date: string;
+  today: string;
+  maxDate: string;
+  onChange: (next: string) => void;
+  onOpenCalendar: () => void;
+  compact?: boolean;
 }) {
   return (
     <div className={compact ? "bus-date-row is-compact" : "bus-date-row"}>
@@ -123,15 +128,84 @@ function DateRow({ date, today, maxDate, onChange, compact }: {
         <ChevronLeft size={36} strokeWidth={3} aria-hidden="true" />
         이전날
       </button>
-      <p className="bus-date-value" aria-live="polite">
+      <button type="button" className="bus-date-value" onClick={onOpenCalendar}
+        aria-haspopup="dialog" aria-label={`출발일 ${formatKioskDate(date)}, 달력에서 선택`}>
+        <CalendarDays size={compact ? 36 : 42} strokeWidth={2.5} aria-hidden="true" />
         <span className="bus-sr-only">출발일 </span>
         {formatKioskDate(date)}
-      </p>
+      </button>
       <button type="button" className="bus-day-btn" onClick={() => onChange(addDays(date, 1))} disabled={date >= maxDate}>
         다음날
         <ChevronRight size={36} strokeWidth={3} aria-hidden="true" />
       </button>
     </div>
+  );
+}
+
+const CALENDAR_WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+function shiftMonth(monthStart: string, amount: number): string {
+  const [year, month] = monthStart.split("-").map(Number);
+  return toLocalISO(new Date(year, month - 1 + amount, 1));
+}
+
+/** 기기마다 모양이 다른 기본 날짜 입력 대신 키오스크 안에서 항상 같은 큰 월간 달력을 보여 준다. */
+function CalendarDialog({ date, today, maxDate, monthStart, onMonthChange, onPick, onClose }: {
+  date: string;
+  today: string;
+  maxDate: string;
+  monthStart: string;
+  onMonthChange: (next: string) => void;
+  onPick: (next: string) => void;
+  onClose: () => void;
+}) {
+  const [year, month] = monthStart.split("-").map(Number);
+  const firstWeekday = new Date(year, month - 1, 1).getDay();
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const monthKey = monthStart.slice(0, 7);
+  const firstMonth = today.slice(0, 7);
+  const lastMonth = maxDate.slice(0, 7);
+  const cells: Array<string | null> = [
+    ...Array.from<null>({ length: firstWeekday }).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => `${monthKey}-${String(i + 1).padStart(2, "0")}`),
+  ];
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  return (
+    <BusDialog labelledBy="bus-calendar-title" describedBy="bus-calendar-help"
+      onCancel={onClose} className="bus-calendar">
+      <div className="bus-calendar-head">
+        <button type="button" className="bus-calendar-nav" aria-label="이전 달"
+          onClick={() => onMonthChange(shiftMonth(monthStart, -1))} disabled={monthKey <= firstMonth}>
+          <ChevronLeft size={48} strokeWidth={3} aria-hidden="true" />
+        </button>
+        <h2 id="bus-calendar-title" className="bus-calendar-title">{year}년 {month}월</h2>
+        <button type="button" className="bus-calendar-nav" aria-label="다음 달"
+          onClick={() => onMonthChange(shiftMonth(monthStart, 1))} disabled={monthKey >= lastMonth}>
+          <ChevronRight size={48} strokeWidth={3} aria-hidden="true" />
+        </button>
+      </div>
+      <p id="bus-calendar-help" className="bus-calendar-help">출발할 날짜를 눌러 주세요.</p>
+      <div className="bus-calendar-week" aria-hidden="true">
+        {CALENDAR_WEEKDAYS.map(day => <span key={day}>{day}</span>)}
+      </div>
+      <div className="bus-calendar-grid" role="grid" aria-label={`${year}년 ${month}월 날짜`}>
+        {cells.map((iso, i) => iso ? (
+          <button key={iso} type="button" className="bus-calendar-day"
+            onClick={() => onPick(iso)} disabled={iso < today || iso > maxDate}
+            aria-label={formatKioskDate(iso)} aria-pressed={iso === date}
+            aria-current={iso === today ? "date" : undefined}
+            data-autofocus={iso === date ? "" : undefined}>
+            <span>{Number(iso.slice(-2))}</span>
+            {iso === today && <small>오늘</small>}
+          </button>
+        ) : <span key={`empty-${i}`} className="bus-calendar-empty" aria-hidden="true" />)}
+      </div>
+      <div className="bus-calendar-foot">
+        <p>오늘부터 {MAX_DAYS_AHEAD}일 뒤까지 선택할 수 있어요.</p>
+        <button type="button" className="bus-calendar-close" onClick={onClose}>닫기</button>
+      </div>
+    </BusDialog>
   );
 }
 
@@ -277,6 +351,8 @@ export default function BusPage() {
   const [issued, setIssued]     = useState(0);
   const [popup, setPopup]       = useState<SeatAnchor | null>(null);
   const [dialog, setDialog]     = useState<DialogKind>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(`${date.slice(0, 7)}-01`);
 
   const dest = DESTINATIONS.find(d => d.id === destId) ?? null;
   const trips = useMemo(() => (dest ? buildTrips(dest, date) : []), [dest, date]);
@@ -295,7 +371,7 @@ export default function BusPage() {
     (region === "전체" || d.region === region) && (initial === null || d.initial === initial) && matchesSearch(d.name, query));
   const filtersOn = region !== "전체" || initial !== null || query !== "";
 
-  const total = dest ? seats.reduce((sum, s) => sum + dest.fare[s.type], 0) : 0;
+  const total = trip ? seats.reduce((sum, s) => sum + trip.fare[s.type], 0) : 0;
   const groups = PASSENGER_TYPES
     .map(type => ({ type, count: seats.filter(s => s.type === type).length }))
     .filter(g => g.count > 0);
@@ -359,7 +435,7 @@ export default function BusPage() {
 
   // ── 빠른 두 번 누름 방지 ─────────────────────────
   const shownAt = useRef(0);
-  const guardKey = `${screen}|${popup?.num ?? ""}|${dialog ?? ""}|${payPhase}|${printed}`;
+  const guardKey = `${screen}|${popup?.num ?? ""}|${dialog ?? ""}|${calendarOpen}|${payPhase}|${printed}`;
   useLayoutEffect(() => {
     shownAt.current = performance.now();
   }, [guardKey]);
@@ -375,6 +451,7 @@ export default function BusPage() {
     setNow(new Date()); // 화면을 옮길 때마다 시각을 새로 읽어 마감된 출발시간이 남지 않게 한다
     setPopup(null);
     setDialog(null);
+    setCalendarOpen(false);
     setKbOpen(false);
     setScreen(next);
   }
@@ -384,7 +461,7 @@ export default function BusPage() {
     setRegion("전체"); setInitial(null); setQuery(""); setKbOpen(false);
     setBand(null); setTripPage(0);
     setPayPhase("ready"); setIssued(0);
-    setPopup(null); setDialog(null);
+    setPopup(null); setDialog(null); setCalendarOpen(false);
   }
   function goKioskHome() {
     resetPurchase();
@@ -402,6 +479,14 @@ export default function BusPage() {
     if (next < today || next > maxDate || next === date) return;
     setNow(new Date());
     setDate(next); setTripKey(null); setSeats([]); setTripPage(0); setBand(null);
+  }
+  function openCalendar() {
+    setCalendarMonth(`${date.slice(0, 7)}-01`);
+    setCalendarOpen(true);
+  }
+  function pickCalendarDate(next: string) {
+    changeDate(next);
+    setCalendarOpen(false);
   }
 
   // 도착지 목록: 지역·첫 글자·검색어로 거른다
@@ -538,7 +623,6 @@ export default function BusPage() {
           <p className="bus-home-place">
             <MapPin size={44} strokeWidth={2.5} aria-hidden="true" />
             <span className="bus-home-place-name">{DEPARTURE}</span>
-            <span className="bus-home-no">연습용</span>
           </p>
           <div className="bus-home-clock">
             <p className="bus-home-date">{today} {weekdayLong(today)}</p>
@@ -552,25 +636,16 @@ export default function BusPage() {
           <button type="button" className="bus-home-btn bus-home-btn--buy" onClick={() => go("date")}>
             승차권 구매
           </button>
-          <button type="button" className="bus-home-btn bus-home-btn--off" disabled aria-describedby="bus-home-guide">
+          <button type="button" className="bus-home-btn bus-home-btn--off" disabled>
             <span>예매한 승차권</span>
-            <span className="bus-home-btn-off">
-              <Lock size={30} strokeWidth={2.5} aria-hidden="true" />
-              이번 연습에서는 누를 수 없어요
-            </span>
           </button>
-          <button type="button" className="bus-home-btn bus-home-btn--off" disabled aria-describedby="bus-home-guide">
+          <button type="button" className="bus-home-btn bus-home-btn--off" disabled>
             <span>승차권 환불</span>
-            <span className="bus-home-btn-off">
-              <Lock size={30} strokeWidth={2.5} aria-hidden="true" />
-              이번 연습에서는 누를 수 없어요
-            </span>
           </button>
-          <p id="bus-home-guide" className="bus-home-guide">이번 연습에서는 승차권 구매를 해볼 수 있어요.</p>
           <p className="bus-home-note">※ 연습용 화면입니다. 실제 예매·결제는 진행되지 않습니다.</p>
         </main>
         <div className="bus-home-lang">
-          <div className="bus-lang-row" role="group" aria-label="화면 언어" aria-describedby="bus-lang-note">
+          <div className="bus-lang-row" role="group" aria-label="화면 언어">
             <button type="button" className="bus-lang is-on" aria-pressed="true">
               <Check size={30} strokeWidth={3.5} aria-hidden="true" />
               한국어
@@ -579,7 +654,6 @@ export default function BusPage() {
             <button type="button" className="bus-lang" disabled>中國語</button>
             <button type="button" className="bus-lang" disabled>日本語</button>
           </div>
-          <p id="bus-lang-note" className="bus-lang-note">이번 연습은 한국어 화면만 쓸 수 있어요.</p>
         </div>
       </>
     );
@@ -595,7 +669,7 @@ export default function BusPage() {
             <CalendarDays size={44} strokeWidth={2.5} aria-hidden="true" />
             출발일
           </p>
-          <DateRow date={date} today={today} maxDate={maxDate} onChange={changeDate} />
+          <DateRow date={date} today={today} maxDate={maxDate} onChange={changeDate} onOpenCalendar={openCalendar} />
           <p className="bus-date-help">{date === today ? "오늘 날짜입니다." : "지난 날짜는 고를 수 없습니다."}</p>
 
           <div className="bus-route">
@@ -735,7 +809,8 @@ export default function BusPage() {
             <span className="bus-sr-only">에서 </span>
             {dest.name}
           </p>
-          <DateRow date={date} today={today} maxDate={maxDate} onChange={changeDate} compact />
+          <DateRow date={date} today={today} maxDate={maxDate} onChange={changeDate}
+            onOpenCalendar={openCalendar} compact />
 
           <div className="bus-trips-main">
             <div className="bus-band-list" role="group" aria-label="출발 시간대">
@@ -757,7 +832,7 @@ export default function BusPage() {
               <div className="bus-trip-head" aria-hidden="true">
                 <span />
                 <span>출발시간</span>
-                <span>회사/소요시간</span>
+                <span>회사/소요/요금</span>
                 <span>등급</span>
                 <span>잔여석</span>
                 <span />
@@ -780,8 +855,8 @@ export default function BusPage() {
                     const soldOut = t.seatsLeft === 0;
                     const selected = t.key === tripKey;
                     const label = soldOut
-                      ? `${t.time} 출발, ${BUS_COMPANY}, ${BUS_GRADE}, 매진, 고를 수 없음`
-                      : `${t.time} 출발, ${BUS_COMPANY}, 평균 ${dest.duration} 소요, ${BUS_GRADE}, 잔여석 ${t.seatsLeft}석`;
+                      ? `${t.time} 출발, ${BUS_COMPANY}, ${t.grade}, 매진, 고를 수 없음`
+                      : `${t.time} 출발, ${BUS_COMPANY}, 평균 ${dest.duration} 소요, ${t.grade}, 잔여석 ${t.seatsLeft}석, 어른 1명 연습용 요금 ${formatWon(t.fare.adult)}`;
                     return (
                       <li key={t.key}>
                         <button type="button" className={selected ? "bus-trip-row is-selected" : "bus-trip-row"}
@@ -794,8 +869,9 @@ export default function BusPage() {
                           <span className="bus-trip-co">
                             <span className="bus-trip-co-name">{BUS_COMPANY}</span>
                             <span className="bus-trip-co-time">평균 {dest.duration} 소요</span>
+                            <span className="bus-trip-co-fare">어른 {formatWon(t.fare.adult)}</span>
                           </span>
-                          <span className="bus-trip-grade">{BUS_GRADE}</span>
+                          <span className="bus-trip-grade">{t.grade}</span>
                           <span className="bus-trip-seats">
                             {soldOut
                               ? <span className="bus-trip-soldout"><Ban size={30} strokeWidth={3} aria-hidden="true" />매진</span>
@@ -822,8 +898,9 @@ export default function BusPage() {
   }
 
   // ── 사진 5~7. 좌석 선택 · 승객 구분 · 선택완료 ─────────
-  // 의자 디자인과 정보 배치는 참고 화면을 따르고, 좌석 수는 전주 안내 사진의 28석으로 구성한다.
+  // 의자 디자인과 정보 배치는 참고 화면을 따르고, 등급별 연습용 좌석도를 쓴다.
   else if (view === "seats" && dest && trip) {
+    const layout = SEAT_LAYOUTS[trip.grade];
     const seatButton = (num: number, row: number, col: number) => {
       const taken = trip.occupied.has(num);
       const chosen = seats.find(s => s.num === num);
@@ -854,7 +931,7 @@ export default function BusPage() {
       <>
         <TitleBar titleRef={titleRef}>좌석을 선택하세요.</TitleBar>
         <main className="bus-body bus-seats">
-          <section ref={seatMapRef} className="bus-seatmap" aria-label="좌석도">
+          <section ref={seatMapRef} className="bus-seatmap" aria-label={`${trip.grade} ${trip.totalSeats}석 연습용 좌석도`}>
             <p className="bus-seatmap-tab">
               <span className="bus-seatmap-dest">{dest.name}</span>
               <span className="bus-seatmap-time"><span className="bus-sr-only">출발 </span>{trip.time}</span>
@@ -881,15 +958,15 @@ export default function BusPage() {
                 <span className="bus-door-label">출입문</span>
               </span>
             </div>
-            <div className="bus-seat-grid" style={{ gridTemplateRows: `repeat(${SEAT_ROWS.length + 1}, minmax(0, 1fr))` }}>
-              {SEAT_ROWS.map(([a, b, c], r) => (
+            <div className="bus-seat-grid" style={{ gridTemplateRows: `repeat(${layout.rows.length + (layout.backRow.length ? 1 : 0)}, minmax(0, 1fr))` }}>
+              {layout.rows.map(([a, b, c], r) => (
                 <Fragment key={r}>
                   {seatButton(a, r + 1, 1)}
                   {seatButton(b, r + 1, 2)}
                   {seatButton(c, r + 1, 4)}
                 </Fragment>
               ))}
-              {BACK_ROW.map((n, i) => seatButton(n, SEAT_ROWS.length + 1, i + 1))}
+              {layout.backRow.map((n, i) => seatButton(n, layout.rows.length + 1, i + 1))}
             </div>
           </section>
 
@@ -928,10 +1005,10 @@ export default function BusPage() {
                         <tr>
                           <th scope="row">
                             <span className="bus-fare-type">{PASSENGER_LABEL[g.type]}</span>
-                            <span className="bus-fare-unit">{formatWon(dest.fare[g.type])}</span>
+                            <span className="bus-fare-unit">{formatWon(trip.fare[g.type])}</span>
                           </th>
                           <td className="bus-fare-count">{g.count}매</td>
-                          <td className="bus-fare-sum">{formatWon(g.count * dest.fare[g.type])}</td>
+                          <td className="bus-fare-sum">{formatWon(g.count * trip.fare[g.type])}</td>
                         </tr>
                         <tr>
                           <td className="bus-fare-seats" colSpan={3}>
@@ -952,7 +1029,7 @@ export default function BusPage() {
               <strong>{formatWon(total)}</strong>
             </div>
           </aside>
-          <p className="bus-seatmap-note">※ 일부 버스의 경우 실제 좌석 배치와 다를 수 있습니다.</p>
+          <p className="bus-seatmap-note">※ {trip.grade} {trip.totalSeats}석 연습용 좌석도입니다. 실제 버스와 다를 수 있습니다.</p>
         </main>
         <BottomBar>
           <HomeKey onClick={requestHome} />
@@ -981,7 +1058,7 @@ export default function BusPage() {
               </div>
               <dl className="bus-pay-info">
                 <div><dt>버스회사</dt><dd>{BUS_COMPANY}</dd></div>
-                <div><dt>버스등급</dt><dd>{BUS_GRADE}</dd></div>
+                <div><dt>버스등급</dt><dd>{trip.grade}</dd></div>
                 <div><dt>좌석번호</dt><dd>{seats.map(s => s.num).join(", ")}</dd></div>
                 <div>
                   <dt>티켓수량</dt>
@@ -1074,7 +1151,7 @@ export default function BusPage() {
                 {seats.map((s, i) => (
                   <tr key={s.num}>
                     <td>{PASSENGER_LABEL[s.type]}</td>
-                    <td>{formatWon(dest.fare[s.type])}</td>
+                    <td>{formatWon(trip.fare[s.type])}</td>
                     <td>{s.num}</td>
                     <td>
                       {i < issued
@@ -1125,9 +1202,9 @@ export default function BusPage() {
                 <p className="bus-ticket-route">{DEPARTURE} → {dest.name}</p>
                 <dl className="bus-ticket-info">
                   <div><dt>출발</dt><dd>{formatKioskDate(date)} {trip.time}</dd></div>
-                  <div><dt>버스</dt><dd>{BUS_COMPANY} · {BUS_GRADE}</dd></div>
+                  <div><dt>버스</dt><dd>{BUS_COMPANY} · {trip.grade}</dd></div>
                   <div><dt>좌석</dt><dd>{s.num}번</dd></div>
-                  <div><dt>승객</dt><dd>{PASSENGER_LABEL[s.type]} {formatWon(dest.fare[s.type])}</dd></div>
+                  <div><dt>승객</dt><dd>{PASSENGER_LABEL[s.type]} {formatWon(trip.fare[s.type])}</dd></div>
                 </dl>
               </li>
             ))}
@@ -1151,6 +1228,10 @@ export default function BusPage() {
   // ── 팝업 ─────────────────────────────────────────
   const overlays = (
     <>
+      {calendarOpen && (view === "date" || view === "trips") && (
+        <CalendarDialog date={date} today={today} maxDate={maxDate} monthStart={calendarMonth}
+          onMonthChange={setCalendarMonth} onPick={pickCalendarDate} onClose={() => setCalendarOpen(false)} />
+      )}
       {popup && view === "seats" && (
         <SeatPopup anchor={popup} current={seats.find(s => s.num === popup.num)?.type ?? null}
           onPick={pickPassenger} onCancelSeat={cancelSeat} onDismiss={() => setPopup(null)}
