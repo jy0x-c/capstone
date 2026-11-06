@@ -20,7 +20,8 @@ const MOCK_BALANCE = 1245300;
 // ─── Shared ATM outer wrapper (848×1506 letterbox) ───────────────────────────
 // ATM canvas: 1280×800 → scale(848/1280 ≈ 0.6625) → 848×530 visually
 // Top/bottom letterbox: (1506−530)/2 ≈ 488px each, filled with the same gradient
-function AtmPage({ children, onHome }: { children: React.ReactNode; onHome?: () => void }) {
+// screenClassName: 일반 첫 화면만 "atm-screen--home"을 붙여 캔버스 높이를 960px로 쓴다 (BankMain.css)
+function AtmPage({ children, onHome, screenClassName }: { children: React.ReactNode; onHome?: () => void; screenClassName?: string }) {
   const atmScale = 1080 / 1280;
 
   return (
@@ -34,7 +35,7 @@ function AtmPage({ children, onHome }: { children: React.ReactNode; onHome?: () 
       position: "relative",
       overflow: "hidden",
     }}>
-      <div className="atm-screen" style={{ transform: `scale(${atmScale})`, transformOrigin: "center center" }}>
+      <div className={screenClassName ? `atm-screen ${screenClassName}` : "atm-screen"} style={{ transform: `scale(${atmScale})`, transformOrigin: "center center" }}>
         <header className="atm-header">
           <div className="slogan-slot">
             <img src="/jb-logo-kr.jpg" alt="JB금융그룹" style={{ height: "100%", width: "100%", objectFit: "contain" }} />
@@ -260,16 +261,15 @@ export default function BankPage() {
   if (step === "main") {
     const notReady = () => alert("해당 업무는 준비 중입니다");
     return (
-      <AtmPage onHome={() => navigate("/")}>
+      <AtmPage onHome={() => navigate("/")} screenClassName="atm-screen--home">
         <div className="atm-body">
           <div className="side-col left-col">
-            <div className="btn orange smaller-text two-line disabled">QR코드 거래/휴대폰거래/<br />스마트출금</div>
-            <div className="btn" onClick={() => selectService("withdrawal")}>예금(수표)출금</div>
-            <div className="btn" onClick={() => selectService("balance")}>잔액조회</div>
-            <div className="btn small-text two-line" onClick={() => selectService("transfer")}>송금(계좌이체)<br />/펀드입금예약</div>
+            {/* 활성 메뉴는 Tab·Enter로도 고를 수 있도록 button (모양은 .btn 그대로) */}
+            <button type="button" className="btn" onClick={() => selectService("withdrawal")}>예금(수표)출금</button>
+            <button type="button" className="btn" onClick={() => selectService("balance")}>잔액조회</button>
+            <button type="button" className="btn small-text two-line" onClick={() => selectService("transfer")}>송금(계좌이체)<br />/펀드입금예약</button>
             <div className="btn disabled">신용카드</div>
             <div className="btn small-text two-line disabled">예금거래<br />기록조회</div>
-            <div className="btn disabled">대출업무</div>
           </div>
           <div className="center-col">
             <div className="poster-frame" aria-label="poster area" style={{ overflow: "hidden", padding: 0 }}>
@@ -292,11 +292,9 @@ export default function BankPage() {
             </button>
           </div>
           <div className="side-col right-col">
-            <div className="btn" onClick={() => selectService("deposit")}>입금</div>
-            <div className="btn" onClick={() => selectService("passbook")}>통장정리</div>
-            <div className="btn small-text two-line disabled">자동계좌<br />이체설정</div>
+            <button type="button" className="btn" onClick={() => selectService("deposit")}>입금</button>
+            <button type="button" className="btn" onClick={() => selectService("passbook")}>통장정리</button>
             <div className="btn smaller-text two-line disabled">지로/공과금/세금/<br />지방세/범칙금</div>
-            <div className="btn small-text two-line disabled">자주쓰는<br />입금계좌관리</div>
             <div className="btn disabled">무카드/무통장</div>
             <div className="btn green two-line disabled">ENGLISH<br />日本語/漢語</div>
           </div>
