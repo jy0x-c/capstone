@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import BackButton from "./BackButton";
-import GameMenuButton from "./GameMenuButton";
-import GameLevelSelect from "./GameLevelSelect";
+import { useNavigate } from "react-router";
 
 type GameState = "home" | "playing" | "success" | "fail";
 type Level = 1 | 2 | 3 | 4 | 5;
@@ -22,11 +21,11 @@ const THEME = {
 };
 
 const LEVEL_CONFIG: Record<Level, { pairs: number; timeLimit: number; requiredSuccess: number; label: string; stars: string; cols: number }> = {
-  1: { pairs: 2, timeLimit: 90,  requiredSuccess: 3,        label: "1단계", stars: "⭐",     cols: 2 },
-  2: { pairs: 3, timeLimit: 75,  requiredSuccess: 5,        label: "2단계", stars: "⭐⭐",    cols: 3 },
-  3: { pairs: 4, timeLimit: 60,  requiredSuccess: 7,        label: "3단계", stars: "⭐⭐⭐",   cols: 3 },
-  4: { pairs: 6, timeLimit: 90,  requiredSuccess: 10,       label: "4단계", stars: "⭐⭐⭐⭐",  cols: 3 },
-  5: { pairs: 8, timeLimit: 120, requiredSuccess: Infinity, label: "5단계", stars: "⭐⭐⭐⭐⭐", cols: 4 },
+  1: { pairs: 2, timeLimit: 90,  requiredSuccess: 3,        label: "레벨 1", stars: "⭐",     cols: 2 },
+  2: { pairs: 3, timeLimit: 75,  requiredSuccess: 5,        label: "레벨 2", stars: "⭐⭐",    cols: 3 },
+  3: { pairs: 4, timeLimit: 60,  requiredSuccess: 7,        label: "레벨 3", stars: "⭐⭐⭐",   cols: 3 },
+  4: { pairs: 6, timeLimit: 90,  requiredSuccess: 10,       label: "레벨 4", stars: "⭐⭐⭐⭐",  cols: 3 },
+  5: { pairs: 8, timeLimit: 120, requiredSuccess: Infinity, label: "레벨 5", stars: "⭐⭐⭐⭐⭐", cols: 4 },
 };
 
 const EMOJIS = ["🍓","🍊","🍋","🍉","🍇","🥝","🍑","🥥","🍎","🍌","🫐","🍒","🍍","🥭","🍐","🍈"];
@@ -84,6 +83,7 @@ function GameCard({ emoji, state, onClick, size }: { emoji: string; state: 'back
 }
 
 export default function GamePage() {
+  const navigate = useNavigate();
   const [gameState, setGameState] = useState<GameState>("home");
   const [level, setLevel] = useState<Level>(1);
   const [cards, setCards] = useState<Card[]>([]);
@@ -223,18 +223,40 @@ export default function GamePage() {
   ];
   const level3CardSize = (boardW - gap * 3) / 4;
 
-  // 단계 선택 화면 (timeLimit은 한 판 전체 제한 시간)
+  // 홈 화면
   if (gameState === "home") {
     return (
-      <GameLevelSelect
-        gameId="card"
-        description="같은 카드를 찾아 짝을 맞춰보세요"
-        levels={([1, 2, 3, 4, 5] as Level[]).map(lvl => ({
-          level: lvl,
-          info: [`카드 ${LEVEL_CONFIG[lvl].pairs * 2}장`, `제한 시간 ${LEVEL_CONFIG[lvl].timeLimit}초`],
-        }))}
-        onSelect={startGame}
-      />
+      <div style={{ height: "100%", overflowY: "auto", background: THEME.bg, fontFamily: '"Pretendard", -apple-system, system-ui, sans-serif' }}>
+        <style>{`@keyframes sheetIn { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }`}</style>
+
+        <div style={{ padding: "40px 40px 56px", display: "flex", flexDirection: "column", gap: 12 }}>
+          <BackButton onClick={() => navigate("/game")} style={{ alignSelf: "flex-start" }} />
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: "0.18em", color: THEME.sub }}>BRAIN GAME</div>
+            <div style={{ fontSize: 39, fontWeight: 800, letterSpacing: "-0.02em", color: THEME.ink, marginTop: 2 }}>카드 짝 맞추기 🃏</div>
+          </div>
+
+          {([1, 2, 3, 4, 5] as Level[]).map(lvl => {
+            const cfg = LEVEL_CONFIG[lvl];
+            const colors = ["#FF6F5C","#FF9A6E","#FFB347","#36C9B5","#5B6CFF"];
+            return (
+              <button key={lvl} onClick={() => startGame(lvl)}
+                style={{ background: `linear-gradient(135deg, ${colors[lvl-1]}, ${colors[Math.min(lvl, 4)]})`, color: "white", padding: "16px 20px", borderRadius: 20, display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "pointer", boxShadow: THEME.shadow, border: "none" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 14, background: "rgba(255,255,255,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 33 }}>
+                    {cfg.stars[0]}
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 3 }}>
+                    <span style={{ fontSize: 25, fontWeight: 800 }}>{cfg.label}</span>
+                    <span style={{ fontSize: 18, opacity: 0.85 }}>카드 {cfg.pairs*2}장 · {cfg.timeLimit}초</span>
+                  </div>
+                </div>
+                <span style={{ fontSize: 30, opacity: 0.9 }}>▶</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     );
   }
 
@@ -247,7 +269,7 @@ export default function GamePage() {
         <p style={{ color: THEME.sub, textAlign: "center", fontSize: 21, margin: 0 }}>⏱ {fmtTime(elapsed)}</p>
         <div style={{ display: "flex", gap: 12, marginTop: 8, width: "100%" }}>
           <button onClick={() => startGame(level)} style={{ flex: 1, height: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontWeight: 700, fontSize: 30, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>🔄 다시 하기</button>
-          <button onClick={() => setGameState("home")} style={{ flex: 1, height: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: 30, boxShadow: THEME.shadow }}>단계 선택</button>
+          <button onClick={() => setGameState("home")} style={{ flex: 1, height: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: 30, boxShadow: THEME.shadow }}>레벨 선택</button>
         </div>
       </div>
     );
@@ -260,7 +282,7 @@ export default function GamePage() {
         <div style={{ fontSize: 102 }}>💪</div>
         <h1 style={{ color: THEME.ink, textAlign: "center", fontWeight: 900, fontSize: 47, margin: 0 }}>{message}</h1>
         <button onClick={() => startGame(level)} style={{ width: "100%", height: 76, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: 27, boxShadow: THEME.shadow }}>다시 도전하기!</button>
-        <BackButton onClick={() => setGameState("home")} label="단계 선택으로" />
+        <BackButton onClick={() => setGameState("home")} label="레벨 선택으로" />
       </div>
     );
   }
@@ -274,7 +296,7 @@ export default function GamePage() {
       {/* 상단 타이틀 */}
       <div style={{ padding: "16px 24px 8px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-          <GameMenuButton />
+          <BackButton onClick={goToLevelSelect} />
           <div>
           <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: "0.18em", color: THEME.sub }}>MEMORY MATCH</div>
           <div style={{ fontSize: 30, fontWeight: 800, color: THEME.ink, marginTop: 1 }}>카드를 짝지어 봐요</div>
@@ -347,7 +369,7 @@ export default function GamePage() {
       {/* 하단 버튼 */}
       <div style={{ padding: "16px 40px 40px", display: "flex", gap: 10 }}>
         <button onClick={goToLevelSelect} style={{ flex: 1, height: 96, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontSize: 30, fontWeight: 700, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
-          단계 선택
+          레벨 선택
         </button>
         <button onClick={() => startGame(level)} style={{ flex: 1, height: 96, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", cursor: "pointer", background: THEME.ink, color: "#fff", fontSize: 30, fontWeight: 700, boxShadow: "0 10px 24px -14px rgba(0,0,0,0.4)" }}>
           🔄 다시 시작

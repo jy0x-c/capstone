@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import BackButton from "./BackButton";
-import GameMenuButton from "./GameMenuButton";
-import GameLevelSelect from "./GameLevelSelect";
+import { useNavigate } from "react-router";
 
 type GameState = "home" | "playing" | "feedback" | "roundSuccess" | "roundFail";
 type Level = 1 | 2 | 3 | 4 | 5;
@@ -131,11 +130,11 @@ const LEVEL_CONFIG: Record<Level, {
   requiredSuccess:number; timeLimit:number; label:string; stars:string;
   questionsPerRound:number; clipAmount:number; difficulties:number[];
 }> = {
-  1: { requiredSuccess:3,        timeLimit:40, label:"1단계", stars:"⭐",          questionsPerRound:3, clipAmount:35, difficulties:[1] },
-  2: { requiredSuccess:5,        timeLimit:35, label:"2단계", stars:"⭐⭐",         questionsPerRound:4, clipAmount:43, difficulties:[1,2] },
-  3: { requiredSuccess:7,        timeLimit:30, label:"3단계", stars:"⭐⭐⭐",        questionsPerRound:5, clipAmount:50, difficulties:[2,3] },
-  4: { requiredSuccess:10,       timeLimit:25, label:"4단계", stars:"⭐⭐⭐⭐",       questionsPerRound:5, clipAmount:56, difficulties:[3,4] },
-  5: { requiredSuccess:Infinity, timeLimit:20, label:"5단계", stars:"⭐⭐⭐⭐⭐",      questionsPerRound:5, clipAmount:62, difficulties:[4,5] },
+  1: { requiredSuccess:3,        timeLimit:40, label:"레벨 1", stars:"⭐",          questionsPerRound:3, clipAmount:35, difficulties:[1] },
+  2: { requiredSuccess:5,        timeLimit:35, label:"레벨 2", stars:"⭐⭐",         questionsPerRound:4, clipAmount:43, difficulties:[1,2] },
+  3: { requiredSuccess:7,        timeLimit:30, label:"레벨 3", stars:"⭐⭐⭐",        questionsPerRound:5, clipAmount:50, difficulties:[2,3] },
+  4: { requiredSuccess:10,       timeLimit:25, label:"레벨 4", stars:"⭐⭐⭐⭐",       questionsPerRound:5, clipAmount:56, difficulties:[3,4] },
+  5: { requiredSuccess:Infinity, timeLimit:20, label:"레벨 5", stars:"⭐⭐⭐⭐⭐",      questionsPerRound:5, clipAmount:62, difficulties:[4,5] },
 };
 
 const THEME = {
@@ -160,6 +159,7 @@ function generateChoices(correct: QuizItem): string[] {
 }
 
 export default function PictureGame() {
+  const navigate = useNavigate();
   const [gameState, setGameState] = useState<GameState>("home");
   const [level, setLevel] = useState<Level>(1);
   const [currentItem, setCurrentItem] = useState<QuizItem|null>(null);
@@ -283,18 +283,38 @@ export default function PictureGame() {
   const timerColor = timeLeft<=5?"#ef4444":timeLeft<=10?"#f97316":THEME.accent;
   const clipPath = currentItem ? getClipPath(config.clipAmount, hintLevel, cropPos) : "";
 
-  // ── 단계 선택 화면 (timeLimit은 문제마다 다시 시작하는 제한 시간) ──
+  // ── 홈 화면 ──
   if (gameState === "home") return (
-    <GameLevelSelect
-      gameId="partial"
-      description="그림 일부만 보고 무엇인지 맞춰보세요"
-      levels={([1,2,3,4,5] as Level[]).map(lvl => ({
-        level: lvl,
-        info: [`${LEVEL_CONFIG[lvl].questionsPerRound}문제`, `문제당 ${LEVEL_CONFIG[lvl].timeLimit}초`],
-      }))}
-      onSelect={startGame}
-      footnote="이미지: Twemoji (Apache 2.0, Twitter)"
-    />
+    <div style={{ height:"100%", overflowY:"auto", overflowX:"hidden", background:THEME.bg, fontFamily:'"Pretendard", -apple-system, system-ui' }}>
+      <div style={{ padding:"40px 40px 56px", display:"flex", flexDirection:"column", gap:12 }}>
+        <BackButton onClick={() => navigate("/game")} style={{ alignSelf: "flex-start" }} />
+        <div>
+          <div style={{ fontSize:16, fontWeight:700, letterSpacing:"0.18em", color:THEME.sub }}>BRAIN GAME</div>
+          <div style={{ fontSize:39, fontWeight:800, color:THEME.ink, marginTop:2 }}>부분 그림 맞추기 🖼️</div>
+          <div style={{ fontSize:21, color:THEME.sub, marginTop:4 }}>그림 일부만 보고 무엇인지 맞춰보세요!</div>
+        </div>
+        {([1,2,3,4,5] as Level[]).map(lvl => {
+          const cfg = LEVEL_CONFIG[lvl];
+          const colors = ["#10b981","#059669","#0d9488","#0891b2","#0284c7"];
+          return (
+            <button key={lvl} onClick={() => startGame(lvl)}
+              style={{ background:`linear-gradient(135deg,${colors[lvl-1]},${colors[Math.min(lvl,4)]})`, color:"white", padding:"16px 20px", borderRadius:20, display:"flex", alignItems:"center", justifyContent:"space-between", cursor:"pointer", boxShadow:THEME.shadow, border:"none" }}>
+              <div style={{ display:"flex", alignItems:"center", gap:14 }}>
+                <div style={{ width:44, height:44, borderRadius:14, background:"rgba(255,255,255,0.2)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:33 }}>
+                  {cfg.stars[0]}
+                </div>
+                <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-start", gap:3 }}>
+                  <span style={{ fontSize:25, fontWeight:800 }}>{cfg.label}</span>
+                  <span style={{ fontSize:18, opacity:0.85 }}>{cfg.questionsPerRound}문제 세트 · {cfg.timeLimit}초</span>
+                </div>
+              </div>
+              <span style={{ fontSize:30, opacity:0.9 }}>▶</span>
+            </button>
+          );
+        })}
+        <div style={{ textAlign:"center", fontSize:15, color:THEME.sub }}>이미지: Twemoji (Apache 2.0, Twitter)</div>
+      </div>
+    </div>
   );
 
   // ── 라운드 성공 ──
@@ -305,7 +325,7 @@ export default function PictureGame() {
         <h1 style={{ color:THEME.ink, textAlign:"center", fontWeight:900, fontSize:47, margin:0 }}>완벽해요!</h1>
         <div style={{ display:"flex", gap:12, width:"100%" }}>
           <button onClick={() => resetRound(level)} style={{ flex:1, height:96, borderRadius:18, border:"none", cursor:"pointer", background:THEME.accent, color:"white", fontWeight:700, fontSize:30, boxShadow:THEME.shadow }}>다음 라운드 →</button>
-          <button onClick={() => setGameState("home")} style={{ flex:1, height:96, borderRadius:18, border:"none", cursor:"pointer", background:THEME.surface, color:THEME.ink, fontWeight:700, fontSize:30 }}>단계 선택</button>
+          <button onClick={() => setGameState("home")} style={{ flex:1, height:96, borderRadius:18, border:"none", cursor:"pointer", background:THEME.surface, color:THEME.ink, fontWeight:700, fontSize:30 }}>레벨 선택</button>
         </div>
       </div>
     );
@@ -319,7 +339,7 @@ export default function PictureGame() {
         <h1 style={{ color:THEME.ink, textAlign:"center", fontWeight:900, fontSize:47, margin:0 }}>다시 도전해봐요!</h1>
         <p style={{ color:THEME.sub, textAlign:"center", fontSize:24, margin:0 }}>모두 맞춰야 성공이에요!</p>
         <button onClick={() => resetRound(level)} style={{ width:"100%", height:76, borderRadius:18, border:"none", cursor:"pointer", background:THEME.accent, color:"white", fontWeight:700, fontSize:27, boxShadow:THEME.shadow }}>다시 도전하기!</button>
-        <BackButton onClick={() => setGameState("home")} label="단계 선택으로" />
+        <BackButton onClick={() => setGameState("home")} label="레벨 선택으로" />
       </div>
     );
   }
@@ -331,7 +351,7 @@ export default function PictureGame() {
       {/* 헤더 */}
       <div style={{ padding:"24px 40px 16px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
         <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <GameMenuButton />
+          <BackButton onClick={goToLevelSelect} />
           <div style={{ height:57, padding:"0 28px", borderRadius:99, display:"flex", alignItems:"center", gap:6, background:THEME.chipBg, fontSize:19, fontWeight:600, color:THEME.accent }}>
             <div style={{ width:16, height:16, borderRadius:99, background:THEME.accent }} />
             {config.label}
@@ -427,7 +447,7 @@ export default function PictureGame() {
       {/* 하단 */}
       <div style={{ padding:"16px 40px 40px", display:"flex", gap:10 }}>
         <button onClick={goToLevelSelect} style={{ flex:1, height:96, borderRadius:16, border:"none", cursor:"pointer", background:THEME.surface, color:THEME.ink, fontSize:30, fontWeight:700, boxShadow:"inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
-          단계 선택
+          레벨 선택
         </button>
         <button onClick={() => resetRound(level)} style={{ flex:1, height:96, borderRadius:16, border:"none", cursor:"pointer", background:THEME.ink, color:"#fff", fontSize:30, fontWeight:700 }}>
           🔄 다시시작

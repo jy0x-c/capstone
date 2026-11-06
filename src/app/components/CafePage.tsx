@@ -1,20 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
-import CafeStartScreen, { getOrderType, type OrderType } from "./CafeStartScreen";
-import { OptionGroup, TempIcon, SizeIcon, ShotIcon, SweetIcon, ToppingIcon } from "./CafeOptionCards";
 
 type Tab = '추천메뉴' | '커피' | '음료' | '티' | '푸드';
 type Temp = 'HOT' | 'ICE';
 type OptionsPhase = 'review' | 'payment';
-
-/*
- * 메뉴별로 고를 수 있는 온도. 이 앱의 메뉴 규칙이며 실제 매장의 판매 정책을 옮긴 것이 아니다.
- * 첫 번째 값이 기본 온도이고(상품을 열거나 초기화하면 이 값으로 돌아감), 빈 배열은 온도가 없는 푸드다.
- */
-const HOT_ICE: readonly Temp[] = ['HOT', 'ICE'];
-const HOT_ONLY: readonly Temp[] = ['HOT'];
-const ICE_ONLY: readonly Temp[] = ['ICE'];
-const NO_TEMP: readonly Temp[] = [];
 
 interface MenuItem {
   id: number;
@@ -22,50 +11,8 @@ interface MenuItem {
   price: number;
   emoji: string;
   gradient: string;
-  temps: readonly Temp[];
+  hasTemp: boolean;
   tabs: Tab[];
-}
-
-const defaultTemp = (menu: MenuItem): Temp | null => menu.temps[0] ?? null;
-const isTempAllowed = (menu: MenuItem, temp: Temp | null) =>
-  temp === null ? menu.temps.length === 0 : menu.temps.includes(temp);
-
-type SizeOpt = 'regular' | 'large';
-type ShotOpt = 0 | 1 | 2;
-type SweetOpt = null | '연유' | '스테비아';
-type ToppingOpt = null | '휘핑' | '펄';
-interface PopupOptions { size: SizeOpt; shot: ShotOpt; sweetness: SweetOpt; topping: ToppingOpt }
-
-// 옵션 이름과 추가 금액은 여기 한 곳에서만 정한다. 카드 표시·선택 옵션 문구·추가 금액 계산이 모두 이 표를 쓴다.
-interface PricedChoice<V> { value: V; label: string; price: number }
-const SIZE_CHOICES: PricedChoice<SizeOpt>[] = [
-  { value: 'regular', label: '기본', price: 0 },
-  { value: 'large',   label: '라지', price: 500 },
-];
-const SHOT_CHOICES: PricedChoice<ShotOpt>[] = [
-  { value: 0, label: '기본',     price: 0 },
-  { value: 1, label: '1샷 추가', price: 500 },
-  { value: 2, label: '2샷 추가', price: 1000 },
-];
-const SWEET_CHOICES: PricedChoice<SweetOpt>[] = [
-  { value: null,       label: '보통',          price: 0 },
-  { value: '연유',     label: '연유 추가',     price: 700 },
-  { value: '스테비아', label: '스테비아 추가', price: 600 },
-];
-const TOPPING_CHOICES: PricedChoice<ToppingOpt>[] = [
-  { value: null,   label: '없음',      price: 0 },
-  { value: '휘핑', label: '휘핑 추가', price: 500 },
-  { value: '펄',   label: '펄 추가',   price: 700 },
-];
-const DEFAULT_OPTIONS: PopupOptions = { size: 'regular', shot: 0, sweetness: null, topping: null };
-
-function choiceOf<V>(choices: PricedChoice<V>[], value: V): PricedChoice<V> {
-  return choices.find(c => c.value === value) ?? choices[0];
-}
-/** 기본값(표의 첫 항목)이 아닌 옵션만 "선택된 옵션" 문구에 넣는다 */
-function addedLabel<V>(choices: PricedChoice<V>[], value: V): string | null {
-  const c = choiceOf(choices, value);
-  return c === choices[0] ? null : c.label;
 }
 
 interface CartItem {
@@ -75,37 +22,36 @@ interface CartItem {
   optionExtra: number;
 }
 
-// temps: HOT_ICE = 둘 다 선택, HOT_ONLY = 따뜻하게만(생강차), ICE_ONLY = 차갑게만(아이스티·에이드·주스·스무디·쉐이크), NO_TEMP = 푸드
 const MENUS: MenuItem[] = [
-  { id:  1, name: '복숭아 아이스티', price: 3500, emoji: '🍑', gradient: 'linear-gradient(135deg,#ffd6b8,#ff8c42)', temps: ICE_ONLY, tabs: ['추천메뉴'] },
-  { id:  2, name: '딸기 라떼',       price: 4500, emoji: '🍓', gradient: 'linear-gradient(135deg,#ffb3c1,#e63946)', temps: HOT_ICE,  tabs: ['추천메뉴'] },
-  { id:  3, name: '아메리카노',          price: 2500, emoji: '☕', gradient: 'linear-gradient(135deg,#d4c4a8,#8b6f47)', temps: HOT_ICE, tabs: ['추천메뉴', '커피'] },
-  { id:  4, name: '카페라떼',            price: 3900, emoji: '🥛', gradient: 'linear-gradient(135deg,#f5e6c8,#d4a574)', temps: HOT_ICE, tabs: ['추천메뉴', '커피'] },
-  { id:  5, name: '바닐라라떼',          price: 4000, emoji: '🍦', gradient: 'linear-gradient(135deg,#fff0c8,#f5c430)', temps: HOT_ICE, tabs: ['커피'] },
-  { id:  6, name: '연유라떼',            price: 4200, emoji: '🍯', gradient: 'linear-gradient(135deg,#ffe8a0,#f0a020)', temps: HOT_ICE, tabs: ['커피'] },
-  { id:  7, name: '카페모카',            price: 4500, emoji: '🍫', gradient: 'linear-gradient(135deg,#c8a87a,#6b3a2a)', temps: HOT_ICE, tabs: ['커피'] },
-  { id:  8, name: '디카페인 아메리카노', price: 3000, emoji: '☕', gradient: 'linear-gradient(135deg,#e0dcd4,#a89880)', temps: HOT_ICE, tabs: ['커피'] },
-  { id:  9, name: '디카페인 카페라떼',   price: 4400, emoji: '🥛', gradient: 'linear-gradient(135deg,#ece8e0,#c4b090)', temps: HOT_ICE, tabs: ['커피'] },
-  { id: 10, name: '디카페인 바닐라라떼', price: 4500, emoji: '🍦', gradient: 'linear-gradient(135deg,#f0ecd4,#d4b858)', temps: HOT_ICE, tabs: ['커피'] },
-  { id: 11, name: '디카페인 연유라떼',   price: 4700, emoji: '🍯', gradient: 'linear-gradient(135deg,#e8e0b0,#c0a040)', temps: HOT_ICE, tabs: ['커피'] },
-  { id: 12, name: '디카페인 카페모카',   price: 5000, emoji: '🍫', gradient: 'linear-gradient(135deg,#b8a890,#5a3828)', temps: HOT_ICE, tabs: ['커피'] },
-  { id: 13, name: '자몽에이드',      price: 4500, emoji: '🍊', gradient: 'linear-gradient(135deg,#ff9a8b,#ff6b35)', temps: ICE_ONLY, tabs: ['추천메뉴', '음료'] },
-  { id: 14, name: '청포도에이드',    price: 4500, emoji: '🍇', gradient: 'linear-gradient(135deg,#d4f5c4,#52b788)', temps: ICE_ONLY, tabs: ['음료'] },
-  { id: 15, name: '키위주스',        price: 4800, emoji: '🥝', gradient: 'linear-gradient(135deg,#c8f7c5,#27ae60)', temps: ICE_ONLY, tabs: ['음료'] },
-  { id: 22, name: '딸기라떼',        price: 4500, emoji: '🍓', gradient: 'linear-gradient(135deg,#ffb3c1,#e63946)', temps: HOT_ICE,  tabs: ['음료'] },
-  { id: 23, name: '블루베리 스무디', price: 5000, emoji: '🫐', gradient: 'linear-gradient(135deg,#c3b1e1,#6a0dad)', temps: ICE_ONLY, tabs: ['음료'] },
-  { id: 24, name: '망고 스무디',     price: 5000, emoji: '🥭', gradient: 'linear-gradient(135deg,#ffe066,#ff9900)', temps: ICE_ONLY, tabs: ['음료'] },
-  { id: 25, name: '밀크쉐이크',      price: 4800, emoji: '🥤', gradient: 'linear-gradient(135deg,#fff0f5,#f9a8d4)', temps: ICE_ONLY, tabs: ['음료'] },
-  { id: 16, name: '페퍼민트',       price: 3500, emoji: '🌿', gradient: 'linear-gradient(135deg,#b2f7ef,#0db39e)', temps: HOT_ICE,  tabs: ['추천메뉴', '티'] },
-  { id: 17, name: '캐모마일',       price: 3500, emoji: '🌼', gradient: 'linear-gradient(135deg,#fff3cd,#ffc107)', temps: HOT_ICE,  tabs: ['티'] },
-  { id: 18, name: '복숭아아이스티', price: 3500, emoji: '🍑', gradient: 'linear-gradient(135deg,#ffd6b8,#ff8c42)', temps: ICE_ONLY, tabs: ['티'] },
-  { id: 26, name: '유자차',         price: 3800, emoji: '🍋', gradient: 'linear-gradient(135deg,#fef9c3,#eab308)', temps: HOT_ICE,  tabs: ['티'] },
-  { id: 27, name: '생강차',         price: 3800, emoji: '🫚', gradient: 'linear-gradient(135deg,#fde8c8,#d97706)', temps: HOT_ONLY, tabs: ['티'] },
-  { id: 28, name: '녹차',           price: 3500, emoji: '🍵', gradient: 'linear-gradient(135deg,#d1fae5,#059669)', temps: HOT_ICE,  tabs: ['티'] },
-  { id: 19, name: '쿠키',       price: 2500, emoji: '🍪', gradient: 'linear-gradient(135deg,#f5deb3,#a0522d)', temps: NO_TEMP, tabs: ['푸드'] },
-  { id: 20, name: '마카롱',     price: 3000, emoji: '🌸', gradient: 'linear-gradient(135deg,#fce4ec,#ce93d8)', temps: NO_TEMP, tabs: ['추천메뉴', '푸드'] },
-  { id: 21, name: '크로플',     price: 4500, emoji: '🥐', gradient: 'linear-gradient(135deg,#fff3cd,#e8a020)', temps: NO_TEMP, tabs: ['푸드'] },
-  { id: 29, name: '치즈케이크', price: 5000, emoji: '🍰', gradient: 'linear-gradient(135deg,#fffde7,#f9a825)', temps: NO_TEMP, tabs: ['추천메뉴', '푸드'] },
+  { id:  1, name: '복숭아 아이스티', price: 3500, emoji: '🍑', gradient: 'linear-gradient(135deg,#ffd6b8,#ff8c42)', hasTemp: false,  tabs: ['추천메뉴'] },
+  { id:  2, name: '딸기 라떼',       price: 4500, emoji: '🍓', gradient: 'linear-gradient(135deg,#ffb3c1,#e63946)', hasTemp: true,  tabs: ['추천메뉴'] },
+  { id:  3, name: '아메리카노',          price: 2500, emoji: '☕', gradient: 'linear-gradient(135deg,#d4c4a8,#8b6f47)', hasTemp: true,  tabs: ['추천메뉴', '커피'] },
+  { id:  4, name: '카페라떼',            price: 3900, emoji: '🥛', gradient: 'linear-gradient(135deg,#f5e6c8,#d4a574)', hasTemp: true,  tabs: ['추천메뉴', '커피'] },
+  { id:  5, name: '바닐라라떼',          price: 4000, emoji: '🍦', gradient: 'linear-gradient(135deg,#fff0c8,#f5c430)', hasTemp: true,                tabs: ['커피'] },
+  { id:  6, name: '연유라떼',            price: 4200, emoji: '🍯', gradient: 'linear-gradient(135deg,#ffe8a0,#f0a020)', hasTemp: true,                tabs: ['커피'] },
+  { id:  7, name: '카페모카',            price: 4500, emoji: '🍫', gradient: 'linear-gradient(135deg,#c8a87a,#6b3a2a)', hasTemp: true,                tabs: ['커피'] },
+  { id:  8, name: '디카페인 아메리카노', price: 3000, emoji: '☕', gradient: 'linear-gradient(135deg,#e0dcd4,#a89880)', hasTemp: true,                tabs: ['커피'] },
+  { id:  9, name: '디카페인 카페라떼',   price: 4400, emoji: '🥛', gradient: 'linear-gradient(135deg,#ece8e0,#c4b090)', hasTemp: true,                tabs: ['커피'] },
+  { id: 10, name: '디카페인 바닐라라떼', price: 4500, emoji: '🍦', gradient: 'linear-gradient(135deg,#f0ecd4,#d4b858)', hasTemp: true,                tabs: ['커피'] },
+  { id: 11, name: '디카페인 연유라떼',   price: 4700, emoji: '🍯', gradient: 'linear-gradient(135deg,#e8e0b0,#c0a040)', hasTemp: true,                tabs: ['커피'] },
+  { id: 12, name: '디카페인 카페모카',   price: 5000, emoji: '🍫', gradient: 'linear-gradient(135deg,#b8a890,#5a3828)', hasTemp: true,                tabs: ['커피'] },
+  { id: 13, name: '자몽에이드', price: 4500, emoji: '🍊', gradient: 'linear-gradient(135deg,#ff9a8b,#ff6b35)', hasTemp: false, tabs: ['추천메뉴', '음료'] },
+  { id: 14, name: '청포도에이드', price: 4500, emoji: '🍇', gradient: 'linear-gradient(135deg,#d4f5c4,#52b788)', hasTemp: false,              tabs: ['음료'] },
+  { id: 15, name: '키위주스',      price: 4800, emoji: '🥝', gradient: 'linear-gradient(135deg,#c8f7c5,#27ae60)', hasTemp: false,               tabs: ['음료'] },
+  { id: 22, name: '딸기라떼',     price: 4500, emoji: '🍓', gradient: 'linear-gradient(135deg,#ffb3c1,#e63946)', hasTemp: true,                tabs: ['음료'] },
+  { id: 23, name: '블루베리 스무디', price: 5000, emoji: '🫐', gradient: 'linear-gradient(135deg,#c3b1e1,#6a0dad)', hasTemp: false,             tabs: ['음료'] },
+  { id: 24, name: '망고 스무디',  price: 5000, emoji: '🥭', gradient: 'linear-gradient(135deg,#ffe066,#ff9900)', hasTemp: false,               tabs: ['음료'] },
+  { id: 25, name: '밀크쉐이크',   price: 4800, emoji: '🥤', gradient: 'linear-gradient(135deg,#fff0f5,#f9a8d4)', hasTemp: false,               tabs: ['음료'] },
+  { id: 16, name: '페퍼민트', price: 3500, emoji: '🌿', gradient: 'linear-gradient(135deg,#b2f7ef,#0db39e)', hasTemp: true, tabs: ['추천메뉴', '티'] },
+  { id: 17, name: '캐모마일', price: 3500, emoji: '🌼', gradient: 'linear-gradient(135deg,#fff3cd,#ffc107)', hasTemp: true, tabs: ['티'] },
+  { id: 18, name: '복숭아아이스티', price: 3500, emoji: '🍑', gradient: 'linear-gradient(135deg,#ffd6b8,#ff8c42)', hasTemp: false, tabs: ['티'] },
+  { id: 26, name: '유자차',   price: 3800, emoji: '🍋', gradient: 'linear-gradient(135deg,#fef9c3,#eab308)', hasTemp: true, tabs: ['티'] },
+  { id: 27, name: '생강차',   price: 3800, emoji: '🫚', gradient: 'linear-gradient(135deg,#fde8c8,#d97706)', hasTemp: true, tabs: ['티'] },
+  { id: 28, name: '녹차',     price: 3500, emoji: '🍵', gradient: 'linear-gradient(135deg,#d1fae5,#059669)', hasTemp: true, tabs: ['티'] },
+  { id: 19, name: '쿠키',     price: 2500, emoji: '🍪', gradient: 'linear-gradient(135deg,#f5deb3,#a0522d)', hasTemp: false,               tabs: ['푸드'] },
+  { id: 20, name: '마카롱',   price: 3000, emoji: '🌸', gradient: 'linear-gradient(135deg,#fce4ec,#ce93d8)', hasTemp: false, tabs: ['추천메뉴', '푸드'] },
+  { id: 21, name: '크로플',   price: 4500, emoji: '🥐', gradient: 'linear-gradient(135deg,#fff3cd,#e8a020)', hasTemp: false,               tabs: ['푸드'] },
+  { id: 29, name: '치즈케이크', price: 5000, emoji: '🍰', gradient: 'linear-gradient(135deg,#fffde7,#f9a825)', hasTemp: false,  tabs: ['추천메뉴', '푸드'] },
 ];
 
 const SUB_TABS: Tab[] = ['추천메뉴', '커피', '음료', '티', '푸드'];
@@ -203,10 +149,14 @@ export default function CafePage() {
   const [timer, setTimer] = useState(110);
 
   const [popupMenu, setPopupMenu] = useState<MenuItem | null>(null);
-  // 온도가 없는 상품이면 null. 값은 항상 popupMenu.temps 안에서만 고른다
-  const [popupTemp, setPopupTemp] = useState<Temp | null>(null);
+  const [popupTemp, setPopupTemp] = useState<Temp>('HOT');
   const [popupQty, setPopupQty] = useState(1);
-  const [popupOptions, setPopupOptions] = useState<PopupOptions>(DEFAULT_OPTIONS);
+  const [popupOptions, setPopupOptions] = useState<{
+    size: 'regular' | 'large';
+    shot: 0 | 1 | 2;
+    sweetness: null | '연유' | '스테비아';
+    topping: null | '휘핑' | '펄';
+  }>({ size: 'regular', shot: 0, sweetness: null, topping: null });
 
   const [showOptions, setShowOptions] = useState(false);
   const [optionsPhase, setOptionsPhase] = useState<OptionsPhase>('review');
@@ -223,39 +173,28 @@ export default function CafePage() {
 
   const [orderNumber] = useState(() => Math.floor(Math.random() * 900) + 100);
 
-  // 이용 방식. null이면 첫 화면(먹고가기·포장하기 선택)을 보여 준다
-  const [orderType, setOrderType] = useState<OrderType | null>(null);
-  const ordering = orderType !== null;
-
-  // 주문 제한 시간은 이용 방식을 고른 뒤에만 센다 (첫 화면에서는 멈춤, 타이머는 항상 하나)
   useEffect(() => {
-    if (!ordering) return;
     const id = setInterval(() => setTimer(t => Math.max(0, t - 1)), 1000);
     return () => clearInterval(id);
-  }, [ordering]);
+  }, []);
   useEffect(() => { setTimer(110); }, [cart]);
 
   const totalPrice = cart.reduce((sum, item) => sum + (item.menu.price + item.optionExtra) * item.qty, 0);
   const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
   const filteredMenus = MENUS.filter(m => m.tabs.includes(activeSubTab));
   const optionExtra =
-    choiceOf(SIZE_CHOICES, popupOptions.size).price +
-    choiceOf(SHOT_CHOICES, popupOptions.shot).price +
-    choiceOf(SWEET_CHOICES, popupOptions.sweetness).price +
-    choiceOf(TOPPING_CHOICES, popupOptions.topping).price;
+    (popupOptions.size === 'large' ? 500 : 0) +
+    (popupOptions.shot === 1 ? 500 : popupOptions.shot === 2 ? 1000 : 0) +
+    (popupOptions.sweetness === '연유' ? 700 : popupOptions.sweetness === '스테비아' ? 600 : 0) +
+    (popupOptions.topping === '휘핑' ? 500 : popupOptions.topping === '펄' ? 700 : 0);
   const popupPrice = popupMenu ? (popupMenu.price + optionExtra) * popupQty : 0;
   const selectedOptionsText = [
-    popupTemp,
-    addedLabel(SIZE_CHOICES, popupOptions.size),
-    addedLabel(SHOT_CHOICES, popupOptions.shot),
-    addedLabel(SWEET_CHOICES, popupOptions.sweetness),
-    addedLabel(TOPPING_CHOICES, popupOptions.topping),
+    popupMenu?.hasTemp ? popupTemp : null,
+    popupOptions.size === 'large' ? '라지' : null,
+    popupOptions.shot > 0 ? `${popupOptions.shot}샷 추가` : null,
+    popupOptions.sweetness ? `${popupOptions.sweetness} 추가` : null,
+    popupOptions.topping ? `${popupOptions.topping} 추가` : null,
   ].filter(Boolean).join(', ') || '없음';
-
-  // 화면의 비활성 카드와 별개로, 허용되지 않은 온도는 상태에 들어가지 않게 한 번 더 막는다
-  const selectTemp = (t: Temp) => {
-    if (popupMenu && isTempAllowed(popupMenu, t)) setPopupTemp(t);
-  };
 
   const openPopup = (menu: MenuItem) => {
     if (menu.tabs.includes('푸드')) {
@@ -272,25 +211,19 @@ export default function CafePage() {
       return;
     }
     setPopupMenu(menu);
-    setPopupTemp(defaultTemp(menu));
+    setPopupTemp('HOT');
     setPopupQty(1);
-    setPopupOptions(DEFAULT_OPTIONS);
+    setPopupOptions({ size: 'regular', shot: 0, sweetness: null, topping: null });
     setTimer(110);
   };
   const resetOptions = () => {
-    setPopupTemp(popupMenu ? defaultTemp(popupMenu) : null);
-    setPopupOptions(DEFAULT_OPTIONS);
+    setPopupTemp('HOT');
+    setPopupOptions({ size: 'regular', shot: 0, sweetness: null, topping: null });
   };
 
   const addToCart = () => {
     if (!popupMenu) return;
-    const newTemp = popupMenu.temps.length > 0 ? popupTemp : null;
-    // 주문담기 단계 검증: 이 메뉴에서 고를 수 없는 온도(또는 온도 미선택)는 장바구니에 넣지 않는다
-    if (!isTempAllowed(popupMenu, newTemp)) {
-      setPopupTemp(defaultTemp(popupMenu));
-      alert(`이 메뉴는 ${popupMenu.temps.join(' 또는 ')}만 선택할 수 있습니다. 온도를 다시 확인해 주세요.`);
-      return;
-    }
+    const newTemp = popupMenu.hasTemp ? popupTemp : null;
     setCart(prev => {
       const idx = prev.findIndex(c => c.menu.id === popupMenu.id && c.temp === newTemp && c.optionExtra === optionExtra);
       if (idx >= 0) {
@@ -318,18 +251,6 @@ export default function CafePage() {
     setTimer(110);
   };
 
-  // 첫 화면에서 이용 방식을 고르면 주문 시작 (장바구니는 그대로 두고 제한 시간만 처음부터)
-  const chooseOrderType = (type: OrderType) => {
-    setOrderType(type);
-    setTimer(110);
-  };
-
-  // 주문 전체를 새로 시작: 기존 resetAll로 모두 비운 뒤 이용 방식 선택 화면으로
-  const startNewOrder = () => {
-    resetAll();
-    setOrderType(null);
-  };
-
   const goToCheckout = () => {
     if (cart.length > 0) { setShowOptions(true); setOptionsPhase('review'); }
   };
@@ -346,32 +267,17 @@ export default function CafePage() {
 
   const nextDisabled = optionsPhase === 'payment' && !selectedPayment;
 
-  if (orderType === null) {
-    return <CafeStartScreen onSelect={chooseOrderType} />;
-  }
-  const orderTypeInfo = getOrderType(orderType);
-  const OrderTypeIcon = orderTypeInfo.icon;
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#fff', overflow: 'hidden', fontFamily: '"Apple SD Gothic Neo", "Malgun Gothic", sans-serif', position: 'relative' }}>
 
       {/* ── 메인 헤더 ── */}
       <div style={{ background: Y, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '21px 30px', flexShrink: 0 }}>
         {/* 상단 홈버튼 제거됨 */}
-        {/* 이용 방식 표시. 누르면 첫 화면에서 다시 고를 수 있음 (장바구니는 그대로) */}
-        <div style={{ width: 260, display: 'flex' }}>
-          <button onClick={() => setOrderType(null)} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', color: BK, border: 'none', borderRadius: 999, fontSize: 28, padding: '10px 20px', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-            <OrderTypeIcon size={32} strokeWidth={2.5} aria-hidden="true" />
-            {orderTypeInfo.label}
-            <span style={{ fontSize: 24, fontWeight: 700, color: '#444', marginLeft: 4 }}>변경</span>
-          </button>
-        </div>
+        <div style={{ width: 140 }}></div> {/* 레이아웃 균형을 위한 빈 공간 */}
         <span style={{ fontSize: 42, fontWeight: 900, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,0.15)' }}>진흥원 카페</span>
-        <div style={{ width: 260, display: 'flex', justifyContent: 'flex-end' }}>
-          <button style={{ background: '#fff', color: '#333', border: 'none', borderRadius: 18, fontSize: 30, padding: '12px 24px', fontWeight: 600, cursor: 'pointer' }}>
-            🌐 언어
-          </button>
-        </div>
+        <button style={{ background: '#fff', color: '#333', border: 'none', borderRadius: 18, fontSize: 30, padding: '12px 24px', fontWeight: 600, cursor: 'pointer' }}>
+          🌐 언어
+        </button>
       </div>
 
       {/* ── 카테고리 탭 ── */}
@@ -483,24 +389,49 @@ export default function CafePage() {
 
       {/* ── 옵션 팝업 ── */}
       {popupMenu && (() => {
-        // 온도 카드는 기존 순서(ICE, HOT)를 유지하고, 이 메뉴에서 고를 수 없는 온도는 비활성으로 보여 준다
-        const onlyTemp = popupMenu.temps.length === 1 ? popupMenu.temps[0] : null;
-        const tempChoices = (['ICE', 'HOT'] as const).map(t => ({
-          value: t as Temp, label: t, price: 0, icon: <TempIcon temp={t} />,
-          tone: t === 'HOT' ? 'hot' as const : 'ice' as const,
-          disabled: !popupMenu.temps.includes(t),
-        }));
-        const sizeChoices = SIZE_CHOICES.map(c => ({ ...c, icon: <SizeIcon size={c.value} /> }));
-        const shotChoices = SHOT_CHOICES.map(c => ({ ...c, icon: <ShotIcon shots={c.value} /> }));
-        const sweetChoices = SWEET_CHOICES.map(c => ({ ...c, icon: <SweetIcon kind={c.value} /> }));
-        const toppingChoices = TOPPING_CHOICES.map(c => ({ ...c, icon: <ToppingIcon kind={c.value} /> }));
+        const sizeOpts: Array<{ key: 'regular' | 'large'; label: string; icon: string; price: number }> = [
+          { key: 'regular', label: '기본', icon: '🥤', price: 0 },
+          { key: 'large',   label: '라지', icon: '🧋', price: 500 },
+        ];
+        const shotOpts: Array<{ v: 0 | 1 | 2; label: string; icon: string; price: number }> = [
+          { v: 0, label: '기본',    icon: '☕',     price: 0 },
+          { v: 1, label: '1샷 추가', icon: '☕☕',   price: 500 },
+          { v: 2, label: '2샷 추가', icon: '☕☕☕', price: 1000 },
+        ];
+        const sweetnessOpts: Array<{ v: null | '연유' | '스테비아'; label: string; icon: string; price: number }> = [
+          { v: null,      label: '보통',          icon: '😐', price: 0 },
+          { v: '연유',    label: '연유 추가',      icon: '🍯', price: 700 },
+          { v: '스테비아', label: '스테비아 추가', icon: '🌿', price: 600 },
+        ];
+        const toppingOpts: Array<{ v: null | '휘핑' | '펄'; label: string; icon: string; price: number }> = [
+          { v: null,  label: '없음',     icon: '🚫', price: 0 },
+          { v: '휘핑', label: '휘핑 추가', icon: '🍦', price: 500 },
+          { v: '펄',  label: '펄 추가',  icon: '🧋', price: 700 },
+        ];
+        const badgeStyle: React.CSSProperties = {
+          background: '#FFD600', color: '#333', fontSize: 24, fontWeight: 700,
+          borderRadius: 12, padding: '9px 12px', writingMode: 'vertical-lr',
+          textOrientation: 'upright', letterSpacing: 1, alignSelf: 'center', flexShrink: 0,
+        };
+        const optCard = (selected: boolean, onClick: () => void, icon: string, label: string, price: number) => (
+          <button onClick={onClick} style={{
+            border: `2px solid ${selected ? '#FFD600' : '#e0e0e0'}`,
+            borderRadius: 30, padding: 21,
+            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 9,
+            minWidth: 216, cursor: 'pointer', background: selected ? '#fff9c4' : '#fff', outline: 'none',
+          }}>
+            <div style={{ width: 132, height: 132, borderRadius: 24, background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 66 }}>{icon}</div>
+            <span style={{ fontSize: 27, color: '#333', fontWeight: 500, textAlign: 'center', lineHeight: 1.3 }}>{label}</span>
+            <span style={{ fontSize: 27, color: price === 0 ? '#2ecc71' : '#888', fontWeight: 500 }}>{price === 0 ? '+0원' : `+${price.toLocaleString()}원`}</span>
+          </button>
+        );
         return (
           <div style={{ position: 'absolute', inset: 0, background: '#fff', zIndex: 100, display: 'flex', flexDirection: 'column' }}>
 
             {/* 헤더 */}
             <div style={{ background: '#FFD600', padding: '30px 42px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
               <span style={{ fontSize: 33, fontWeight: 700, color: '#222' }}>선택하신 상품의 옵션을 모두 선택해주세요</span>
-              <button onClick={() => setPopupMenu(null)} aria-label="옵션 화면 닫기" style={{ width: 72, height: 72, background: '#e6b800', borderRadius: '50%', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 39, fontWeight: 900, color: '#333', cursor: 'pointer' }}>✕</button>
+              <button onClick={() => setPopupMenu(null)} style={{ width: 72, height: 72, background: '#e6b800', borderRadius: '50%', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 39, fontWeight: 900, color: '#333', cursor: 'pointer' }}>✕</button>
             </div>
 
             {/* 상품 정보 */}
@@ -512,7 +443,7 @@ export default function CafePage() {
               </div>
               <div style={{ flex: 1 }}>
                 <p style={{ margin: 0, fontSize: 39, fontWeight: 700, color: '#222' }}>
-                  {popupTemp ? `(${popupTemp}) ` : ''}{popupMenu.name}
+                  {popupMenu.hasTemp ? `(${popupTemp}) ` : ''}{popupMenu.name}
                 </p>
                 <p style={{ margin: '6px 0 0', fontSize: 45, fontWeight: 900, color: '#FF6600' }}>
                   {popupPrice.toLocaleString()}원
@@ -520,50 +451,87 @@ export default function CafePage() {
                 </p>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-                <button onClick={() => setPopupQty(q => Math.max(1, q - 1))} aria-label="수량 줄이기" style={{ width: 78, height: 78, borderRadius: '50%', border: `2px solid ${BK}`, background: '#fff', fontSize: 48, fontWeight: 700, cursor: 'pointer', lineHeight: 1 }}>−</button>
-                <span style={{ fontSize: 42, fontWeight: 700, minWidth: 48, textAlign: 'center' }} aria-label={`수량 ${popupQty}개`}>{popupQty}</span>
-                <button onClick={() => setPopupQty(q => q + 1)} aria-label="수량 늘리기" style={{ width: 78, height: 78, borderRadius: '50%', border: `2px solid ${BK}`, background: '#fff', fontSize: 48, fontWeight: 700, cursor: 'pointer', lineHeight: 1 }}>+</button>
+                <button onClick={() => setPopupQty(q => Math.max(1, q - 1))} style={{ width: 78, height: 78, borderRadius: '50%', border: `2px solid ${BK}`, background: '#fff', fontSize: 48, fontWeight: 700, cursor: 'pointer', lineHeight: 1 }}>−</button>
+                <span style={{ fontSize: 42, fontWeight: 700, minWidth: 48, textAlign: 'center' }}>{popupQty}</span>
+                <button onClick={() => setPopupQty(q => q + 1)} style={{ width: 78, height: 78, borderRadius: '50%', border: `2px solid ${BK}`, background: '#fff', fontSize: 48, fontWeight: 700, cursor: 'pointer', lineHeight: 1 }}>+</button>
               </div>
             </div>
 
             {/* 선택된 옵션 바 */}
             <div style={{ margin: '18px 36px', background: '#FFF9C4', border: '2px solid #FFD600', borderRadius: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '15px 30px', flexShrink: 0 }}>
-              <div style={{ minWidth: 0, wordBreak: 'keep-all' }} aria-live="polite">
-                <span style={{ fontSize: 30, color: '#666' }}>선택된 옵션: </span>
+              <div>
+                <span style={{ fontSize: 30, color: '#888' }}>선택된 옵션: </span>
                 <span style={{ fontSize: 30, color: '#333', fontWeight: 600 }}>{selectedOptionsText}</span>
               </div>
-              <button onClick={resetOptions} aria-label="옵션 초기화" style={{ flexShrink: 0, marginLeft: 18, background: '#333', color: '#fff', fontSize: 27, fontWeight: 700, borderRadius: 15, padding: '9px 24px', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap' }}>↺ 초기화</button>
+              <button onClick={resetOptions} style={{ background: '#333', color: '#fff', fontSize: 27, fontWeight: 700, borderRadius: 15, padding: '9px 24px', border: 'none', cursor: 'pointer' }}>↺ 초기화</button>
             </div>
 
             {/* 옵션 목록 */}
             <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 24 }}>
 
-              {popupMenu.temps.length > 0 && (
-                <OptionGroup
-                  name="cafe-opt-temp"
-                  title="HOT / ICE 선택"
-                  choices={tempChoices}
-                  selected={popupTemp}
-                  onSelect={t => { if (t) selectTemp(t); }}
-                  showPrice={false}
-                  headExtra={onlyTemp && (
-                    <span className={`cafe-opt-only cafe-opt-only--${onlyTemp === 'HOT' ? 'hot' : 'ice'}`}>{onlyTemp} 전용</span>
-                  )}
-                  note={onlyTemp ? { id: 'cafe-opt-temp-note', text: `이 메뉴는 ${onlyTemp}만 선택할 수 있습니다.` } : undefined}
-                />
+              {popupMenu.hasTemp && (
+                <div style={{ marginBottom: 12 }}>
+                  <p style={{ fontSize: 33, fontWeight: 700, color: '#222', padding: '18px 36px 12px', margin: 0 }}>HOT / ICE 선택</p>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 18, padding: '0 36px 12px' }}>
+                    <div style={badgeStyle}>선택옵션</div>
+                    <div style={{ display: 'flex', gap: 24 }}>
+                      {(['ICE', 'HOT'] as Temp[]).map(t => (
+                        <button key={t} onClick={() => setPopupTemp(t)} style={{
+                          border: `2px solid ${popupTemp === t ? (t === 'ICE' ? '#3a9bd5' : '#e74c3c') : '#e0e0e0'}`,
+                          borderRadius: 30, padding: 21,
+                          display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 9,
+                          minWidth: 216, cursor: 'pointer', background: popupTemp === t ? (t === 'ICE' ? '#e8f4fd' : '#fdf0ef') : '#fff', outline: 'none',
+                        }}>
+                          <div style={{ width: 132, height: 132, borderRadius: 24, background: t === 'ICE' ? '#d6eaf8' : '#fde8e6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 72 }}>
+                            {t === 'ICE' ? '🧊' : '♨️'}
+                          </div>
+                          <span style={{ fontSize: 30, fontWeight: 700, color: t === 'ICE' ? '#2980b9' : '#c0392b' }}>{t}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               )}
 
-              <OptionGroup name="cafe-opt-size" title="사이즈 선택" choices={sizeChoices}
-                selected={popupOptions.size} onSelect={v => setPopupOptions(o => ({ ...o, size: v }))} />
+              <div style={{ marginBottom: 12 }}>
+                <p style={{ fontSize: 33, fontWeight: 700, color: '#222', padding: '18px 36px 12px', margin: 0 }}>사이즈 선택</p>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 18, padding: '0 36px 12px' }}>
+                  <div style={badgeStyle}>선택옵션</div>
+                  <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+                    {sizeOpts.map(s => optCard(popupOptions.size === s.key, () => setPopupOptions(o => ({ ...o, size: s.key })), s.icon, s.label, s.price))}
+                  </div>
+                </div>
+              </div>
 
-              <OptionGroup name="cafe-opt-shot" title="샷 추가" choices={shotChoices}
-                selected={popupOptions.shot} onSelect={v => setPopupOptions(o => ({ ...o, shot: v }))} />
+              <div style={{ marginBottom: 12 }}>
+                <p style={{ fontSize: 33, fontWeight: 700, color: '#222', padding: '18px 36px 12px', margin: 0 }}>샷 추가</p>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 18, padding: '0 36px 12px' }}>
+                  <div style={badgeStyle}>선택옵션</div>
+                  <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+                    {shotOpts.map(s => optCard(popupOptions.shot === s.v, () => setPopupOptions(o => ({ ...o, shot: s.v })), s.icon, s.label, s.price))}
+                  </div>
+                </div>
+              </div>
 
-              <OptionGroup name="cafe-opt-sweet" title="당도 선택" choices={sweetChoices}
-                selected={popupOptions.sweetness} onSelect={v => setPopupOptions(o => ({ ...o, sweetness: v }))} />
+              <div style={{ marginBottom: 12 }}>
+                <p style={{ fontSize: 33, fontWeight: 700, color: '#222', padding: '18px 36px 12px', margin: 0 }}>당도 선택</p>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 18, padding: '0 36px 12px' }}>
+                  <div style={badgeStyle}>선택옵션</div>
+                  <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+                    {sweetnessOpts.map(s => optCard(popupOptions.sweetness === s.v, () => setPopupOptions(o => ({ ...o, sweetness: s.v })), s.icon, s.label, s.price))}
+                  </div>
+                </div>
+              </div>
 
-              <OptionGroup name="cafe-opt-topping" title="토핑 선택" choices={toppingChoices}
-                selected={popupOptions.topping} onSelect={v => setPopupOptions(o => ({ ...o, topping: v }))} />
+              <div style={{ marginBottom: 12 }}>
+                <p style={{ fontSize: 33, fontWeight: 700, color: '#222', padding: '18px 36px 12px', margin: 0 }}>토핑 선택</p>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 18, padding: '0 36px 12px' }}>
+                  <div style={badgeStyle}>선택옵션</div>
+                  <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+                    {toppingOpts.map(s => optCard(popupOptions.topping === s.v, () => setPopupOptions(o => ({ ...o, topping: s.v })), s.icon, s.label, s.price))}
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* 하단 버튼 */}
@@ -580,12 +548,6 @@ export default function CafePage() {
         <div style={{ position: 'absolute', inset: 0, background: '#fff', zIndex: 50, display: 'flex', flexDirection: 'column' }}>
           <div style={{ background: Y, padding: '42px 48px', flexShrink: 0 }}>
             <h1 style={{ margin: 0, fontSize: 57, fontWeight: 900, textAlign: 'center', color: BK }}>진흥원 카페</h1>
-            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 18 }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12, background: '#fff', color: BK, borderRadius: 999, padding: '10px 30px', fontSize: 36, fontWeight: 800 }}>
-                <OrderTypeIcon size={40} strokeWidth={2.5} aria-hidden="true" />
-                이용 방식: {orderTypeInfo.label}
-              </span>
-            </div>
           </div>
 
           <div style={{ flex: 1, overflowY: 'auto', padding: 60 }}>
@@ -602,7 +564,7 @@ export default function CafePage() {
                     </div>
                     <div style={{ flex: 1 }}>
                       <p style={{ margin: 0, fontWeight: 700, fontSize: 45 }}>{item.menu.name}{item.temp ? ` (${item.temp})` : ''}</p>
-                      <p style={{ margin: '6px 0 0', color: '#FF3300', fontSize: 39, fontWeight: 700 }}>{((item.menu.price + item.optionExtra) * item.qty).toLocaleString()}원</p>
+                      <p style={{ margin: '6px 0 0', color: '#FF3300', fontSize: 39, fontWeight: 700 }}>{(item.menu.price * item.qty).toLocaleString()}원</p>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
                       <button onClick={() => updateQty(i, -1)} style={{ width: 84, height: 84, borderRadius: '50%', border: `2px solid ${BK}`, background: '#fff', fontSize: 45, fontWeight: 700, cursor: 'pointer' }}>−</button>
@@ -706,7 +668,7 @@ export default function CafePage() {
               </div>
             )}
             <div style={{ display: 'flex', gap: 24 }}>
-              <button onClick={startNewOrder} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: 'none', background: '#e53e3e', color: '#fff', fontSize: 39, fontWeight: 700, cursor: 'pointer' }}>전체취소</button>
+              <button onClick={resetAll} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: 'none', background: '#e53e3e', color: '#fff', fontSize: 39, fontWeight: 700, cursor: 'pointer' }}>전체취소</button>
               <button onClick={handleBack} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: `2px solid ${BK}`, background: '#fff', color: BK, fontSize: 39, fontWeight: 700, cursor: 'pointer' }}>이전</button>
               <button onClick={handleNext} disabled={nextDisabled} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: 'none', background: nextDisabled ? '#ccc' : Y, color: nextDisabled ? '#fff' : BK, fontSize: 39, fontWeight: 700, cursor: nextDisabled ? 'default' : 'pointer' }}>다음</button>
             </div>
@@ -812,7 +774,7 @@ export default function CafePage() {
               </div>
               <p style={{ margin: 0, fontSize: 42, fontWeight: 700, color: '#222' }}>QR 코드를 스캔해주세요</p>
               <p style={{ margin: 0, fontSize: 33, color: '#aaa', textAlign: 'center', lineHeight: 1.5 }}>앱을 열어 QR 코드를 카메라로 스캔하시거나<br/>화면에 기기를 가까이 대주세요.</p>
-              <p style={{ margin: 0, fontSize: 30, color: '#e53e3e' }}>※ 실제 주문·결제는 진행되지 않습니다.</p>
+              <p style={{ margin: 0, fontSize: 30, color: '#e53e3e' }}>※ 키오스크 연습용입니다. 실제로 결제되지 않습니다.</p>
             </div>
 
             <div style={{ padding: '0 48px 48px' }}>
@@ -885,7 +847,7 @@ export default function CafePage() {
               </svg>
             </div>
 
-            <p style={{ margin: '36px 0 0', fontSize: 33, color: '#e53e3e' }}>※ 실제 주문·결제는 진행되지 않습니다.</p>
+            <p style={{ margin: '36px 0 0', fontSize: 33, color: '#e53e3e' }}>※ 키오스크 연습용입니다. 실제로 결제되지 않습니다.</p>
           </div>
         </div>
       )}
@@ -902,7 +864,7 @@ export default function CafePage() {
             <div style={{ background: '#f5f5f5', borderRadius: 27, padding: '30px 42px', marginBottom: 36, fontSize: 42, color: '#555', textAlign: 'left' }}>
               예 : 출력&nbsp;&nbsp;/&nbsp;&nbsp;아니오 : 미출력
             </div>
-            <p style={{ fontSize: 36, color: '#e53e3e', margin: '0 0 48px' }}>※ 실제 주문·결제는 진행되지 않습니다.</p>
+            <p style={{ fontSize: 36, color: '#e53e3e', margin: '0 0 48px' }}>※ 키오스크 연습용입니다. 실제로 결제되지 않습니다.</p>
             <div style={{ display: 'flex', gap: 30 }}>
               <button onClick={() => { setShowPayConfirm(false); setShowDone(true); }} style={{ flex: 1, padding: '39px 0', borderRadius: 27, border: 'none', background: Y, color: BK, fontSize: 48, fontWeight: 700, cursor: 'pointer' }}>예</button>
               <button onClick={() => { setShowPayConfirm(false); setShowDone(true); }} style={{ flex: 1, padding: '39px 0', borderRadius: 27, border: `2px solid ${BK}`, background: '#fff', color: BK, fontSize: 48, fontWeight: 700, cursor: 'pointer' }}>아니오</button>
@@ -918,17 +880,13 @@ export default function CafePage() {
             <div style={{ background: Y, borderRadius: 36, padding: '30px 60px', marginBottom: 48, display: 'inline-block' }}>
               <h2 style={{ fontSize: 60, fontWeight: 900, margin: 0, color: BK }}>결제 완료!</h2>
             </div>
-            <p style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, fontSize: 44, fontWeight: 800, color: BK, margin: '0 0 36px' }}>
-              <OrderTypeIcon size={48} strokeWidth={2.5} aria-hidden="true" />
-              {orderTypeInfo.label} 주문
-            </p>
             <p style={{ fontSize: 42, color: '#666', margin: '0 0 12px' }}>대기번호</p>
             <p style={{ fontSize: 192, fontWeight: 700, color: BK, margin: '0 0 42px', lineHeight: 1 }}>{orderNumber}</p>
             <p style={{ fontSize: 39, color: '#666', margin: '0 0 18px' }}>영수증 출력이 완료될 때까지 기다려 주세요.</p>
             <p style={{ fontSize: 36, color: '#999', lineHeight: 1.5, margin: '0 0 72px' }}>
               상품제조가 완료되어 대기번호가 호출되면<br />픽업대로 오시기 바랍니다. 감사합니다.
             </p>
-            <button onClick={startNewOrder} style={{ width: '100%', padding: '48px 0', borderRadius: 30, border: 'none', background: Y, color: BK, fontSize: 54, fontWeight: 700, cursor: 'pointer' }}>
+            <button onClick={() => { resetAll(); }} style={{ width: '100%', padding: '48px 0', borderRadius: 30, border: 'none', background: Y, color: BK, fontSize: 54, fontWeight: 700, cursor: 'pointer' }}>
               새 주문하기
             </button>
           </div>
