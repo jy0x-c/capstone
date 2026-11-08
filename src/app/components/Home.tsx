@@ -40,7 +40,7 @@ export default function Home() {
             boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
           }}
         >
-          <HomeIcon size={28} strokeWidth={2.5} />
+          <HomeIcon size={28} strokeWidth={2.5} color="#1d4ed8" />
           <span>처음 화면으로</span>
         </button>
         <ExitButton />

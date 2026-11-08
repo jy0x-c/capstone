@@ -49,6 +49,12 @@ const TAP_GUARD_MS = 400;
 
 const FLOW_NAME: Record<Flow, string> = { reception: "진료 접수", payment: "진료비 수납" };
 
+/** 흐름별 단계 표시 문구 (1·2·3단계 순서). 흐름마다 따로 두어 접수·수납 문구가 섞이지 않는다. */
+const FLOW_STEPS: Record<Flow, readonly [string, string, string]> = {
+  reception: ["환자 정보 입력", "진료실 선택", "접수 완료"],
+  payment: ["환자 정보 입력", "진료비 확인", "결제 완료"],
+};
+
 // ═══════════════════════════════════════════════════
 // HELPERS
 // ═══════════════════════════════════════════════════
@@ -66,7 +72,7 @@ function HospitalHeader({ onBack, onHome }: { onBack?: () => void; onHome?: () =
   return (
     <header className="hosp-header">
       <div className="hosp-header-side">
-        {onBack && <BackButton onClick={onBack} label="이전 화면" />}
+        {onBack && <BackButton onClick={onBack} label="이전" />}
       </div>
       <p className="hosp-header-title">
         <Hospital size={44} strokeWidth={2.5} aria-hidden="true" />
@@ -76,7 +82,7 @@ function HospitalHeader({ onBack, onHome }: { onBack?: () => void; onHome?: () =
         {onHome && (
           <button type="button" className="kiosk-back-btn hosp-home-btn" onClick={onHome}>
             <House size={48} strokeWidth={2.5} aria-hidden="true" />
-            <span>병원 처음으로</span>
+            <span>처음으로</span>
           </button>
         )}
       </div>
@@ -84,13 +90,20 @@ function HospitalHeader({ onBack, onHome }: { onBack?: () => void; onHome?: () =
   );
 }
 
-function StepPill({ flow, step }: { flow: Flow; step: number }) {
+/** 접수·수납 단계 표시: 세 단계를 같은 너비로 나란히 두고 현재 단계만 파란 글자·굵은 선으로 강조한다. */
+function FlowSteps({ flow, current }: { flow: Flow; current: 1 | 2 | 3 }) {
   return (
-    <p className="hosp-step">
-      <span>{FLOW_NAME[flow]}</span>
-      <span aria-hidden="true">·</span>
-      <span className="hosp-step-count">3단계 중 {step}단계</span>
-    </p>
+    <ol className="hosp-steps" aria-label={`${FLOW_NAME[flow]} 단계`}>
+      {FLOW_STEPS[flow].map((label, i) => {
+        const isCurrent = i + 1 === current;
+        return (
+          <li key={label} className={isCurrent ? "hosp-steps-item is-current" : "hosp-steps-item"}
+            aria-current={isCurrent ? "step" : undefined}>
+            <span>{i + 1}. {label}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -161,12 +174,12 @@ function NumberPad({ onDigit, onDelete, full, canDelete }: {
 // MAIN COMPONENT
 // ═══════════════════════════════════════════════════
 export default function HospitalPage() {
-  const [screen, setScreen]       = useState<Screen>("main");
-  const [flow, setFlow]           = useState<Flow>("reception");
-  const [digits, setDigits]       = useState(PHONE_PREFIX);
-  const [clinicId, setClinicId]   = useState("");
-  const [edit, setEdit]           = useState<Edit>(null);
-  const [ticketNo, setTicketNo]   = useState(0);
+  const [screen, setScreen] = useState<Screen>("main");
+  const [flow, setFlow] = useState<Flow>("reception");
+  const [digits, setDigits] = useState(PHONE_PREFIX);
+  const [clinicId, setClinicId] = useState("");
+  const [edit, setEdit] = useState<Edit>(null);
+  const [ticketNo, setTicketNo] = useState(0);
   const [cardPhase, setCardPhase] = useState<"ready" | "processing">("ready");
 
   const phoneDone = digits.length === PHONE_LEN;
@@ -309,7 +322,7 @@ export default function HospitalPage() {
         <HospitalHeader onBack={inputBack} onHome={goHospitalHome} />
 
         <main className="hosp-body">
-          <StepPill flow={flow} step={1} />
+          <FlowSteps flow={flow} current={1} />
           <h1 className="hosp-title hosp-title--long">연습용 휴대전화번호를<br />입력해 주세요.</h1>
 
           <p className="hosp-example">
@@ -346,7 +359,7 @@ export default function HospitalPage() {
       <HospitalHeader onBack={clinicBack} onHome={goHospitalHome} />
 
       <main className="hosp-body">
-        <StepPill flow="reception" step={2} />
+        <FlowSteps flow="reception" current={2} />
         <h1 className="hosp-title">진료실을 선택해 주세요.</h1>
         <p className="hosp-sub">접수할 진료실 하나를 눌러 주세요.</p>
 
@@ -392,7 +405,8 @@ export default function HospitalPage() {
       <HospitalHeader onBack={() => setScreen("rec_clinic")} onHome={goHospitalHome} />
 
       <main className="hosp-body">
-        <StepPill flow="reception" step={3} />
+        {/* 아직 '접수하기'를 누르기 전이므로 '접수 완료'가 아닌 2단계로 둔다 */}
+        <FlowSteps flow="reception" current={2} />
         <h1 className="hosp-title">접수 내용을 확인해 주세요.</h1>
 
         <div className="hosp-summary">
@@ -424,6 +438,7 @@ export default function HospitalPage() {
       <HospitalHeader />
 
       <main className="hosp-body">
+        <FlowSteps flow="reception" current={3} />
         <span className="hosp-done-icon" aria-hidden="true"><Check size={96} strokeWidth={3.5} /></span>
         <h1 className="hosp-title">접수 연습이 완료되었습니다.</h1>
 
@@ -450,7 +465,7 @@ export default function HospitalPage() {
       <div className="hosp-actions">
         <button type="button" className="hosp-primary" onClick={goHospitalHome}>
           <House size={52} strokeWidth={2.5} aria-hidden="true" />
-          병원 처음으로
+          처음으로
         </button>
       </div>
     </div>
@@ -462,7 +477,7 @@ export default function HospitalPage() {
       <HospitalHeader onBack={() => setScreen("input")} onHome={goHospitalHome} />
 
       <main className="hosp-body">
-        <StepPill flow="payment" step={2} />
+        <FlowSteps flow="payment" current={2} />
         <h1 className="hosp-title">진료비를 확인해 주세요.</h1>
 
         <div className="hosp-summary">
@@ -498,7 +513,8 @@ export default function HospitalPage() {
         <HospitalHeader onBack={leaveCard} onHome={goHospitalHome} />
 
         <main className="hosp-body">
-          <StepPill flow="payment" step={3} />
+          {/* 카드 넣기 안내와 결제 처리 중은 아직 결제 전이므로 '결제 완료'가 아닌 2단계로 둔다 */}
+          <FlowSteps flow="payment" current={2} />
           <div className="hosp-heading" aria-live="polite">
             <h1 className="hosp-title">{processing ? "결제 처리 중입니다" : "카드를 넣어 주세요."}</h1>
             <p className="hosp-sub">
@@ -545,6 +561,7 @@ export default function HospitalPage() {
       <HospitalHeader />
 
       <main className="hosp-body">
+        <FlowSteps flow="payment" current={3} />
         <span className="hosp-done-icon" aria-hidden="true"><Check size={96} strokeWidth={3.5} /></span>
         <h1 className="hosp-title">수납 연습이 완료되었습니다.</h1>
 
@@ -570,7 +587,7 @@ export default function HospitalPage() {
       <div className="hosp-actions">
         <button type="button" className="hosp-primary" onClick={goHospitalHome}>
           <House size={52} strokeWidth={2.5} aria-hidden="true" />
-          병원 처음으로
+          처음으로
         </button>
       </div>
     </div>

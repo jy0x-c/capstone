@@ -116,7 +116,7 @@ export default function PhoneFrame() {
                 e.currentTarget.style.borderColor = "#cbd5e1";
               }}
             >
-              <Home size={28} strokeWidth={2.5} />
+              <Home size={28} strokeWidth={2.5} color="#1d4ed8" />
               <span>처음 화면으로</span>
             </button>
             

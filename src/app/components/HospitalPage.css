@@ -1,15 +1,22 @@
 /* JB병원 접수·수납 연습 화면 (기준 해상도 1080×1920, 공통 상단 바 100px 아래 1820px 영역)
    모든 선택자는 hosp- 접두사로 이 화면에만 적용한다. 초록색은 기존 병원 화면의 강조색. */
 .hosp-page {
-  --hp-bg: #f3f8f4;          /* 옅은 초록빛 흰색 */
+  --hp-bg: #f3f8f4;
+  /* 옅은 초록빛 흰색 */
   --hp-surface: #ffffff;
-  --hp-ink: #10231a;         /* 진한 초록빛 검정 (배경 대비 15:1) */
-  --hp-ink-2: #3d5045;       /* 보조 글씨 (흰 바탕 대비 8.5:1) */
-  --hp-line: #b4c7ba;        /* 카드·키 테두리 */
-  --hp-green: #15803d;       /* 주 강조색 (흰 글씨 대비 5.0:1) */
-  --hp-green-dark: #14532d;  /* 초록 글씨 (흰 바탕 대비 9.9:1) */
+  --hp-ink: #10231a;
+  /* 진한 초록빛 검정 (배경 대비 15:1) */
+  --hp-ink-2: #3d5045;
+  /* 보조 글씨 (흰 바탕 대비 8.5:1) */
+  --hp-line: #b4c7ba;
+  /* 카드·키 테두리 */
+  --hp-green: #15803d;
+  /* 주 강조색 (흰 글씨 대비 5.0:1) */
+  --hp-green-dark: #14532d;
+  /* 초록 글씨 (흰 바탕 대비 9.9:1) */
   --hp-green-tint: #e8f6ed;
-  --hp-amber-bg: #fff6d8;    /* '연습용' 안내 상자 */
+  --hp-amber-bg: #fff6d8;
+  /* '연습용' 안내 상자 */
   --hp-amber-line: #e3bf5c;
   --hp-amber-ink: #5f3d00;
   --hp-focus: #1b2a3a;
@@ -26,11 +33,13 @@
   color: var(--hp-ink);
   font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 }
+
 .hosp-page button {
   font-family: inherit;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+
 .hosp-body button:focus-visible,
 .hosp-actions button:focus-visible,
 .hosp-main-body button:focus-visible {
@@ -50,13 +59,16 @@
   background: linear-gradient(135deg, #14532d 0%, #15803d 100%);
   color: #ffffff;
 }
+
 .hosp-header-side {
   display: flex;
   min-width: 0;
 }
+
 .hosp-header-side--end {
   justify-content: flex-end;
 }
+
 .hosp-header-title {
   margin: 0;
   display: flex;
@@ -67,16 +79,19 @@
   line-height: 1.2;
   white-space: nowrap;
 }
+
 /* 진한 초록 머리글 위에서는 흰색 초점 테두리가 잘 보인다 */
 .hosp-header button:focus-visible {
   outline: 6px solid #ffffff;
   outline-offset: 4px;
 }
+
 /* '병원 처음으로': 크기·글자는 공통 버튼(kiosk-back-btn) 그대로, 이 화면에서만 초록 테두리 */
 .kiosk-back-btn.hosp-home-btn {
   color: var(--hp-green-dark);
   border-color: var(--hp-green-dark);
 }
+
 .kiosk-back-btn.hosp-home-btn svg {
   color: var(--hp-green);
 }
@@ -91,28 +106,61 @@
   justify-content: center;
   padding: 32px 48px 28px;
 }
+
 .hosp-heading {
   text-align: center;
 }
-.hosp-step {
-  align-self: center;
-  margin: 0 0 20px;
-  display: inline-flex;
-  align-items: center;
+
+/* 접수·수납 단계 표시 (접수: 환자 정보 입력 · 진료실 선택 · 접수 완료 / 수납: 환자 정보 입력 · 진료비 확인 · 결제 완료)
+   세 칸을 같은 너비로 나란히 두고 칸마다 아래에 선을 긋는다. 현재 단계는 파란색에 더해
+   굵은 글씨·두꺼운 선으로도 구분된다. 글자가 두 줄이 되어도 선은 모두 아래쪽 같은 높이에 둔다. */
+.hosp-steps {
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 16px;
+}
+
+.hosp-steps-item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   gap: 14px;
-  padding: 10px 28px;
-  border-radius: 999px;
-  background: var(--hp-green-tint);
-  border: 2px solid #9fd3b1;
-  color: var(--hp-green-dark);
-  font-size: 30px;
-  font-weight: 800;
+  color: #5b6560;
+  /* 다른 단계: 회색 (배경 대비 5.6:1) */
+  font-size: 38px;
+  font-weight: 500;
   line-height: 1.3;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
-.hosp-step-count {
-  font-weight: 700;
-  color: var(--hp-ink-2);
+
+/* 다른 단계는 가는 회색 선, 현재 단계는 두꺼운 파란 선. 두께가 달라도 선의 가운데 높이는 같다. */
+.hosp-steps-item::after {
+  content: "";
+  height: 3px;
+  margin: 3px 0;
+  border-radius: 2px;
+  background: #b3bbb6;
 }
+
+.hosp-steps-item.is-current {
+  color: #1d4ed8;
+  /* 현재 단계: 파란색 (배경 대비 6.2:1) */
+  font-weight: 800;
+}
+
+.hosp-steps-item.is-current::after {
+  height: 9px;
+  margin: 0;
+  border-radius: 5px;
+  background: #1d4ed8;
+}
+
 .hosp-title {
   margin: 0;
   font-size: 60px;
@@ -124,9 +172,11 @@
   word-break: keep-all;
   overflow-wrap: break-word;
 }
+
 .hosp-title--long {
   font-size: 56px;
 }
+
 .hosp-sub {
   margin: 12px 0 0;
   font-size: 36px;
@@ -136,6 +186,7 @@
   color: var(--hp-ink-2);
   word-break: keep-all;
 }
+
 .hosp-guide {
   margin: 32px 0 0;
   font-size: 40px;
@@ -163,6 +214,7 @@
   line-height: 1.4;
   word-break: keep-all;
 }
+
 .hosp-note svg {
   flex-shrink: 0;
 }
@@ -174,6 +226,7 @@
   background: var(--hp-surface);
   border-top: 2px solid #d3e0d7;
 }
+
 .hosp-primary {
   box-sizing: border-box;
   width: 100%;
@@ -194,10 +247,12 @@
   box-shadow: 0 8px 18px -8px rgba(21, 128, 61, 0.6);
   transition: transform 0.1s ease, background-color 0.15s ease;
 }
+
 .hosp-primary:active:not(:disabled) {
   transform: scale(0.98);
   background: var(--hp-green-dark);
 }
+
 .hosp-primary:disabled {
   background: #dde5df;
   border-color: #b9c6bd;
@@ -205,6 +260,7 @@
   box-shadow: none;
   cursor: default;
 }
+
 /* 결제 처리 중: 누를 수 없지만 '진행 중'으로 보이게 한다 */
 .hosp-primary.is-busy:disabled {
   background: var(--hp-green-tint);
@@ -220,12 +276,14 @@
   color: #ffffff;
   background: linear-gradient(135deg, #14532d 0%, #15803d 100%);
 }
+
 .hosp-main-welcome {
   margin: 0;
   font-size: 40px;
   font-weight: 700;
   line-height: 1.4;
 }
+
 .hosp-main-name {
   margin: 8px 0 0;
   display: flex;
@@ -237,12 +295,14 @@
   line-height: 1.15;
   letter-spacing: 0.02em;
 }
+
 .hosp-main-body {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   padding: 48px 48px 40px;
 }
+
 .hosp-main-question {
   margin: 0;
   text-align: center;
@@ -251,6 +311,7 @@
   line-height: 1.3;
   word-break: keep-all;
 }
+
 .hosp-main-buttons {
   flex: 1 0 auto;
   display: flex;
@@ -259,6 +320,7 @@
   gap: 32px;
   margin: 36px 0 0;
 }
+
 .hosp-main-btn {
   box-sizing: border-box;
   flex: 1 0 auto;
@@ -275,25 +337,31 @@
   box-shadow: var(--hp-shadow);
   transition: transform 0.12s ease, background-color 0.15s ease;
 }
+
 .hosp-main-btn:active {
   transform: scale(0.98);
 }
+
 .hosp-main-btn--reception {
   background: var(--hp-green);
   color: #ffffff;
   border: 4px solid var(--hp-green-dark);
 }
+
 .hosp-main-btn--reception:active {
   background: var(--hp-green-dark);
 }
+
 .hosp-main-btn--payment {
   background: var(--hp-surface);
   color: var(--hp-green-dark);
   border: 4px solid var(--hp-green);
 }
+
 .hosp-main-btn--payment:active {
   background: var(--hp-green-tint);
 }
+
 .hosp-main-btn-icon {
   flex-shrink: 0;
   width: 160px;
@@ -303,33 +371,40 @@
   align-items: center;
   justify-content: center;
 }
+
 .hosp-main-btn--reception .hosp-main-btn-icon {
   background: rgba(255, 255, 255, 0.18);
 }
+
 .hosp-main-btn--payment .hosp-main-btn-icon {
   background: var(--hp-green-tint);
 }
+
 .hosp-main-btn-text {
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
+
 .hosp-main-btn-label {
   font-size: 76px;
   font-weight: 900;
   line-height: 1.15;
   white-space: nowrap;
 }
+
 .hosp-main-btn-sub {
   font-size: 34px;
   font-weight: 700;
   line-height: 1.35;
   word-break: keep-all;
 }
+
 .hosp-main-btn--reception .hosp-main-btn-sub {
   color: #ecfdf1;
 }
+
 .hosp-main-btn--payment .hosp-main-btn-sub {
   color: var(--hp-ink-2);
 }
@@ -343,6 +418,7 @@
   border: 2px dashed #8fc4a0;
   text-align: center;
 }
+
 .hosp-example-num {
   display: block;
   font-size: 38px;
@@ -351,6 +427,7 @@
   color: var(--hp-green-dark);
   font-variant-numeric: tabular-nums;
 }
+
 .hosp-example-note {
   display: block;
   margin-top: 4px;
@@ -360,6 +437,7 @@
   color: var(--hp-ink-2);
   word-break: keep-all;
 }
+
 .hosp-phone-field {
   margin-top: 28px;
   display: flex;
@@ -372,6 +450,7 @@
   border: 4px solid var(--hp-green);
   box-shadow: var(--hp-shadow);
 }
+
 .hosp-phone-slots {
   font-size: 76px;
   font-weight: 800;
@@ -380,21 +459,25 @@
   white-space: nowrap;
   color: var(--hp-ink);
 }
+
 /* 칸 너비를 고정해 숫자를 누를 때 번호가 옆으로 움직이지 않게 한다 */
 .hosp-phone-digit {
   display: inline-block;
   width: 0.64em;
   text-align: center;
 }
+
 .hosp-phone-digit.is-empty {
   color: #9db0a3;
 }
+
 .hosp-phone-dash {
   display: inline-block;
   width: 0.5em;
   text-align: center;
   color: var(--hp-ink-2);
 }
+
 .hosp-helper {
   margin: 14px 0 0;
   min-height: 46px;
@@ -409,13 +492,16 @@
   color: var(--hp-ink-2);
   word-break: keep-all;
 }
+
 .hosp-helper--list {
   margin-top: 28px;
 }
+
 .hosp-helper.is-done {
   font-weight: 800;
   color: var(--hp-green-dark);
 }
+
 .hosp-keypad {
   margin-top: 28px;
   display: grid;
@@ -423,6 +509,7 @@
   grid-auto-rows: 136px;
   gap: 20px;
 }
+
 .hosp-key {
   box-sizing: border-box;
   min-width: 0;
@@ -442,16 +529,19 @@
   box-shadow: var(--hp-shadow);
   transition: transform 0.1s ease, background-color 0.15s ease;
 }
+
 .hosp-key:active:not(:disabled) {
   transform: scale(0.97);
   background: var(--hp-green-tint);
   border-color: var(--hp-green);
 }
+
 .hosp-key:disabled {
   opacity: 0.4;
   box-shadow: none;
   cursor: default;
 }
+
 .hosp-key--delete {
   background: #eef3ef;
   font-size: 40px;
@@ -464,6 +554,7 @@
   flex-direction: column;
   gap: 28px;
 }
+
 .hosp-clinic {
   box-sizing: border-box;
   min-height: 236px;
@@ -480,9 +571,11 @@
   box-shadow: var(--hp-shadow);
   transition: transform 0.12s ease, background-color 0.15s ease;
 }
+
 .hosp-clinic:active {
   transform: scale(0.99);
 }
+
 /* 선택됨: 굵은 테두리 + 체크 표시 + '선택됨' 글자 (색만으로 구분하지 않는다).
    테두리가 3px 두꺼워진 만큼 안쪽 여백을 줄여 내용이 움직이지 않게 한다. */
 .hosp-clinic.is-selected {
@@ -490,6 +583,7 @@
   padding: 21px 33px;
   background: var(--hp-green-tint);
 }
+
 .hosp-clinic-num {
   flex-shrink: 0;
   width: 128px;
@@ -503,10 +597,12 @@
   font-size: 72px;
   font-weight: 900;
 }
+
 .hosp-clinic.is-selected .hosp-clinic-num {
   background: var(--hp-green);
   color: #ffffff;
 }
+
 .hosp-clinic-text {
   flex: 1;
   min-width: 0;
@@ -514,17 +610,20 @@
   flex-direction: column;
   gap: 6px;
 }
+
 .hosp-clinic-name {
   font-size: 58px;
   font-weight: 800;
   line-height: 1.2;
 }
+
 .hosp-clinic-doctor {
   font-size: 34px;
   font-weight: 700;
   line-height: 1.3;
   color: var(--hp-ink-2);
 }
+
 .hosp-clinic-mark {
   flex-shrink: 0;
   width: 136px;
@@ -533,6 +632,7 @@
   align-items: center;
   gap: 8px;
 }
+
 .hosp-clinic-check {
   width: 84px;
   height: 84px;
@@ -543,11 +643,13 @@
   align-items: center;
   justify-content: center;
 }
+
 .hosp-clinic.is-selected .hosp-clinic-check {
   border-color: var(--hp-green);
   background: var(--hp-green);
   color: #ffffff;
 }
+
 .hosp-clinic-state {
   min-height: 40px;
   font-size: 30px;
@@ -564,15 +666,18 @@
   border-radius: 32px;
   box-shadow: var(--hp-shadow);
 }
+
 .hosp-row {
   display: flex;
   align-items: center;
   gap: 24px;
   padding: 36px 40px;
 }
-.hosp-row + .hosp-row {
+
+.hosp-row+.hosp-row {
   border-top: 2px solid #e1e9e3;
 }
+
 .hosp-row-text {
   flex: 1;
   min-width: 0;
@@ -580,12 +685,14 @@
   flex-direction: column;
   gap: 4px;
 }
+
 .hosp-row-label {
   font-size: 34px;
   font-weight: 700;
   line-height: 1.3;
   color: var(--hp-ink-2);
 }
+
 .hosp-row-value {
   font-size: 60px;
   font-weight: 800;
@@ -593,11 +700,13 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+
 .hosp-row-value--amount {
   font-size: 84px;
   font-weight: 900;
   color: var(--hp-green-dark);
 }
+
 .hosp-row-extra {
   margin-left: 16px;
   font-size: 36px;
@@ -605,6 +714,7 @@
   color: var(--hp-ink-2);
   white-space: nowrap;
 }
+
 .hosp-edit-btn {
   flex-shrink: 0;
   min-height: 104px;
@@ -623,6 +733,7 @@
   cursor: pointer;
   transition: transform 0.1s ease, background-color 0.15s ease;
 }
+
 .hosp-edit-btn:active {
   transform: scale(0.97);
   background: var(--hp-green-tint);
@@ -636,6 +747,7 @@
   height: 460px;
   margin-top: 32px;
 }
+
 .hosp-card-visual {
   position: absolute;
   left: 50%;
@@ -650,6 +762,7 @@
   transition: transform 0.7s ease;
   animation: hosp-card-bob 1.4s ease-in-out infinite;
 }
+
 .hosp-card-chip {
   position: absolute;
   left: 36px;
@@ -659,6 +772,7 @@
   border-radius: 12px;
   background: linear-gradient(135deg, #f5d77a 0%, #d9b04a 100%);
 }
+
 .hosp-card-label {
   position: absolute;
   right: 30px;
@@ -667,6 +781,7 @@
   font-weight: 800;
   color: #ffffff;
 }
+
 .hosp-card-arrow {
   position: absolute;
   left: calc(50% + 216px);
@@ -674,6 +789,7 @@
   color: var(--hp-green);
   animation: hosp-arrow-bob 1.4s ease-in-out infinite;
 }
+
 .hosp-reader {
   position: absolute;
   left: 50%;
@@ -686,6 +802,7 @@
   background: linear-gradient(180deg, #475569 0%, #334155 100%);
   box-shadow: 0 12px 24px -10px rgba(15, 23, 42, 0.5);
 }
+
 .hosp-reader-slot {
   position: absolute;
   left: 50%;
@@ -697,6 +814,7 @@
   background: #0f172a;
   box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.6);
 }
+
 .hosp-reader-led {
   position: absolute;
   right: 44px;
@@ -706,6 +824,7 @@
   border-radius: 50%;
   background: #64748b;
 }
+
 .hosp-reader-text {
   position: absolute;
   left: 0;
@@ -716,15 +835,18 @@
   font-weight: 800;
   color: #e2e8f0;
 }
+
 /* 카드 넣기를 누른 뒤: 카드가 투입구로 들어가고(윗부분 약 60px만 보임) 불빛이 깜빡인다 */
 .hosp-card-scene.is-processing .hosp-card-visual {
   animation: none;
   transform: translateY(200px);
 }
+
 .hosp-card-scene.is-processing .hosp-reader-led {
   background: #4ade80;
   animation: hosp-led 0.8s ease-in-out infinite;
 }
+
 .hosp-amount {
   margin-top: 28px;
   display: flex;
@@ -736,11 +858,13 @@
   background: var(--hp-surface);
   border: 2px solid var(--hp-line);
 }
+
 .hosp-amount-label {
   font-size: 40px;
   font-weight: 700;
   color: var(--hp-ink-2);
 }
+
 .hosp-amount-value {
   font-size: 76px;
   font-weight: 900;
@@ -748,6 +872,7 @@
   color: var(--hp-green-dark);
   font-variant-numeric: tabular-nums;
 }
+
 .hosp-spin {
   animation: hosp-spin 1s linear infinite;
 }
@@ -766,6 +891,7 @@
   color: #ffffff;
   box-shadow: 0 0 0 12px #d4f1de;
 }
+
 .hosp-ticket {
   margin-top: 32px;
   background: var(--hp-surface);
@@ -773,6 +899,7 @@
   border-radius: 32px;
   box-shadow: var(--hp-shadow);
 }
+
 .hosp-ticket-head {
   margin: 0;
   padding: 22px 32px;
@@ -784,16 +911,19 @@
   font-weight: 800;
   line-height: 1.3;
 }
+
 .hosp-ticket-body {
   padding: 32px 40px 36px;
   display: flex;
   flex-direction: column;
   gap: 24px;
 }
+
 .hosp-ticket-main {
   margin: 0;
   text-align: center;
 }
+
 .hosp-ticket-label {
   display: block;
   font-size: 36px;
@@ -801,6 +931,7 @@
   line-height: 1.3;
   color: var(--hp-ink-2);
 }
+
 .hosp-ticket-number {
   display: block;
   font-size: 180px;
@@ -809,13 +940,16 @@
   color: var(--hp-green-dark);
   font-variant-numeric: tabular-nums;
 }
+
 .hosp-ticket-number--amount {
   font-size: 144px;
 }
+
 .hosp-ticket-unit {
   margin-left: 8px;
   font-size: 72px;
 }
+
 .hosp-ticket-row {
   display: flex;
   align-items: baseline;
@@ -824,17 +958,20 @@
   padding-top: 24px;
   border-top: 3px dashed #cfdcd3;
 }
+
 .hosp-ticket-row-label {
   font-size: 38px;
   font-weight: 700;
   color: var(--hp-ink-2);
 }
+
 .hosp-ticket-row-value {
   font-size: 52px;
   font-weight: 800;
   line-height: 1.25;
   text-align: right;
 }
+
 .hosp-ticket-msg {
   margin: 0;
   padding: 22px 28px;
@@ -861,27 +998,56 @@
 }
 
 @keyframes hosp-card-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(18px); }
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(18px);
+  }
 }
+
 @keyframes hosp-arrow-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(24px); }
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(24px);
+  }
 }
+
 @keyframes hosp-led {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.3;
+  }
 }
+
 @keyframes hosp-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
+
 @media (prefers-reduced-motion: reduce) {
+
   .hosp-card-visual,
   .hosp-card-arrow,
   .hosp-reader-led,
   .hosp-spin {
     animation: none !important;
   }
+
   .hosp-card-visual {
     transition: none;
   }
