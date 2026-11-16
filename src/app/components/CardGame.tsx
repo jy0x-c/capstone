@@ -21,12 +21,13 @@ const THEME = {
   surface: '#FFFBF5',
 };
 
-const LEVEL_CONFIG: Record<Level, { pairs: number; timeLimit: number; requiredSuccess: number; label: string; stars: string; cols: number }> = {
-  1: { pairs: 2, timeLimit: 90,  requiredSuccess: 3,        label: "1단계", stars: "⭐",     cols: 2 },
-  2: { pairs: 3, timeLimit: 75,  requiredSuccess: 5,        label: "2단계", stars: "⭐⭐",    cols: 3 },
-  3: { pairs: 4, timeLimit: 60,  requiredSuccess: 7,        label: "3단계", stars: "⭐⭐⭐",   cols: 3 },
-  4: { pairs: 6, timeLimit: 90,  requiredSuccess: 10,       label: "4단계", stars: "⭐⭐⭐⭐",  cols: 3 },
-  5: { pairs: 8, timeLimit: 120, requiredSuccess: Infinity, label: "5단계", stars: "⭐⭐⭐⭐⭐", cols: 4 },
+// previewMs: 게임 시작 직후 모든 카드를 앞면으로 보여 주는 시간(ms). 이 시간이 지나면 카드를 다시 뒤집고 게임을 시작한다
+const LEVEL_CONFIG: Record<Level, { pairs: number; timeLimit: number; requiredSuccess: number; label: string; stars: string; cols: number; previewMs: number }> = {
+  1: { pairs: 2, timeLimit: 90,  requiredSuccess: 3,        label: "1단계", stars: "⭐",     cols: 2, previewMs: 1000 },
+  2: { pairs: 3, timeLimit: 75,  requiredSuccess: 5,        label: "2단계", stars: "⭐⭐",    cols: 3, previewMs: 1500 },
+  3: { pairs: 4, timeLimit: 60,  requiredSuccess: 7,        label: "3단계", stars: "⭐⭐⭐",   cols: 3, previewMs: 3000 },
+  4: { pairs: 6, timeLimit: 90,  requiredSuccess: 10,       label: "4단계", stars: "⭐⭐⭐⭐",  cols: 3, previewMs: 4000 },
+  5: { pairs: 8, timeLimit: 120, requiredSuccess: Infinity, label: "5단계", stars: "⭐⭐⭐⭐⭐", cols: 4, previewMs: 5000 },
 };
 
 const EMOJIS = ["🍓","🍊","🍋","🍉","🍇","🥝","🍑","🥥","🍎","🍌","🫐","🍒","🍍","🥭","🍐","🍈"];
@@ -95,6 +96,8 @@ export default function GamePage() {
   const [hintUsed, setHintUsed] = useState(false);
   const [isHinting, setIsHinting] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
+  // 시작 직후 전체 카드를 보여 주는 중. 이 동안은 카드·힌트를 누를 수 없고 제한 시간도 줄지 않는다
+  const [isPreviewing, setIsPreviewing] = useState(false);
   // 카드 확인·힌트 후 실행되는 지연 작업. 레벨 선택으로 나갈 때 모두 취소해야 이전 판의 결과가 새 화면에 끼어들지 않음
   const pendingTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
 
@@ -129,8 +132,16 @@ export default function GamePage() {
   }, []);
 
   const startGame = (lvl: Level) => {
+    // 이전 판의 미리보기·카드 확인 타이머가 새 판에 끼어들지 않게 먼저 취소
+    clearPendingTimers();
     setLevel(lvl);
-    setCards(initCards(lvl));
+    // 처음에는 모든 카드를 앞면으로 보여 주고, 단계별 미리보기 시간이 지나면 다시 뒤집는다
+    setCards(initCards(lvl).map(c => ({ ...c, isFlipped: true })));
+    setIsPreviewing(true);
+    runLater(() => {
+      setCards(prev => prev.map(c => ({ ...c, isFlipped: false })));
+      setIsPreviewing(false);
+    }, LEVEL_CONFIG[lvl].previewMs);
     setFlippedCards([]);
     setMatchedPairs(0);
     setTimeLeft(LEVEL_CONFIG[lvl].timeLimit);
@@ -141,8 +152,9 @@ export default function GamePage() {
     setGameState("playing");
   };
 
+  // 제한 시간은 미리보기가 끝난 뒤부터 줄어든다
   useEffect(() => {
-    if (gameState !== "playing") return;
+    if (gameState !== "playing" || isPreviewing) return;
     if (timeLeft <= 0) {
       setMessage(FAIL_MESSAGES[Math.floor(Math.random() * FAIL_MESSAGES.length)]);
       setGameState("fail");
@@ -150,7 +162,7 @@ export default function GamePage() {
     }
     const timer = setTimeout(() => { setTimeLeft(t => t - 1); setElapsed(e => e + 1); }, 1000);
     return () => clearTimeout(timer);
-  }, [timeLeft, gameState]);
+  }, [timeLeft, gameState, isPreviewing]);
 
   const handleSuccess = useCallback(() => {
     const msg = SUCCESS_MESSAGES[Math.floor(Math.random() * SUCCESS_MESSAGES.length)];
@@ -159,7 +171,7 @@ export default function GamePage() {
   }, []);
 
   const handleCardClick = (id: number) => {
-    if (isChecking || isHinting || gameState !== "playing") return;
+    if (isPreviewing || isChecking || isHinting || gameState !== "playing") return;
     const card = cards[id];
     if (card.isFlipped || card.isMatched || flippedCards.length >= 2) return;
     const newCards = cards.map(c => c.id === id ? { ...c, isFlipped: true } : c);
@@ -191,7 +203,7 @@ export default function GamePage() {
   };
 
   const useHint = () => {
-    if (hintUsed || isHinting) return;
+    if (hintUsed || isHinting || isPreviewing) return;
     setHintUsed(true);
     setIsHinting(true);
     const hintPairs = level <= 2 ? 1 : 2;
@@ -277,7 +289,9 @@ export default function GamePage() {
           <GameMenuButton />
           <div>
           <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: "0.18em", color: THEME.sub }}>MEMORY MATCH</div>
-          <div style={{ fontSize: 30, fontWeight: 800, color: THEME.ink, marginTop: 1 }}>카드를 짝지어 봐요</div>
+          <div style={{ fontSize: 30, fontWeight: 800, color: isPreviewing ? THEME.accent : THEME.ink, marginTop: 1 }}>
+            {isPreviewing ? "카드 위치를 기억하세요!" : "카드를 짝지어 봐요"}
+          </div>
           </div>
         </div>
         <div style={{ width: 40, height: 40, borderRadius: 99, background: THEME.chipBg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30 }}>🏆</div>
@@ -294,7 +308,7 @@ export default function GamePage() {
             ⏱ {fmtTime(timeLeft)}
           </div>
         </div>
-        <button onClick={useHint} disabled={hintUsed} style={{ height: 44, padding: "0 16px", borderRadius: 99, border: "none", cursor: hintUsed ? "default" : "pointer", background: hintUsed ? THEME.chipBg : THEME.accent, color: hintUsed ? THEME.sub : "white", fontWeight: 700, fontSize: 21, display: "flex", alignItems: "center", gap: 6, boxShadow: hintUsed ? "none" : THEME.shadow }}>
+        <button onClick={useHint} disabled={hintUsed || isPreviewing} style={{ height: 44, padding: "0 16px", borderRadius: 99, border: "none", cursor: hintUsed || isPreviewing ? "default" : "pointer", background: hintUsed ? THEME.chipBg : THEME.accent, color: hintUsed ? THEME.sub : "white", fontWeight: 700, fontSize: 21, display: "flex", alignItems: "center", gap: 6, boxShadow: hintUsed ? "none" : THEME.shadow, opacity: isPreviewing ? 0.5 : 1 }}>
           💡 {hintUsed ? "사용됨" : "힌트"}
         </button>
       </div>
