@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useLang, formatWon } from "./LanguageToggle";
 import "./CafeOptions.css";
 
 /*
@@ -288,6 +289,7 @@ export function OptionGroup<V extends string | number | null>({
   note?: { id: string; text: string };
 }) {
   const titleId = `${name}-title`;
+  const lang = useLang();
   return (
     <section className="cafe-opt-group">
       <div className="cafe-opt-head">
@@ -296,7 +298,7 @@ export function OptionGroup<V extends string | number | null>({
         {note && <p className="cafe-opt-note" id={note.id}>{note.text}</p>}
       </div>
       <div className="cafe-opt-row">
-        <div className="cafe-opt-badge" aria-hidden="true">선택옵션</div>
+        <div className="cafe-opt-badge" aria-hidden="true">{lang === "en" ? "Options" : "선택옵션"}</div>
         <div className="cafe-opt-grid" role="radiogroup" aria-labelledby={titleId} aria-describedby={note?.id}>
           {choices.map((c) => {
             const checked = c.value === selected;
@@ -319,10 +321,10 @@ export function OptionGroup<V extends string | number | null>({
                   <span className={`cafe-opt-name${c.tone ? ` cafe-opt-name--${c.tone}` : ""}`}>{c.label}</span>
                   {showPrice && (
                     <span className={`cafe-opt-price${c.price === 0 ? " cafe-opt-price--free" : ""}`}>
-                      +{c.price.toLocaleString()}원
+                      +{formatWon(c.price, lang)}
                     </span>
                   )}
-                  {c.disabled && <span className="cafe-opt-blocked">선택 불가</span>}
+                  {c.disabled && <span className="cafe-opt-blocked">{lang === "en" ? "Unavailable" : "선택 불가"}</span>}
                 </span>
               </label>
             );

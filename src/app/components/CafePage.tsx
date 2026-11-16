@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import CafeStartScreen, { getOrderType, type OrderType } from "./CafeStartScreen";
 import { OptionGroup, TempIcon, SizeIcon, ShotIcon, SweetIcon, ToppingIcon } from "./CafeOptionCards";
+import { LangProvider, formatWon, type Lang } from "./LanguageToggle";
 
 type Tab = '추천메뉴' | '커피' | '음료' | '티' | '푸드';
 type Temp = 'HOT' | 'ICE';
@@ -37,35 +38,36 @@ type ToppingOpt = null | '휘핑' | '펄';
 interface PopupOptions { size: SizeOpt; shot: ShotOpt; sweetness: SweetOpt; topping: ToppingOpt }
 
 // 옵션 이름과 추가 금액은 여기 한 곳에서만 정한다. 카드 표시·선택 옵션 문구·추가 금액 계산이 모두 이 표를 쓴다.
-interface PricedChoice<V> { value: V; label: string; price: number }
+interface PricedChoice<V> { value: V; label: string; labelEn: string; price: number }
 const SIZE_CHOICES: PricedChoice<SizeOpt>[] = [
-  { value: 'regular', label: '기본', price: 0 },
-  { value: 'large',   label: '라지', price: 500 },
+  { value: 'regular', label: '기본', labelEn: 'Regular', price: 0 },
+  { value: 'large',   label: '라지', labelEn: 'Large',   price: 500 },
 ];
 const SHOT_CHOICES: PricedChoice<ShotOpt>[] = [
-  { value: 0, label: '기본',     price: 0 },
-  { value: 1, label: '1샷 추가', price: 500 },
-  { value: 2, label: '2샷 추가', price: 1000 },
+  { value: 0, label: '기본',     labelEn: 'Regular',  price: 0 },
+  { value: 1, label: '1샷 추가', labelEn: '+1 Shot',  price: 500 },
+  { value: 2, label: '2샷 추가', labelEn: '+2 Shots', price: 1000 },
 ];
 const SWEET_CHOICES: PricedChoice<SweetOpt>[] = [
-  { value: null,       label: '보통',          price: 0 },
-  { value: '연유',     label: '연유 추가',     price: 700 },
-  { value: '스테비아', label: '스테비아 추가', price: 600 },
+  { value: null,       label: '보통',          labelEn: 'Regular',              price: 0 },
+  { value: '연유',     label: '연유 추가',     labelEn: 'Add Condensed Milk',   price: 700 },
+  { value: '스테비아', label: '스테비아 추가', labelEn: 'Add Stevia',           price: 600 },
 ];
 const TOPPING_CHOICES: PricedChoice<ToppingOpt>[] = [
-  { value: null,   label: '없음',      price: 0 },
-  { value: '휘핑', label: '휘핑 추가', price: 500 },
-  { value: '펄',   label: '펄 추가',   price: 700 },
+  { value: null,   label: '없음',      labelEn: 'None',              price: 0 },
+  { value: '휘핑', label: '휘핑 추가', labelEn: 'Add Whipped Cream', price: 500 },
+  { value: '펄',   label: '펄 추가',   labelEn: 'Add Pearls',        price: 700 },
 ];
 const DEFAULT_OPTIONS: PopupOptions = { size: 'regular', shot: 0, sweetness: null, topping: null };
 
 function choiceOf<V>(choices: PricedChoice<V>[], value: V): PricedChoice<V> {
   return choices.find(c => c.value === value) ?? choices[0];
 }
+const choiceLabel = <V,>(c: PricedChoice<V>, lang: Lang) => (lang === 'en' ? c.labelEn : c.label);
 /** 기본값(표의 첫 항목)이 아닌 옵션만 "선택된 옵션" 문구에 넣는다 */
-function addedLabel<V>(choices: PricedChoice<V>[], value: V): string | null {
+function addedLabel<V>(choices: PricedChoice<V>[], value: V, lang: Lang): string | null {
   const c = choiceOf(choices, value);
-  return c === choices[0] ? null : c.label;
+  return c === choices[0] ? null : choiceLabel(c, lang);
 }
 
 interface CartItem {
@@ -108,13 +110,35 @@ const MENUS: MenuItem[] = [
   { id: 29, name: '치즈케이크', price: 5000, emoji: '🍰', gradient: 'linear-gradient(135deg,#fffde7,#f9a825)', temps: NO_TEMP, tabs: ['추천메뉴', '푸드'] },
 ];
 
+// 영어 화면에서 쓰는 메뉴 이름 (id 기준). 한국어 이름은 MENUS의 name을 그대로 쓴다
+const MENU_NAME_EN: Record<number, string> = {
+  1: 'Peach Iced Tea',      2: 'Strawberry Latte',     3: 'Americano',               4: 'Cafe Latte',
+  5: 'Vanilla Latte',       6: 'Condensed Milk Latte', 7: 'Cafe Mocha',              8: 'Decaf Americano',
+  9: 'Decaf Cafe Latte',   10: 'Decaf Vanilla Latte', 11: 'Decaf Condensed Milk Latte', 12: 'Decaf Cafe Mocha',
+  13: 'Grapefruit Ade',    14: 'Green Grape Ade',     15: 'Kiwi Juice',              22: 'Strawberry Latte',
+  23: 'Blueberry Smoothie', 24: 'Mango Smoothie',     25: 'Milkshake',               16: 'Peppermint Tea',
+  17: 'Chamomile Tea',     18: 'Peach Iced Tea',      26: 'Yuja (Citron) Tea',       27: 'Ginger Tea',
+  28: 'Green Tea',         19: 'Cookie',              20: 'Macaron',                 21: 'Croffle',
+  29: 'Cheesecake',
+};
+const menuName = (menu: MenuItem, lang: Lang) => (lang === 'en' ? MENU_NAME_EN[menu.id] ?? menu.name : menu.name);
+
 const SUB_TABS: Tab[] = ['추천메뉴', '커피', '음료', '티', '푸드'];
-const TAB_LABEL: Record<Tab, string> = {
-  '추천메뉴': '추천메뉴',
-  '커피': '커피(Coffee)',
-  '음료': '음료(Beverage)',
-  '티': '티(Tea)',
-  '푸드': '푸드(Food)',
+const TAB_LABEL: Record<Lang, Record<Tab, string>> = {
+  ko: {
+    '추천메뉴': '추천메뉴',
+    '커피': '커피(Coffee)',
+    '음료': '음료(Beverage)',
+    '티': '티(Tea)',
+    '푸드': '푸드(Food)',
+  },
+  en: {
+    '추천메뉴': 'Recommended',
+    '커피': 'Coffee',
+    '음료': 'Beverage',
+    '티': 'Tea',
+    '푸드': 'Food',
+  },
 };
 
 const MENU_IMAGE: Record<number, string> = {
@@ -172,28 +196,176 @@ const STEP1_DATA = [
   { markColor: 'yellow', markText: '쿠폰',   main: '메가쿠폰',          sub: 'APP 연동 쿠폰' },
 ];
 
-const PAY_ROW = [
-  { markColor: 'yellow', markText: 'Pay',  main: '카카오페이' },
-  { markColor: 'red',    markText: 'PAY',  main: '페이코' },
-  { markColor: 'green',  markText: 'Pay',  main: '네이버페이' },
-  { markColor: 'blue',   markText: 'zero', main: '제로페이' },
-  { markColor: 'red',    markText: 'Book', main: 'BC 페이북' },
+// main/sub는 한국어, mainEn/subEn은 영어 화면 글자. 선택 상태의 키에는 한국어 main을 그대로 쓴다
+interface PayTile { markColor: string; markText: string; main: string; mainEn: string; sub?: string; subEn?: string }
+
+const PAY_ROW: PayTile[] = [
+  { markColor: 'yellow', markText: 'Pay',  main: '카카오페이', mainEn: 'Kakao Pay' },
+  { markColor: 'red',    markText: 'PAY',  main: '페이코',     mainEn: 'PAYCO' },
+  { markColor: 'green',  markText: 'Pay',  main: '네이버페이', mainEn: 'Naver Pay' },
+  { markColor: 'blue',   markText: 'zero', main: '제로페이',   mainEn: 'Zero Pay' },
+  { markColor: 'red',    markText: 'Book', main: 'BC 페이북',  mainEn: 'BC Paybook' },
 ];
 
-const BANK_ROW = [
-  { markColor: 'green',  markText: 'Pay',   main: '하나 Pay' },
-  { markColor: 'yellow', markText: 'Pay',   main: 'KB Pay' },
-  { markColor: 'blue',   markText: 'Pay',   main: '신한 SOL', sub: '1천원결제 5백P' },
-  { markColor: 'orange', markText: 'Pay',   main: '당근 페이' },
-  { markColor: 'blue',   markText: "Int'l", main: '알리페이' },
+const BANK_ROW: PayTile[] = [
+  { markColor: 'green',  markText: 'Pay',   main: '하나 Pay',  mainEn: 'Hana Pay' },
+  { markColor: 'yellow', markText: 'Pay',   main: 'KB Pay',    mainEn: 'KB Pay' },
+  { markColor: 'blue',   markText: 'Pay',   main: '신한 SOL',  mainEn: 'Shinhan SOL', sub: '1천원결제 5백P', subEn: '500P per ₩1,000' },
+  { markColor: 'orange', markText: 'Pay',   main: '당근 페이', mainEn: 'Karrot Pay' },
+  { markColor: 'blue',   markText: "Int'l", main: '알리페이',  mainEn: 'Alipay' },
 ];
 
-const GIFT_ROW = [
-  { markColor: 'yellow', markText: '‖‖‖', main: '모바일상품권', sub: '교환권/금액권' },
-  { markColor: 'yellow', markText: '선불', main: '선불카드' },
-  { markColor: 'purple', markText: 'Gift', main: 'CJ기프트카드' },
-  { markColor: 'gray',   markText: 'M·P',  main: '현대M포인트', sub: '20% 사용' },
+const GIFT_ROW: PayTile[] = [
+  { markColor: 'yellow', markText: '‖‖‖', main: '모바일상품권', mainEn: 'Mobile Gift Card', sub: '교환권/금액권', subEn: 'Item / Amount' },
+  { markColor: 'yellow', markText: '선불', main: '선불카드',     mainEn: 'Prepaid Card' },
+  { markColor: 'purple', markText: 'Gift', main: 'CJ기프트카드', mainEn: 'CJ Gift Card' },
+  { markColor: 'gray',   markText: 'M·P',  main: '현대M포인트',  mainEn: 'Hyundai M Point', sub: '20% 사용', subEn: 'Use 20%' },
 ];
+
+// 큰 결제 카드 두 개. id는 선택 상태와 '카드결제' 분기에 쓰는 값이라 한국어 그대로 둔다
+const MAIN_PAY = [
+  { id: '카드결제', name: { ko: '카드결제', en: 'Card Payment' }, sub: { ko: '삼성페이 / 애플페이', en: 'Samsung Pay / Apple Pay' } },
+  { id: '앱카드',   name: { ko: '앱카드',   en: 'App Card' },     sub: { ko: 'QR / 바코드',         en: 'QR / Barcode' } },
+] as const;
+
+/** selectedPayment 값('카드결제' 또는 '0-1-페이코' 같은 타일 키)을 화면에 보일 이름으로 바꾼다 */
+function paymentLabel(selected: string | null, lang: Lang): string {
+  if (!selected) return '';
+  const main = MAIN_PAY.find(p => p.id === selected);
+  if (main) return main.name[lang];
+  const tile = [...PAY_ROW, ...BANK_ROW, ...GIFT_ROW].find(t => selected.endsWith(`-${t.main}`));
+  if (tile) return lang === 'en' ? tile.mainEn : tile.main;
+  return selected;
+}
+
+const TEXT = {
+  ko: {
+    tempOnly: (temps: string) => `이 메뉴는 ${temps}만 선택할 수 있습니다. 온도를 다시 확인해 주세요.`,
+    or: ' 또는 ',
+    change: '변경',
+    cafeName: '진흥원 카페',
+    colMenu: '메뉴', colQty: '수량', colPrice: '가격',
+    cartEmpty: '담은 메뉴가 없습니다',
+    qty: (n: number) => `${n}개`,
+    timeLeft: '남은시간',
+    seconds: (n: number) => `${n}초`,
+    clearAll: <>전체<br/>삭제</>,
+    selectedItems: '선택한 상품',
+    checkout: '결제하기',
+    optionHeader: '선택하신 상품의 옵션을 모두 선택해주세요',
+    closeOptions: '옵션 화면 닫기',
+    optionExtra: (p: string) => `옵션 +${p}`,
+    qtyDown: '수량 줄이기', qtyUp: '수량 늘리기',
+    qtyAria: (n: number) => `수량 ${n}개`,
+    selectedOptions: '선택된 옵션: ',
+    none: '없음',
+    resetOptions: '옵션 초기화',
+    reset: '↺ 초기화',
+    tempTitle: 'HOT / ICE 선택',
+    tempOnlyTag: (t: string) => `${t} 전용`,
+    tempOnlyNote: (t: string) => `이 메뉴는 ${t}만 선택할 수 있습니다.`,
+    sizeTitle: '사이즈 선택', shotTitle: '샷 추가', sweetTitle: '당도 선택', toppingTitle: '토핑 선택',
+    cancel: '취소',
+    addToOrder: '주문담기',
+    orderType: (label: string) => `이용 방식: ${label}`,
+    orderList: '주문 내역',
+    remove: '삭제',
+    choosePayment: '결제수단을 선택해주세요.',
+    orderAmount: '주문금액',
+    amountDue: '결제할 금액:',
+    payAmount: '결제 금액',
+    cancelAll: '전체취소',
+    back: '이전',
+    next: '다음',
+    stampTitle: '스탬프 적립',
+    stampSub: '앱 가입 시 적립된 스탬프 확인 및 사용 가능',
+    stampSave: '적립',
+    stampNotice: <>입력하신 번호는 스탬프 적립, 혜택 제공을 위해 수집 이용됩니다.<br/>APP 회원가입 시, 동일한 번호의 스탬프 이력이 자동 연동됩니다.<br/>스탬프 적립 후 6개월간 미사용 시 수집 정보는 자동 삭제됩니다.</>,
+    scanQR: 'QR 코드를 스캔해주세요',
+    scanHelp: <>앱을 열어 QR 코드를 카메라로 스캔하시거나<br/>화면에 기기를 가까이 대주세요.</>,
+    practiceOnly: '※ 실제 주문·결제는 진행되지 않습니다.',
+    ok: '확인',
+    cardTitle: '카드 결제 (간편 결제)',
+    totalPay: '총 결제금액', installment: '할부개월', lumpSum: '일시불', cardNumber: '카드번호',
+    requestApproval: '승인 요청',
+    insertCard: '다음 그림과 같이 신용/체크카드를 넣어주세요.',
+    insertCardNote: '(삼성페이는 카드 리더기에, 애플페이는 NFC 리더기에 휴대폰을 터치해주세요.)',
+    paidAmount: (p: string) => `결제 금액 : ${p}`,
+    paidOk: '결제가 정상적으로 처리되었습니다.',
+    askReceipt: '영수증을 출력 하시겠습니까?',
+    receiptHelp: <>예 : 출력&nbsp;&nbsp;/&nbsp;&nbsp;아니오 : 미출력</>,
+    yes: '예', no: '아니오',
+    payDone: '결제 완료!',
+    orderOf: (label: string) => `${label} 주문`,
+    waitNumber: '대기번호',
+    waitReceipt: '영수증 출력이 완료될 때까지 기다려 주세요.',
+    pickupHelp: <>상품제조가 완료되어 대기번호가 호출되면<br />픽업대로 오시기 바랍니다. 감사합니다.</>,
+    newOrder: '새 주문하기',
+  },
+  en: {
+    tempOnly: (temps: string) => `Only ${temps} is available for this item. Please check the temperature again.`,
+    or: ' or ',
+    change: 'Change',
+    cafeName: 'Jinheungwon Cafe',
+    colMenu: 'Item', colQty: 'Qty', colPrice: 'Price',
+    cartEmpty: 'No items added yet',
+    qty: (n: number) => `${n}`,
+    timeLeft: 'Time left',
+    seconds: (n: number) => `${n}s`,
+    clearAll: <>Clear<br/>All</>,
+    selectedItems: 'Items',
+    checkout: 'Checkout',
+    optionHeader: 'Please choose all options for your item',
+    closeOptions: 'Close options',
+    optionExtra: (p: string) => `Options +${p}`,
+    qtyDown: 'Decrease quantity', qtyUp: 'Increase quantity',
+    qtyAria: (n: number) => `Quantity ${n}`,
+    selectedOptions: 'Selected options: ',
+    none: 'None',
+    resetOptions: 'Reset options',
+    reset: '↺ Reset',
+    tempTitle: 'Choose HOT / ICE',
+    tempOnlyTag: (t: string) => `${t} only`,
+    tempOnlyNote: (t: string) => `Only ${t} is available for this item.`,
+    sizeTitle: 'Size', shotTitle: 'Extra Shot', sweetTitle: 'Sweetness', toppingTitle: 'Topping',
+    cancel: 'Cancel',
+    addToOrder: 'Add to Order',
+    orderType: (label: string) => `Order type: ${label}`,
+    orderList: 'Your Order',
+    remove: 'Remove',
+    choosePayment: 'Please choose a payment method.',
+    orderAmount: 'Order total',
+    amountDue: 'Amount due:',
+    payAmount: 'Total',
+    cancelAll: 'Cancel All',
+    back: 'Back',
+    next: 'Next',
+    stampTitle: 'Collect Stamps',
+    stampSub: 'Check and use the stamps saved with your app membership',
+    stampSave: 'Collect',
+    stampNotice: <>Your number is collected to save stamps and provide benefits.<br/>When you join the app, stamps saved under the same number are linked automatically.<br/>If stamps are not used for 6 months, the collected information is deleted automatically.</>,
+    scanQR: 'Please scan the QR code',
+    scanHelp: <>Open the app and scan the QR code with your camera,<br/>or hold your device close to the screen.</>,
+    practiceOnly: '※ This is practice only. No real order or payment is made.',
+    ok: 'OK',
+    cardTitle: 'Card Payment (Easy Pay)',
+    totalPay: 'Total', installment: 'Installments', lumpSum: 'Single payment', cardNumber: 'Card number',
+    requestApproval: 'Request Approval',
+    insertCard: 'Please insert your credit/debit card as shown below.',
+    insertCardNote: '(For Samsung Pay, touch your phone to the card reader. For Apple Pay, touch it to the NFC reader.)',
+    paidAmount: (p: string) => `Amount: ${p}`,
+    paidOk: 'Your payment was successful.',
+    askReceipt: 'Would you like a receipt?',
+    receiptHelp: <>Yes: Print&nbsp;&nbsp;/&nbsp;&nbsp;No: Don't print</>,
+    yes: 'Yes', no: 'No',
+    payDone: 'Payment Complete!',
+    orderOf: (label: string) => `Order: ${label}`,
+    waitNumber: 'Order Number',
+    waitReceipt: 'Please wait until your receipt is printed.',
+    pickupHelp: <>When your order is ready and your number is called,<br />please come to the pickup counter. Thank you.</>,
+    newOrder: 'New Order',
+  },
+};
 
 export default function CafePage() {
   const navigate = useNavigate();
@@ -227,6 +399,11 @@ export default function CafePage() {
   const [orderType, setOrderType] = useState<OrderType | null>(null);
   const ordering = orderType !== null;
 
+  // 화면 언어. 첫 화면에서만 바꿀 수 있고, 카페에 다시 들어오면 한국어로 시작한다
+  const [lang, setLang] = useState<Lang>('ko');
+  const t = TEXT[lang];
+  const won = (n: number) => formatWon(n, lang);
+
   // 주문 제한 시간은 이용 방식을 고른 뒤에만 센다 (첫 화면에서는 멈춤, 타이머는 항상 하나)
   useEffect(() => {
     if (!ordering) return;
@@ -246,11 +423,11 @@ export default function CafePage() {
   const popupPrice = popupMenu ? (popupMenu.price + optionExtra) * popupQty : 0;
   const selectedOptionsText = [
     popupTemp,
-    addedLabel(SIZE_CHOICES, popupOptions.size),
-    addedLabel(SHOT_CHOICES, popupOptions.shot),
-    addedLabel(SWEET_CHOICES, popupOptions.sweetness),
-    addedLabel(TOPPING_CHOICES, popupOptions.topping),
-  ].filter(Boolean).join(', ') || '없음';
+    addedLabel(SIZE_CHOICES, popupOptions.size, lang),
+    addedLabel(SHOT_CHOICES, popupOptions.shot, lang),
+    addedLabel(SWEET_CHOICES, popupOptions.sweetness, lang),
+    addedLabel(TOPPING_CHOICES, popupOptions.topping, lang),
+  ].filter(Boolean).join(', ') || t.none;
 
   // 화면의 비활성 카드와 별개로, 허용되지 않은 온도는 상태에 들어가지 않게 한 번 더 막는다
   const selectTemp = (t: Temp) => {
@@ -266,7 +443,6 @@ export default function CafePage() {
           next[idx] = { ...next[idx], qty: next[idx].qty + 1 };
           return next;
         }
-        if (prev.length >= 3) { alert('더이상 장바구니에 담을 수 없습니다.'); return prev; }
         return [...prev, { menu, temp: null, qty: 1, optionExtra: 0 }];
       });
       return;
@@ -288,7 +464,7 @@ export default function CafePage() {
     // 주문담기 단계 검증: 이 메뉴에서 고를 수 없는 온도(또는 온도 미선택)는 장바구니에 넣지 않는다
     if (!isTempAllowed(popupMenu, newTemp)) {
       setPopupTemp(defaultTemp(popupMenu));
-      alert(`이 메뉴는 ${popupMenu.temps.join(' 또는 ')}만 선택할 수 있습니다. 온도를 다시 확인해 주세요.`);
+      alert(t.tempOnly(popupMenu.temps.join(t.or)));
       return;
     }
     setCart(prev => {
@@ -298,7 +474,6 @@ export default function CafePage() {
         next[idx] = { ...next[idx], qty: next[idx].qty + popupQty };
         return next;
       }
-      if (prev.length >= 3) { alert('더이상 장바구니에 담을 수 없습니다.'); return prev; }
       return [...prev, { menu: popupMenu, temp: newTemp, qty: popupQty, optionExtra }];
     });
     setPopupMenu(null);
@@ -347,13 +522,15 @@ export default function CafePage() {
   const nextDisabled = optionsPhase === 'payment' && !selectedPayment;
 
   if (orderType === null) {
-    return <CafeStartScreen onSelect={chooseOrderType} />;
+    return <CafeStartScreen onSelect={chooseOrderType} lang={lang} onLangChange={setLang} />;
   }
   const orderTypeInfo = getOrderType(orderType);
+  const orderTypeLabel = orderTypeInfo.label[lang];
   const OrderTypeIcon = orderTypeInfo.icon;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#fff', overflow: 'hidden', fontFamily: '"Apple SD Gothic Neo", "Malgun Gothic", sans-serif', position: 'relative' }}>
+    <LangProvider value={lang}>
+    <div lang={lang} style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#fff', overflow: 'hidden', fontFamily: '"Apple SD Gothic Neo", "Malgun Gothic", sans-serif', position: 'relative' }}>
 
       {/* ── 메인 헤더 ── */}
       <div style={{ background: Y, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '21px 30px', flexShrink: 0 }}>
@@ -362,16 +539,13 @@ export default function CafePage() {
         <div style={{ width: 260, display: 'flex' }}>
           <button onClick={() => setOrderType(null)} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', color: BK, border: 'none', borderRadius: 999, fontSize: 28, padding: '10px 20px', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
             <OrderTypeIcon size={32} strokeWidth={2.5} aria-hidden="true" />
-            {orderTypeInfo.label}
-            <span style={{ fontSize: 24, fontWeight: 700, color: '#444', marginLeft: 4 }}>변경</span>
+            {orderTypeLabel}
+            <span style={{ fontSize: 24, fontWeight: 700, color: '#444', marginLeft: 4 }}>{t.change}</span>
           </button>
         </div>
-        <span style={{ fontSize: 42, fontWeight: 900, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,0.15)' }}>진흥원 카페</span>
-        <div style={{ width: 260, display: 'flex', justifyContent: 'flex-end' }}>
-          <button style={{ background: '#fff', color: '#333', border: 'none', borderRadius: 18, fontSize: 30, padding: '12px 24px', fontWeight: 600, cursor: 'pointer' }}>
-            🌐 언어
-          </button>
-        </div>
+        <span style={{ fontSize: 42, fontWeight: 900, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,0.15)' }}>{t.cafeName}</span>
+        {/* 언어 버튼 자리. 언어는 첫 화면에서만 고르므로 버튼은 없애고, 가게 이름이 가운데에 오도록 빈 칸만 둔다 */}
+        <div style={{ width: 260 }} aria-hidden="true" />
       </div>
 
       {/* ── 카테고리 탭 ── */}
@@ -383,7 +557,7 @@ export default function CafePage() {
             border: 'none', background: 'none', cursor: 'pointer',
             borderBottom: `3px solid ${activeSubTab === tab ? Y : 'transparent'}`,
             marginBottom: -3, whiteSpace: 'nowrap',
-          }}>{TAB_LABEL[tab]}</button>
+          }}>{TAB_LABEL[lang][tab]}</button>
         ))}
       </div>
 
@@ -397,11 +571,11 @@ export default function CafePage() {
             }}>
               <div style={{ position: 'relative', width: 210, height: 210, borderRadius: 30, background: MENU_IMAGE[menu.id] ? 'none' : menu.gradient, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 80, marginBottom: 10, overflow: 'hidden' }}>
                 {MENU_IMAGE[menu.id]
-                  ? <img src={MENU_IMAGE[menu.id]} alt={menu.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }}/>
+                  ? <img src={MENU_IMAGE[menu.id]} alt={menuName(menu, lang)} style={{ width: '100%', height: '100%', objectFit: 'cover' }}/>
                   : menu.emoji}
               </div>
-              <span style={{ fontSize: 26, color: '#222', fontWeight: 600, textAlign: 'center', lineHeight: 1.3, wordBreak: 'keep-all', marginBottom: 5 }}>{menu.name}</span>
-              <span style={{ fontSize: 24, color: '#555' }}>{menu.price.toLocaleString()}원</span>
+              <span style={{ fontSize: 26, color: '#222', fontWeight: 600, textAlign: 'center', lineHeight: 1.3, wordBreak: 'keep-all', marginBottom: 5 }}>{menuName(menu, lang)}</span>
+              <span style={{ fontSize: 24, color: '#555' }}>{won(menu.price)}</span>
             </button>
           ))}
         </div>
@@ -413,12 +587,14 @@ export default function CafePage() {
         {/* 왼쪽: 장바구니 */}
         <div style={{ flex: 3, borderRight: '1px solid #ddd' }}>
           <div style={{ display: 'flex', alignItems: 'center', padding: '12px 14px', background: '#efefef', borderBottom: '1px solid #ddd' }}>
-            <div style={{ flex: 1, textAlign: 'center', fontSize: 24, color: '#555', fontWeight: 600 }}>메뉴</div>
-            <div style={{ width: 150, textAlign: 'center', fontSize: 24, color: '#555', fontWeight: 600 }}>수량</div>
-            <div style={{ width: 100, textAlign: 'center', fontSize: 24, color: '#555', fontWeight: 600 }}>가격</div>
+            <div style={{ flex: 1, textAlign: 'center', fontSize: 24, color: '#555', fontWeight: 600 }}>{t.colMenu}</div>
+            <div style={{ width: 150, textAlign: 'center', fontSize: 24, color: '#555', fontWeight: 600 }}>{t.colQty}</div>
+            <div style={{ width: 100, textAlign: 'center', fontSize: 24, color: '#555', fontWeight: 600 }}>{t.colPrice}</div>
           </div>
+          {/* 장바구니 줄 수 제한이 없으므로, 목록은 약 3줄 높이까지만 늘어나고 그 이상은 이 안에서 스크롤된다 (위 메뉴 영역이 줄어들지 않게) */}
+          <div style={{ maxHeight: 216, overflowY: 'auto' }}>
           {cart.length === 0 ? (
-            <div style={{ padding: '24px 14px', textAlign: 'center', fontSize: 24, color: '#bbb' }}>담은 메뉴가 없습니다</div>
+            <div style={{ padding: '24px 14px', textAlign: 'center', fontSize: 24, color: '#bbb' }}>{t.cartEmpty}</div>
           ) : cart.map((item, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'center', padding: '12px 14px', gap: 8, borderTop: i > 0 ? '1px solid #eee' : undefined }}>
               <button onClick={() => removeFromCart(i)} style={{
@@ -428,7 +604,7 @@ export default function CafePage() {
                 flexShrink: 0, lineHeight: 1,
               }}>✕</button>
               <span style={{ flex: 1, fontSize: 22, fontWeight: 600, color: '#222', lineHeight: 1.3, wordBreak: 'keep-all' }}>
-                {item.temp ? `(${item.temp}) ` : ''}{item.menu.name}
+                {item.temp ? `(${item.temp}) ` : ''}{menuName(item.menu, lang)}
               </span>
               <div style={{ width: 150, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                 <button onClick={() => updateQty(i, -1)} style={{
@@ -437,7 +613,7 @@ export default function CafePage() {
                   cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
                   lineHeight: 1, flexShrink: 0,
                 }}>−</button>
-                <span style={{ fontSize: 22, fontWeight: 600, color: Y, minWidth: 40, textAlign: 'center' }}>{item.qty}개</span>
+                <span style={{ fontSize: 22, fontWeight: 600, color: Y, minWidth: 40, textAlign: 'center' }}>{t.qty(item.qty)}</span>
                 <button onClick={() => updateQty(i, 1)} style={{
                   width: 44, height: 44, borderRadius: '50%', border: 'none',
                   background: BK, color: '#fff', fontSize: 28, fontWeight: 700,
@@ -446,28 +622,29 @@ export default function CafePage() {
                 }}>+</button>
               </div>
               <span style={{ width: 100, textAlign: 'right', fontSize: 22, fontWeight: 600, color: '#333', flexShrink: 0 }}>
-                {((item.menu.price + item.optionExtra) * item.qty).toLocaleString()}원
+                {won((item.menu.price + item.optionExtra) * item.qty)}
               </span>
             </div>
           ))}
+          </div>
         </div>
 
         {/* 오른쪽: 타이머 + 결제 */}
         <div style={{ flex: 2, display: 'flex', flexDirection: 'column', padding: '14px 18px', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <div style={{ fontSize: 22, color: '#777' }}>남은시간</div>
-              <div style={{ fontSize: 42, fontWeight: 700, color: Y, lineHeight: 1 }}>{timer}초</div>
+              <div style={{ fontSize: 22, color: '#777' }}>{t.timeLeft}</div>
+              <div style={{ fontSize: 42, fontWeight: 700, color: Y, lineHeight: 1 }}>{t.seconds(timer)}</div>
             </div>
             <button onClick={resetAll} style={{
               width: 90, height: 90, borderRadius: '50%', border: 'none',
               background: Y, color: '#fff', fontSize: 22, fontWeight: 700,
               cursor: 'pointer', lineHeight: 1.2,
-            }}>전체<br/>삭제</button>
+            }}>{t.clearAll}</button>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 24, color: '#555' }}>
-            <span>선택한 상품</span>
-            <strong style={{ color: BK, fontSize: 28 }}>{totalQty}개</strong>
+            <span>{t.selectedItems}</span>
+            <strong style={{ color: BK, fontSize: 28 }}>{t.qty(totalQty)}</strong>
           </div>
           <button onClick={goToCheckout} style={{
             background: '#1a1a1a', color: Y, border: 'none', borderRadius: 14,
@@ -475,8 +652,8 @@ export default function CafePage() {
             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, lineHeight: 1.3,
           }}>
             <span style={{ fontSize: 30 }}>🛒</span>
-            <span>{totalPrice.toLocaleString()}원</span>
-            <span>결제하기</span>
+            <span>{won(totalPrice)}</span>
+            <span>{t.checkout}</span>
           </button>
         </div>
       </div>
@@ -490,49 +667,49 @@ export default function CafePage() {
           tone: t === 'HOT' ? 'hot' as const : 'ice' as const,
           disabled: !popupMenu.temps.includes(t),
         }));
-        const sizeChoices = SIZE_CHOICES.map(c => ({ ...c, icon: <SizeIcon size={c.value} /> }));
-        const shotChoices = SHOT_CHOICES.map(c => ({ ...c, icon: <ShotIcon shots={c.value} /> }));
-        const sweetChoices = SWEET_CHOICES.map(c => ({ ...c, icon: <SweetIcon kind={c.value} /> }));
-        const toppingChoices = TOPPING_CHOICES.map(c => ({ ...c, icon: <ToppingIcon kind={c.value} /> }));
+        const sizeChoices = SIZE_CHOICES.map(c => ({ ...c, label: choiceLabel(c, lang), icon: <SizeIcon size={c.value} /> }));
+        const shotChoices = SHOT_CHOICES.map(c => ({ ...c, label: choiceLabel(c, lang), icon: <ShotIcon shots={c.value} /> }));
+        const sweetChoices = SWEET_CHOICES.map(c => ({ ...c, label: choiceLabel(c, lang), icon: <SweetIcon kind={c.value} /> }));
+        const toppingChoices = TOPPING_CHOICES.map(c => ({ ...c, label: choiceLabel(c, lang), icon: <ToppingIcon kind={c.value} /> }));
         return (
           <div style={{ position: 'absolute', inset: 0, background: '#fff', zIndex: 100, display: 'flex', flexDirection: 'column' }}>
 
             {/* 헤더 */}
             <div style={{ background: '#FFD600', padding: '30px 42px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-              <span style={{ fontSize: 33, fontWeight: 700, color: '#222' }}>선택하신 상품의 옵션을 모두 선택해주세요</span>
-              <button onClick={() => setPopupMenu(null)} aria-label="옵션 화면 닫기" style={{ width: 72, height: 72, background: '#e6b800', borderRadius: '50%', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 39, fontWeight: 900, color: '#333', cursor: 'pointer' }}>✕</button>
+              <span style={{ fontSize: 33, fontWeight: 700, color: '#222' }}>{t.optionHeader}</span>
+              <button onClick={() => setPopupMenu(null)} aria-label={t.closeOptions} style={{ width: 72, height: 72, background: '#e6b800', borderRadius: '50%', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 39, fontWeight: 900, color: '#333', cursor: 'pointer' }}>✕</button>
             </div>
 
             {/* 상품 정보 */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 30, padding: '30px 42px', borderBottom: '1px solid #eee', flexShrink: 0 }}>
               <div style={{ width: 150, height: 150, borderRadius: 24, background: MENU_IMAGE[popupMenu.id] ? 'none' : popupMenu.gradient, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 72, flexShrink: 0, overflow: 'hidden' }}>
                 {MENU_IMAGE[popupMenu.id]
-                  ? <img src={MENU_IMAGE[popupMenu.id]} alt={popupMenu.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }}/>
+                  ? <img src={MENU_IMAGE[popupMenu.id]} alt={menuName(popupMenu, lang)} style={{ width: '100%', height: '100%', objectFit: 'cover' }}/>
                   : popupMenu.emoji}
               </div>
               <div style={{ flex: 1 }}>
                 <p style={{ margin: 0, fontSize: 39, fontWeight: 700, color: '#222' }}>
-                  {popupTemp ? `(${popupTemp}) ` : ''}{popupMenu.name}
+                  {popupTemp ? `(${popupTemp}) ` : ''}{menuName(popupMenu, lang)}
                 </p>
                 <p style={{ margin: '6px 0 0', fontSize: 45, fontWeight: 900, color: '#FF6600' }}>
-                  {popupPrice.toLocaleString()}원
-                  {optionExtra > 0 && <span style={{ fontSize: 30, color: '#aaa', fontWeight: 400, marginLeft: 12 }}>옵션 +{optionExtra.toLocaleString()}원</span>}
+                  {won(popupPrice)}
+                  {optionExtra > 0 && <span style={{ fontSize: 30, color: '#aaa', fontWeight: 400, marginLeft: 12 }}>{t.optionExtra(won(optionExtra))}</span>}
                 </p>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-                <button onClick={() => setPopupQty(q => Math.max(1, q - 1))} aria-label="수량 줄이기" style={{ width: 78, height: 78, borderRadius: '50%', border: `2px solid ${BK}`, background: '#fff', fontSize: 48, fontWeight: 700, cursor: 'pointer', lineHeight: 1 }}>−</button>
-                <span style={{ fontSize: 42, fontWeight: 700, minWidth: 48, textAlign: 'center' }} aria-label={`수량 ${popupQty}개`}>{popupQty}</span>
-                <button onClick={() => setPopupQty(q => q + 1)} aria-label="수량 늘리기" style={{ width: 78, height: 78, borderRadius: '50%', border: `2px solid ${BK}`, background: '#fff', fontSize: 48, fontWeight: 700, cursor: 'pointer', lineHeight: 1 }}>+</button>
+                <button onClick={() => setPopupQty(q => Math.max(1, q - 1))} aria-label={t.qtyDown} style={{ width: 78, height: 78, borderRadius: '50%', border: `2px solid ${BK}`, background: '#fff', fontSize: 48, fontWeight: 700, cursor: 'pointer', lineHeight: 1 }}>−</button>
+                <span style={{ fontSize: 42, fontWeight: 700, minWidth: 48, textAlign: 'center' }} aria-label={t.qtyAria(popupQty)}>{popupQty}</span>
+                <button onClick={() => setPopupQty(q => q + 1)} aria-label={t.qtyUp} style={{ width: 78, height: 78, borderRadius: '50%', border: `2px solid ${BK}`, background: '#fff', fontSize: 48, fontWeight: 700, cursor: 'pointer', lineHeight: 1 }}>+</button>
               </div>
             </div>
 
             {/* 선택된 옵션 바 */}
             <div style={{ margin: '18px 36px', background: '#FFF9C4', border: '2px solid #FFD600', borderRadius: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '15px 30px', flexShrink: 0 }}>
               <div style={{ minWidth: 0, wordBreak: 'keep-all' }} aria-live="polite">
-                <span style={{ fontSize: 30, color: '#666' }}>선택된 옵션: </span>
+                <span style={{ fontSize: 30, color: '#666' }}>{t.selectedOptions}</span>
                 <span style={{ fontSize: 30, color: '#333', fontWeight: 600 }}>{selectedOptionsText}</span>
               </div>
-              <button onClick={resetOptions} aria-label="옵션 초기화" style={{ flexShrink: 0, marginLeft: 18, background: '#333', color: '#fff', fontSize: 27, fontWeight: 700, borderRadius: 15, padding: '9px 24px', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap' }}>↺ 초기화</button>
+              <button onClick={resetOptions} aria-label={t.resetOptions} style={{ flexShrink: 0, marginLeft: 18, background: '#333', color: '#fff', fontSize: 27, fontWeight: 700, borderRadius: 15, padding: '9px 24px', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap' }}>{t.reset}</button>
             </div>
 
             {/* 옵션 목록 */}
@@ -541,35 +718,35 @@ export default function CafePage() {
               {popupMenu.temps.length > 0 && (
                 <OptionGroup
                   name="cafe-opt-temp"
-                  title="HOT / ICE 선택"
+                  title={t.tempTitle}
                   choices={tempChoices}
                   selected={popupTemp}
-                  onSelect={t => { if (t) selectTemp(t); }}
+                  onSelect={v => { if (v) selectTemp(v); }}
                   showPrice={false}
                   headExtra={onlyTemp && (
-                    <span className={`cafe-opt-only cafe-opt-only--${onlyTemp === 'HOT' ? 'hot' : 'ice'}`}>{onlyTemp} 전용</span>
+                    <span className={`cafe-opt-only cafe-opt-only--${onlyTemp === 'HOT' ? 'hot' : 'ice'}`}>{t.tempOnlyTag(onlyTemp)}</span>
                   )}
-                  note={onlyTemp ? { id: 'cafe-opt-temp-note', text: `이 메뉴는 ${onlyTemp}만 선택할 수 있습니다.` } : undefined}
+                  note={onlyTemp ? { id: 'cafe-opt-temp-note', text: t.tempOnlyNote(onlyTemp) } : undefined}
                 />
               )}
 
-              <OptionGroup name="cafe-opt-size" title="사이즈 선택" choices={sizeChoices}
+              <OptionGroup name="cafe-opt-size" title={t.sizeTitle} choices={sizeChoices}
                 selected={popupOptions.size} onSelect={v => setPopupOptions(o => ({ ...o, size: v }))} />
 
-              <OptionGroup name="cafe-opt-shot" title="샷 추가" choices={shotChoices}
+              <OptionGroup name="cafe-opt-shot" title={t.shotTitle} choices={shotChoices}
                 selected={popupOptions.shot} onSelect={v => setPopupOptions(o => ({ ...o, shot: v }))} />
 
-              <OptionGroup name="cafe-opt-sweet" title="당도 선택" choices={sweetChoices}
+              <OptionGroup name="cafe-opt-sweet" title={t.sweetTitle} choices={sweetChoices}
                 selected={popupOptions.sweetness} onSelect={v => setPopupOptions(o => ({ ...o, sweetness: v }))} />
 
-              <OptionGroup name="cafe-opt-topping" title="토핑 선택" choices={toppingChoices}
+              <OptionGroup name="cafe-opt-topping" title={t.toppingTitle} choices={toppingChoices}
                 selected={popupOptions.topping} onSelect={v => setPopupOptions(o => ({ ...o, topping: v }))} />
             </div>
 
             {/* 하단 버튼 */}
             <div style={{ display: 'flex', borderTop: '1px solid #ddd', flexShrink: 0 }}>
-              <button onClick={() => setPopupMenu(null)} style={{ flex: 1, background: '#222', color: '#fff', fontSize: 39, fontWeight: 700, padding: '42px 0', border: 'none', cursor: 'pointer' }}>취소</button>
-              <button onClick={addToCart} style={{ flex: 1, background: Y, color: '#fff', fontSize: 39, fontWeight: 700, padding: '42px 0', border: 'none', cursor: 'pointer' }}>주문담기</button>
+              <button onClick={() => setPopupMenu(null)} style={{ flex: 1, background: '#222', color: '#fff', fontSize: 39, fontWeight: 700, padding: '42px 0', border: 'none', cursor: 'pointer' }}>{t.cancel}</button>
+              <button onClick={addToCart} style={{ flex: 1, background: Y, color: '#fff', fontSize: 39, fontWeight: 700, padding: '42px 0', border: 'none', cursor: 'pointer' }}>{t.addToOrder}</button>
             </div>
           </div>
         );
@@ -579,11 +756,11 @@ export default function CafePage() {
       {showOptions && (
         <div style={{ position: 'absolute', inset: 0, background: '#fff', zIndex: 50, display: 'flex', flexDirection: 'column' }}>
           <div style={{ background: Y, padding: '42px 48px', flexShrink: 0 }}>
-            <h1 style={{ margin: 0, fontSize: 57, fontWeight: 900, textAlign: 'center', color: BK }}>진흥원 카페</h1>
+            <h1 style={{ margin: 0, fontSize: 57, fontWeight: 900, textAlign: 'center', color: BK }}>{t.cafeName}</h1>
             <div style={{ display: 'flex', justifyContent: 'center', marginTop: 18 }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12, background: '#fff', color: BK, borderRadius: 999, padding: '10px 30px', fontSize: 36, fontWeight: 800 }}>
                 <OrderTypeIcon size={40} strokeWidth={2.5} aria-hidden="true" />
-                이용 방식: {orderTypeInfo.label}
+                {t.orderType(orderTypeLabel)}
               </span>
             </div>
           </div>
@@ -592,34 +769,34 @@ export default function CafePage() {
 
             {optionsPhase === 'review' && (
               <div>
-                <p style={{ fontSize: 51, fontWeight: 700, marginBottom: 42, color: BK }}>주문 내역</p>
+                <p style={{ fontSize: 51, fontWeight: 700, marginBottom: 42, color: BK }}>{t.orderList}</p>
                 {cart.map((item, i) => (
                   <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 30, padding: '36px 0', borderBottom: '1px solid #eee' }}>
                     <div style={{ width: 102, height: 102, borderRadius: 20, overflow: 'hidden', flexShrink: 0, background: item.menu.gradient, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 56 }}>
                       {MENU_IMAGE[item.menu.id]
-                        ? <img src={MENU_IMAGE[item.menu.id]} alt={item.menu.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ? <img src={MENU_IMAGE[item.menu.id]} alt={menuName(item.menu, lang)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         : item.menu.emoji}
                     </div>
                     <div style={{ flex: 1 }}>
-                      <p style={{ margin: 0, fontWeight: 700, fontSize: 45 }}>{item.menu.name}{item.temp ? ` (${item.temp})` : ''}</p>
-                      <p style={{ margin: '6px 0 0', color: '#FF3300', fontSize: 39, fontWeight: 700 }}>{((item.menu.price + item.optionExtra) * item.qty).toLocaleString()}원</p>
+                      <p style={{ margin: 0, fontWeight: 700, fontSize: 45 }}>{menuName(item.menu, lang)}{item.temp ? ` (${item.temp})` : ''}</p>
+                      <p style={{ margin: '6px 0 0', color: '#FF3300', fontSize: 39, fontWeight: 700 }}>{won((item.menu.price + item.optionExtra) * item.qty)}</p>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
                       <button onClick={() => updateQty(i, -1)} style={{ width: 84, height: 84, borderRadius: '50%', border: `2px solid ${BK}`, background: '#fff', fontSize: 45, fontWeight: 700, cursor: 'pointer' }}>−</button>
                       <span style={{ fontSize: 45, fontWeight: 700, minWidth: 54, textAlign: 'center' }}>{item.qty}</span>
                       <button onClick={() => updateQty(i, 1)} style={{ width: 84, height: 84, borderRadius: '50%', border: `2px solid ${BK}`, background: '#fff', fontSize: 45, fontWeight: 700, cursor: 'pointer' }}>+</button>
                     </div>
-                    <button onClick={() => removeFromCart(i)} style={{ background: '#e53e3e', color: '#fff', border: 'none', borderRadius: 21, padding: '18px 30px', fontSize: 36, fontWeight: 700, cursor: 'pointer' }}>삭제</button>
+                    <button onClick={() => removeFromCart(i)} style={{ background: '#e53e3e', color: '#fff', border: 'none', borderRadius: 21, padding: '18px 30px', fontSize: 36, fontWeight: 700, cursor: 'pointer' }}>{t.remove}</button>
                   </div>
                 ))}
               </div>
             )}
 
             {optionsPhase === 'payment' && (() => {
-              const stepBadge = (n: number, text: string) => (
+              const stepBadge = (n: number, label: string) => (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 24, marginBottom: 24 }}>
                   <span style={{ background: Y, color: BK, fontSize: 33, fontWeight: 800, padding: '9px 30px', borderRadius: 60 }}>STEP{n}</span>
-                  <span style={{ fontSize: 36, fontWeight: 600, color: '#222' }}>{text}</span>
+                  <span style={{ fontSize: 36, fontWeight: 600, color: '#222' }}>{label}</span>
                 </div>
               );
               const markBadge = (mc: string, mt: string) => {
@@ -642,11 +819,11 @@ export default function CafePage() {
               );
               return (
                 <div>
-                  {stepBadge(1, '결제수단을 선택해주세요.')}
+                  {stepBadge(1, t.choosePayment)}
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, marginBottom: 24 }}>
                     {[
-                      { name: '카드결제', sub: '삼성페이 / 애플페이', icon: (
+                      { ...MAIN_PAY[0], icon: (
                         <svg viewBox="0 0 92 64" width={180} height={126}>
                           <rect x="14" y="14" width="62" height="42" rx="5" fill="#F0C14B" stroke="#B8862A" strokeWidth="1.5"/>
                           <rect x="22" y="22" width="14" height="10" rx="2" fill="#B8862A"/>
@@ -656,7 +833,7 @@ export default function CafePage() {
                           <rect x="14" y="34" width="42" height="3" rx="1.5" fill="#B8862A" opacity=".4"/>
                         </svg>
                       )},
-                      { name: '앱카드', sub: 'QR / 바코드', icon: (
+                      { ...MAIN_PAY[1], icon: (
                         <svg viewBox="0 0 92 64" width={180} height={126}>
                           <rect x="30" y="4" width="34" height="56" rx="6" fill="#E8EAF0" stroke="#9DA3B2" strokeWidth="1.5"/>
                           <rect x="34" y="22" width="26" height="18" rx="2.5" fill="#F0C14B" stroke="#B8862A" strokeWidth="1"/>
@@ -665,27 +842,27 @@ export default function CafePage() {
                           <circle cx="47" cy="54" r="2" fill="#9DA3B2"/>
                         </svg>
                       )},
-                    ].map(({ name, sub, icon }) => (
-                      <button key={name} onClick={() => setSelectedPayment(name)} style={{
+                    ].map(({ id, name, sub, icon }) => (
+                      <button key={id} onClick={() => setSelectedPayment(id)} style={{
                         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12,
-                        padding: '30px 18px', border: `3px solid ${selectedPayment === name ? Y : '#e0e0e0'}`,
-                        borderRadius: 30, background: selectedPayment === name ? '#fffbe6' : '#fff',
+                        padding: '30px 18px', border: `3px solid ${selectedPayment === id ? Y : '#e0e0e0'}`,
+                        borderRadius: 30, background: selectedPayment === id ? '#fffbe6' : '#fff',
                         cursor: 'pointer',
                       }}>
                         {icon}
-                        <span style={{ fontSize: 39, fontWeight: 700, color: '#222' }}>{name}</span>
-                        <span style={{ fontSize: 27, color: '#888' }}>{sub}</span>
+                        <span style={{ fontSize: 39, fontWeight: 700, color: '#222' }}>{name[lang]}</span>
+                        <span style={{ fontSize: 27, color: '#888' }}>{sub[lang]}</span>
                       </button>
                     ))}
                   </div>
 
                   {[PAY_ROW, BANK_ROW].map((row, ri) => (
                     <div key={ri} style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 15, marginBottom: 18 }}>
-                      {row.map((t, i) => smallTile(t.markColor, t.markText, t.main, (t as {sub?: string}).sub, selectedPayment === `${ri}-${i}-${t.main}`, () => setSelectedPayment(`${ri}-${i}-${t.main}`)))}
+                      {row.map((p, i) => smallTile(p.markColor, p.markText, lang === 'en' ? p.mainEn : p.main, lang === 'en' ? p.subEn : p.sub, selectedPayment === `${ri}-${i}-${p.main}`, () => setSelectedPayment(`${ri}-${i}-${p.main}`)))}
                     </div>
                   ))}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 15, marginBottom: 18 }}>
-                    {GIFT_ROW.map((t, i) => smallTile(t.markColor, t.markText, t.main, (t as {sub?: string}).sub, selectedPayment === `gift-${i}-${t.main}`, () => setSelectedPayment(`gift-${i}-${t.main}`)))}
+                    {GIFT_ROW.map((p, i) => smallTile(p.markColor, p.markText, lang === 'en' ? p.mainEn : p.main, lang === 'en' ? p.subEn : p.sub, selectedPayment === `gift-${i}-${p.main}`, () => setSelectedPayment(`gift-${i}-${p.main}`)))}
                   </div>
                 </div>
               );
@@ -696,19 +873,19 @@ export default function CafePage() {
             {optionsPhase === 'payment' ? (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
                 <div style={{ display: 'flex', gap: 48 }}>
-                  <span style={{ fontSize: 36, color: '#666' }}>주문금액 <strong style={{ color: BK }}>{totalPrice.toLocaleString()}원</strong></span>
-                  <span style={{ fontSize: 36, color: '#666' }}>결제할 금액: <strong style={{ color: '#FF3300' }}>{totalPrice.toLocaleString()}원</strong></span>
+                  <span style={{ fontSize: 36, color: '#666' }}>{t.orderAmount} <strong style={{ color: BK }}>{won(totalPrice)}</strong></span>
+                  <span style={{ fontSize: 36, color: '#666' }}>{t.amountDue} <strong style={{ color: '#FF3300' }}>{won(totalPrice)}</strong></span>
                 </div>
               </div>
             ) : (
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 24, fontSize: 39, fontWeight: 700 }}>
-                <span>결제 금액</span><span>{totalPrice.toLocaleString()}원</span>
+                <span>{t.payAmount}</span><span>{won(totalPrice)}</span>
               </div>
             )}
             <div style={{ display: 'flex', gap: 24 }}>
-              <button onClick={startNewOrder} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: 'none', background: '#e53e3e', color: '#fff', fontSize: 39, fontWeight: 700, cursor: 'pointer' }}>전체취소</button>
-              <button onClick={handleBack} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: `2px solid ${BK}`, background: '#fff', color: BK, fontSize: 39, fontWeight: 700, cursor: 'pointer' }}>이전</button>
-              <button onClick={handleNext} disabled={nextDisabled} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: 'none', background: nextDisabled ? '#ccc' : Y, color: nextDisabled ? '#fff' : BK, fontSize: 39, fontWeight: 700, cursor: nextDisabled ? 'default' : 'pointer' }}>다음</button>
+              <button onClick={startNewOrder} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: 'none', background: '#e53e3e', color: '#fff', fontSize: 39, fontWeight: 700, cursor: 'pointer' }}>{t.cancelAll}</button>
+              <button onClick={handleBack} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: `2px solid ${BK}`, background: '#fff', color: BK, fontSize: 39, fontWeight: 700, cursor: 'pointer' }}>{t.back}</button>
+              <button onClick={handleNext} disabled={nextDisabled} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: 'none', background: nextDisabled ? '#ccc' : Y, color: nextDisabled ? '#fff' : BK, fontSize: 39, fontWeight: 700, cursor: nextDisabled ? 'default' : 'pointer' }}>{t.next}</button>
             </div>
           </div>
         </div>
@@ -733,8 +910,8 @@ export default function CafePage() {
             <div style={{ background: '#fff', borderRadius: 36, overflow: 'hidden', width: '100%' }}>
 
               <div style={{ background: Y, padding: '24px 40px 20px', position: 'relative', textAlign: 'center' }}>
-                <p style={{ margin: 0, fontSize: 40, fontWeight: 900, color: BK }}>스탬프 적립</p>
-                <p style={{ margin: '8px 0 0', fontSize: 22, color: '#444' }}>앱 가입 시 적립된 스탬프 확인 및 사용 가능</p>
+                <p style={{ margin: 0, fontSize: 40, fontWeight: 900, color: BK }}>{t.stampTitle}</p>
+                <p style={{ margin: '8px 0 0', fontSize: 22, color: '#444' }}>{t.stampSub}</p>
                 <button onClick={goToPay} style={{
                   position: 'absolute', top: 20, right: 28,
                   width: 66, height: 66, borderRadius: '50%',
@@ -764,13 +941,11 @@ export default function CafePage() {
                 <button onClick={goToPay} style={{
                   width: '100%', padding: '24px 0', borderRadius: 20, border: 'none',
                   background: '#FF9500', color: '#fff', fontSize: 36, fontWeight: 700, cursor: 'pointer',
-                }}>적립</button>
+                }}>{t.stampSave}</button>
               </div>
 
               <p style={{ margin: '0 0 24px', padding: '0 40px', fontSize: 20, color: '#888', textAlign: 'center', lineHeight: 1.5 }}>
-                입력하신 번호는 스탬프 적립, 혜택 제공을 위해 수집 이용됩니다.<br/>
-                APP 회원가입 시, 동일한 번호의 스탬프 이력이 자동 연동됩니다.<br/>
-                스탬프 적립 후 6개월간 미사용 시 수집 정보는 자동 삭제됩니다.
+                {t.stampNotice}
               </p>
             </div>
           </div>
@@ -783,13 +958,13 @@ export default function CafePage() {
           <div style={{ background: '#fff', borderRadius: 48, overflow: 'hidden', width: '100%', maxWidth: 960 }}>
 
             <div style={{ background: Y, padding: '42px 48px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <h2 style={{ margin: 0, fontSize: 48, fontWeight: 800, color: BK }}>{selectedPayment}</h2>
+              <h2 style={{ margin: 0, fontSize: 48, fontWeight: 800, color: BK }}>{paymentLabel(selectedPayment, lang)}</h2>
               <button onClick={() => { setShowQRPopup(false); setShowPayConfirm(true); }} style={{ background: BK, border: 'none', borderRadius: '50%', width: 84, height: 84, color: '#fff', fontSize: 42, fontWeight: 900, cursor: 'pointer' }}>✕</button>
             </div>
 
             <div style={{ padding: '42px 60px 24px', textAlign: 'center' }}>
-              <p style={{ margin: 0, fontSize: 36, color: '#888' }}>결제 금액</p>
-              <p style={{ margin: '12px 0 0', fontSize: 78, fontWeight: 900, color: '#e63946' }}>{totalPrice.toLocaleString()}원</p>
+              <p style={{ margin: 0, fontSize: 36, color: '#888' }}>{t.payAmount}</p>
+              <p style={{ margin: '12px 0 0', fontSize: 78, fontWeight: 900, color: '#e63946' }}>{won(totalPrice)}</p>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '24px 60px 48px', gap: 36 }}>
@@ -810,13 +985,13 @@ export default function CafePage() {
                   )}
                 </svg>
               </div>
-              <p style={{ margin: 0, fontSize: 42, fontWeight: 700, color: '#222' }}>QR 코드를 스캔해주세요</p>
-              <p style={{ margin: 0, fontSize: 33, color: '#aaa', textAlign: 'center', lineHeight: 1.5 }}>앱을 열어 QR 코드를 카메라로 스캔하시거나<br/>화면에 기기를 가까이 대주세요.</p>
-              <p style={{ margin: 0, fontSize: 30, color: '#e53e3e' }}>※ 실제 주문·결제는 진행되지 않습니다.</p>
+              <p style={{ margin: 0, fontSize: 42, fontWeight: 700, color: '#222' }}>{t.scanQR}</p>
+              <p style={{ margin: 0, fontSize: 33, color: '#aaa', textAlign: 'center', lineHeight: 1.5 }}>{t.scanHelp}</p>
+              <p style={{ margin: 0, fontSize: 30, color: '#e53e3e' }}>{t.practiceOnly}</p>
             </div>
 
             <div style={{ padding: '0 48px 48px' }}>
-              <button onClick={() => { setShowQRPopup(false); setShowPayConfirm(true); }} style={{ width: '100%', padding: '39px 0', borderRadius: 30, border: 'none', background: Y, color: BK, fontSize: 45, fontWeight: 700, cursor: 'pointer' }}>확인</button>
+              <button onClick={() => { setShowQRPopup(false); setShowPayConfirm(true); }} style={{ width: '100%', padding: '39px 0', borderRadius: 30, border: 'none', background: Y, color: BK, fontSize: 45, fontWeight: 700, cursor: 'pointer' }}>{t.ok}</button>
             </div>
           </div>
         </div>
@@ -827,7 +1002,7 @@ export default function CafePage() {
         <div style={{ position: 'absolute', inset: 0, background: '#fff', zIndex: 200, display: 'flex', flexDirection: 'column' }}>
 
           <div style={{ background: Y, padding: '36px 48px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-            <h1 style={{ margin: 0, fontSize: 48, fontWeight: 700, color: BK, lineHeight: 1 }}>카드 결제 (간편 결제)</h1>
+            <h1 style={{ margin: 0, fontSize: 48, fontWeight: 700, color: BK, lineHeight: 1 }}>{t.cardTitle}</h1>
             <button onClick={() => { setShowPayPopup(false); }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6 }}>
               <svg viewBox="0 0 24 24" width={60} height={60} stroke={BK} strokeWidth={2.5} fill="none" strokeLinecap="round">
                 <path d="M6 6 L18 18 M18 6 L6 18"/>
@@ -838,9 +1013,9 @@ export default function CafePage() {
           <div style={{ flex: 1, overflowY: 'auto', padding: '0 48px 48px' }}>
             <div style={{ borderBottom: '1px solid #eee' }}>
               {[
-                { k: '총 결제금액', v: `${totalPrice.toLocaleString()}원`, bold: true, color: '#e63946' },
-                { k: '할부개월',   v: '일시불' },
-                { k: '카드번호',   v: '' },
+                { k: t.totalPay,    v: won(totalPrice), bold: true, color: '#e63946' },
+                { k: t.installment, v: t.lumpSum },
+                { k: t.cardNumber,  v: '' },
               ].map(({ k, v, bold, color }) => (
                 <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '33px 0', borderTop: '1px solid #eee' }}>
                   <span style={{ fontSize: 39, color: '#333', fontWeight: 500 }}>{k}</span>
@@ -850,13 +1025,13 @@ export default function CafePage() {
             </div>
 
             <div style={{ display: 'flex', gap: 30, margin: '42px 0' }}>
-              <button onClick={() => setShowPayPopup(false)} style={{ flex: 1, padding: '36px 0', borderRadius: 24, border: `2px solid ${BK}`, background: '#fff', color: BK, fontSize: 42, fontWeight: 700, cursor: 'pointer' }}>취소</button>
-              <button onClick={() => { setShowPayPopup(false); setShowPayConfirm(true); }} style={{ flex: 1, padding: '36px 0', borderRadius: 24, border: 'none', background: Y, color: BK, fontSize: 42, fontWeight: 700, cursor: 'pointer' }}>승인 요청</button>
+              <button onClick={() => setShowPayPopup(false)} style={{ flex: 1, padding: '36px 0', borderRadius: 24, border: `2px solid ${BK}`, background: '#fff', color: BK, fontSize: 42, fontWeight: 700, cursor: 'pointer' }}>{t.cancel}</button>
+              <button onClick={() => { setShowPayPopup(false); setShowPayConfirm(true); }} style={{ flex: 1, padding: '36px 0', borderRadius: 24, border: 'none', background: Y, color: BK, fontSize: 42, fontWeight: 700, cursor: 'pointer' }}>{t.requestApproval}</button>
             </div>
 
             <div style={{ marginBottom: 42 }}>
-              <p style={{ margin: '0 0 18px', fontSize: 39, fontWeight: 600, color: '#222' }}>다음 그림과 같이 신용/체크카드를 넣어주세요.</p>
-              <p style={{ margin: 0, fontSize: 33, color: '#888', lineHeight: 1.5 }}>(삼성페이는 카드 리더기에, 애플페이는 NFC 리더기에 휴대폰을 터치해주세요.)</p>
+              <p style={{ margin: '0 0 18px', fontSize: 39, fontWeight: 600, color: '#222' }}>{t.insertCard}</p>
+              <p style={{ margin: 0, fontSize: 33, color: '#888', lineHeight: 1.5 }}>{t.insertCardNote}</p>
             </div>
 
             <div style={{ background: '#f4f5f7', borderRadius: 42, padding: '42px 36px', position: 'relative' }}>
@@ -885,7 +1060,7 @@ export default function CafePage() {
               </svg>
             </div>
 
-            <p style={{ margin: '36px 0 0', fontSize: 33, color: '#e53e3e' }}>※ 실제 주문·결제는 진행되지 않습니다.</p>
+            <p style={{ margin: '36px 0 0', fontSize: 33, color: '#e53e3e' }}>{t.practiceOnly}</p>
           </div>
         </div>
       )}
@@ -895,17 +1070,17 @@ export default function CafePage() {
         <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 60 }}>
           <div style={{ background: '#fff', borderRadius: 54, padding: '72px 60px', width: '100%', maxWidth: 1020, textAlign: 'center' }}>
             <p style={{ fontSize: 51, fontWeight: 700, lineHeight: 1.6, margin: '0 0 36px' }}>
-              결제 금액 : {totalPrice.toLocaleString()}원<br />
-              결제가 정상적으로 처리되었습니다.
+              {t.paidAmount(won(totalPrice))}<br />
+              {t.paidOk}
             </p>
-            <p style={{ fontSize: 51, fontWeight: 700, margin: '0 0 42px' }}>영수증을 출력 하시겠습니까?</p>
+            <p style={{ fontSize: 51, fontWeight: 700, margin: '0 0 42px' }}>{t.askReceipt}</p>
             <div style={{ background: '#f5f5f5', borderRadius: 27, padding: '30px 42px', marginBottom: 36, fontSize: 42, color: '#555', textAlign: 'left' }}>
-              예 : 출력&nbsp;&nbsp;/&nbsp;&nbsp;아니오 : 미출력
+              {t.receiptHelp}
             </div>
-            <p style={{ fontSize: 36, color: '#e53e3e', margin: '0 0 48px' }}>※ 실제 주문·결제는 진행되지 않습니다.</p>
+            <p style={{ fontSize: 36, color: '#e53e3e', margin: '0 0 48px' }}>{t.practiceOnly}</p>
             <div style={{ display: 'flex', gap: 30 }}>
-              <button onClick={() => { setShowPayConfirm(false); setShowDone(true); }} style={{ flex: 1, padding: '39px 0', borderRadius: 27, border: 'none', background: Y, color: BK, fontSize: 48, fontWeight: 700, cursor: 'pointer' }}>예</button>
-              <button onClick={() => { setShowPayConfirm(false); setShowDone(true); }} style={{ flex: 1, padding: '39px 0', borderRadius: 27, border: `2px solid ${BK}`, background: '#fff', color: BK, fontSize: 48, fontWeight: 700, cursor: 'pointer' }}>아니오</button>
+              <button onClick={() => { setShowPayConfirm(false); setShowDone(true); }} style={{ flex: 1, padding: '39px 0', borderRadius: 27, border: 'none', background: Y, color: BK, fontSize: 48, fontWeight: 700, cursor: 'pointer' }}>{t.yes}</button>
+              <button onClick={() => { setShowPayConfirm(false); setShowDone(true); }} style={{ flex: 1, padding: '39px 0', borderRadius: 27, border: `2px solid ${BK}`, background: '#fff', color: BK, fontSize: 48, fontWeight: 700, cursor: 'pointer' }}>{t.no}</button>
             </div>
           </div>
         </div>
@@ -916,24 +1091,25 @@ export default function CafePage() {
         <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 60 }}>
           <div style={{ background: '#fff', borderRadius: 54, padding: '84px 60px', width: '100%', maxWidth: 1020, textAlign: 'center' }}>
             <div style={{ background: Y, borderRadius: 36, padding: '30px 60px', marginBottom: 48, display: 'inline-block' }}>
-              <h2 style={{ fontSize: 60, fontWeight: 900, margin: 0, color: BK }}>결제 완료!</h2>
+              <h2 style={{ fontSize: 60, fontWeight: 900, margin: 0, color: BK }}>{t.payDone}</h2>
             </div>
             <p style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, fontSize: 44, fontWeight: 800, color: BK, margin: '0 0 36px' }}>
               <OrderTypeIcon size={48} strokeWidth={2.5} aria-hidden="true" />
-              {orderTypeInfo.label} 주문
+              {t.orderOf(orderTypeLabel)}
             </p>
-            <p style={{ fontSize: 42, color: '#666', margin: '0 0 12px' }}>대기번호</p>
+            <p style={{ fontSize: 42, color: '#666', margin: '0 0 12px' }}>{t.waitNumber}</p>
             <p style={{ fontSize: 192, fontWeight: 700, color: BK, margin: '0 0 42px', lineHeight: 1 }}>{orderNumber}</p>
-            <p style={{ fontSize: 39, color: '#666', margin: '0 0 18px' }}>영수증 출력이 완료될 때까지 기다려 주세요.</p>
+            <p style={{ fontSize: 39, color: '#666', margin: '0 0 18px' }}>{t.waitReceipt}</p>
             <p style={{ fontSize: 36, color: '#999', lineHeight: 1.5, margin: '0 0 72px' }}>
-              상품제조가 완료되어 대기번호가 호출되면<br />픽업대로 오시기 바랍니다. 감사합니다.
+              {t.pickupHelp}
             </p>
             <button onClick={startNewOrder} style={{ width: '100%', padding: '48px 0', borderRadius: 30, border: 'none', background: Y, color: BK, fontSize: 54, fontWeight: 700, cursor: 'pointer' }}>
-              새 주문하기
+              {t.newOrder}
             </button>
           </div>
         </div>
       )}
     </div>
+    </LangProvider>
   );
 }

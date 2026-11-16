@@ -644,17 +644,6 @@ export default function BusPage() {
           </button>
           <p className="bus-home-note">※ 연습용 화면입니다. 실제 예매·결제는 진행되지 않습니다.</p>
         </main>
-        <div className="bus-home-lang">
-          <div className="bus-lang-row" role="group" aria-label="화면 언어">
-            <button type="button" className="bus-lang is-on" aria-pressed="true">
-              <Check size={30} strokeWidth={3.5} aria-hidden="true" />
-              한국어
-            </button>
-            <button type="button" className="bus-lang" disabled>English</button>
-            <button type="button" className="bus-lang" disabled>中國語</button>
-            <button type="button" className="bus-lang" disabled>日本語</button>
-          </div>
-        </div>
       </>
     );
   }
@@ -1077,7 +1066,6 @@ export default function BusPage() {
                 <span className="bus-bill-note"><Banknote size={48} strokeWidth={2} /></span>
               </div>
               <p className="bus-slot-name">지폐 넣는 곳</p>
-              <p className="bus-slot-off">이번 연습에서는<br />쓰지 않습니다</p>
             </div>
             <ArrowLeft className="bus-pay-arrow is-cash" size={40} strokeWidth={3} aria-hidden="true" />
             <div className="bus-kiosk" aria-hidden="true">
