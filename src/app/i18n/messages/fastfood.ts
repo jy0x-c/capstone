@@ -181,7 +181,7 @@ export default defineMessages({
 
   en: {
     // 상단 단계 표시는 칸이 좁아 한 단어로 짧게 쓴다
-    steps: { dine: "Type", menu: "Menu", cart: "Cart", pay: "Pay", done: "Done" },
+    steps: { dine: "Type", menu: "Menu", cart: "Review", pay: "Pay", done: "Done" },
     footer: {
       callStaff: "Call Staff",
       fontGlyph: "A",
@@ -201,7 +201,7 @@ export default defineMessages({
     allergy: {
       check: "Please check the allergy information",
       none: "No listed allergens",
-      disclaimer: "※ Other ingredients are handled in this store, so we cannot fully guarantee this.",
+      disclaimer: "※ Other ingredients are handled in the same store, so we cannot guarantee this 100%.",
       button: "Allergy ⓘ",
     },
     allergens: {
@@ -286,7 +286,7 @@ export default defineMessages({
         desc: "Choose 1 or 2",
         noExtra: "No extra charge",
         p1: { label: "1 Patty (Regular)", note: "One regular patty" },
-        p2: { label: "2 Patties (Double)", note: "Extra filling" },
+        p2: { label: "2 Patties (Double)", note: "Heartier" },
       },
       sauce: {
         title: "Choose your sauce",
@@ -608,7 +608,7 @@ export default defineMessages({
     },
     setSides: { "fry-m": "薯条(R)", "fry-l": "薯条(L)", ring: "洋葱圈", nug: "鸡块4块" },
     setDrinks: { sd1: "可乐", sd2: "柠檬汽水", sd3: "美式咖啡", sd4: "橙汁" },
-    sauces: { ketchup: "番茄酱", mustard: "芥末酱", special: "特制酱", none: "不加" },
+    sauces: { ketchup: "番茄酱", mustard: "黄芥末酱", special: "特制酱", none: "不加" },
     toppings: {
       cheese: "芝士片",
       bacon: "培根",

@@ -13,7 +13,7 @@ export default defineMessages({
     },
     frame: {
       allMenu: "전체 메뉴",
-      restart: "처음 화면으로",
+      restart: "시작 화면으로",
     },
     exit: {
       button: "프로그램 종료",
@@ -53,7 +53,7 @@ export default defineMessages({
     },
     frame: {
       allMenu: "All Services",
-      restart: "Start Over",
+      restart: "Start Page",
     },
     exit: {
       button: "Exit Program",
@@ -93,7 +93,7 @@ export default defineMessages({
     },
     frame: {
       allMenu: "全メニュー",
-      restart: "最初の画面へ",
+      restart: "スタート画面",
     },
     exit: {
       button: "プログラム終了",

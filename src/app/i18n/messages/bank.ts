@@ -70,7 +70,7 @@ export default defineMessages({
       hint: "4자리 숫자를 눌러주세요",
     },
     keypad: {
-      clear: "취소",
+      clear: "정정",
       delete: "한 글자 지우기",
     },
     withdrawal: {
@@ -170,7 +170,7 @@ export default defineMessages({
       noCard: "Cardless /\nNo Passbook",
       languages: "ENGLISH\n日本語/漢語",
       posterAlt: "Voice phishing warning",
-      posterCaption: "Voice phishing alert: If someone asked you to withdraw cash with another person's card or passbook, or to make a cardless deposit under another person's name, it may be a voice phishing crime.",
+      posterCaption: "Voice phishing alert: If someone tells or asks you to withdraw cash with another person's card or passbook, or to make a cash deposit under another person's name, it may be a voice phishing crime.",
       atmNo: "ATM No.",
       hours: "Hours",
       dispenseNote: "Dispenses ₩50,000 / ₩10,000 notes",
@@ -251,7 +251,7 @@ export default defineMessages({
     },
     confirm: {
       title: "Check transaction details",
-      serviceType: "Transaction",
+      serviceType: "Transaction type",
       withdrawAmount: "Withdrawal amount",
       toBank: "Recipient's bank",
       accountNo: "Account number",
@@ -293,7 +293,7 @@ export default defineMessages({
     home: {
       withdrawal: "お引き出し\n(現金・小切手)",
       balance: "残高照会",
-      transfer: "お振込(口座振替)\n/ファンド入金予約",
+      transfer: "送金(お振込)\n/ファンド入金予約",
       creditCard: "クレジットカード",
       history: "お取引\n履歴照会",
       deposit: "お預け入れ",
@@ -302,7 +302,7 @@ export default defineMessages({
       noCard: "カードなし/\n通帳なし",
       languages: "ENGLISH\n日本語/漢語",
       posterAlt: "振り込め詐欺にご注意",
-      posterCaption: "振り込め詐欺にご注意：他人に頼まれて、他人のカード・通帳で現金を引き出したり、他人名義で通帳なし入金を代行したりすることは、詐欺犯罪にあたる場合があります。",
+      posterCaption: "振り込め詐欺にご注意：他人の指示や依頼で、他人のカード・通帳で現金を引き出したり、他人名義で通帳なし入金を代行したりすることは、詐欺犯罪にあたる場合があります。",
       atmNo: "機番",
       hours: "営業時間",
       dispenseNote: "5万/1万ウォン札 お引き出し可",
@@ -334,7 +334,7 @@ export default defineMessages({
       hint: "数字4桁を押してください",
     },
     keypad: {
-      clear: "クリア",
+      clear: "訂正",
       delete: "1文字消す",
     },
     withdrawal: {
@@ -351,7 +351,7 @@ export default defineMessages({
       jeonbuk: "全北銀行",
       kb: "KB国民銀行",
       shinhan: "新韓銀行",
-      woori: "ウリ銀行",
+      woori: "ウリィ銀行",
       hana: "ハナ銀行",
       nh: "NH農協銀行",
       ibk: "IBK企業銀行",
@@ -366,7 +366,7 @@ export default defineMessages({
       quickAmount: "{man}万ウォン",
     },
     depositInsert: {
-      prompt: "現金を挿入口に\n入れてください",
+      prompt: "現金を投入口に\n入れてください",
       done: "現金を入れました",
     },
     passbookInsert: {
@@ -394,7 +394,7 @@ export default defineMessages({
     complete: {
       title: "お取引が完了しました",
       withdrawal: "現金{amount}をお受け取りください",
-      transfer: "{amount}をお振込しました",
+      transfer: "{amount}を振り込みました",
       deposit: "お預け入れが完了しました",
       passbook: "通帳記入が完了しました",
       takeCash: "現金とカードを必ずお持ちください！",
@@ -466,7 +466,7 @@ export default defineMessages({
       hint: "请按4位数字",
     },
     keypad: {
-      clear: "清除",
+      clear: "更正",
       delete: "删除一位",
     },
     withdrawal: {

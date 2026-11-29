@@ -159,7 +159,7 @@ export default defineMessages({
       ktx: "KTX",
       mugunghwa: "Mugunghwa",
       itxSaemaeul: "ITX-Saemaeul",
-      itxMaeum: "ITX-Maum",
+      itxMaeum: "ITX-MAUM",
     },
     duration: "{h} hr {m} min",
     passengers_one: "{count} passenger",
@@ -194,7 +194,7 @@ export default defineMessages({
       count: "{selected} of {total} selected",
       window: "Window",
       aisle: "Aisle",
-      familyNotice: "This car is reserved for passengers traveling with infants.",
+      familyNotice: "This car is provided for passengers traveling with young children.",
       picked: "Passengers: {count}",
       pickedWithSeats: "Passengers: {count} ({seats})",
       done: "Confirm Seats",
@@ -223,7 +223,7 @@ export default defineMessages({
       brand: {
         toss: "Toss Pay",
         kakao: "Kakao Pay",
-        naver: "Naver Pay",
+        naver: "NAVER Pay",
       },
     },
     ticket: {
@@ -369,7 +369,7 @@ export default defineMessages({
     header: {
       title: "KORAIL Talk 练习",
       step: "STEP {step}/5 · {label}",
-      prev: "上一页",
+      prev: "上一步",
     },
     steps: {
       journey: "选择行程",
@@ -400,8 +400,8 @@ export default defineMessages({
       ktxSancheonShort: "山川",
       ktx: "KTX",
       mugunghwa: "无穷花号",
-      itxSaemaeul: "ITX-新村号",
-      itxMaeum: "ITX-心号",
+      itxSaemaeul: "ITX-新村",
+      itxMaeum: "ITX-MAUM",
     },
     duration: "{h}小时{m}分钟",
     passengers_one: "{count}人",
@@ -465,7 +465,7 @@ export default defineMessages({
       brand: {
         toss: "Toss Pay",
         kakao: "Kakao Pay",
-        naver: "Naver Pay",
+        naver: "NAVER Pay",
       },
     },
     ticket: {

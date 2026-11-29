@@ -504,7 +504,9 @@ function CheckoutModal({ cart, onClose, onDone }:
           </div>
           <button onClick={() => setDone(true)}
             style={{ flex:1, minHeight:90, padding:"10px 20px", borderRadius:18, border:"none", cursor:"pointer", background:T.accent, color:T.accentInk, fontSize:fs(30), fontWeight:700, fontFamily:"inherit" }}>
-            {t("tableOrder.checkout.payWith", { method: t(`tableOrder.checkout.methods.${method}`) })}
+            {method === "later"
+              ? t("tableOrder.checkout.payLaterOrder")
+              : t("tableOrder.checkout.payWith", { method: t(`tableOrder.checkout.methods.${method}`) })}
           </button>
         </div>
       </div>

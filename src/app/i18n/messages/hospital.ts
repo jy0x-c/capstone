@@ -108,7 +108,7 @@ export default defineMessages({
     name: "JB Hospital",
     header: {
       back: "Back",
-      home: "Start Over",
+      home: "Home",
     },
     steps: {
       receptionLabel: "Check-in steps",

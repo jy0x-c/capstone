@@ -411,7 +411,7 @@ export default defineMessages({
       pinTitle: "인증서 비밀번호를 입력하세요",
       pinHint: "6자리 비밀번호",
       pinDone: "인증 완료",
-      pinClear: "취소",
+      pinClear: "정정",
     },
     options: {
       header: "개인정보 보호를 위해 아래의 초본 사항 중 필요한 사항을 선택하신 후 확인 버튼을 누르십시오.",
@@ -810,7 +810,7 @@ export default defineMessages({
       historyDesc: "Prints changes to the land's details,\nsuch as land category, area,\ndates and causes.",
       ownerTitle: "Choose whether to enter the owner's resident registration number.",
       ownerEnter: "Enter Resident No.",
-      ownerEnterDesc: "The owner's resident registration number is\n<blue>shown</blue> only if it matches",
+      ownerEnterDesc: "<blue>Shown</blue> only if the number you enter\nmatches the owner's resident registration number",
       ownerSkip: "Do Not Enter",
       ownerSkipDesc: "The owner's resident registration number is\n<red>hidden</red> with <red>'*'</red>",
       quantity: {
@@ -899,7 +899,7 @@ export default defineMessages({
       pinClear: "Clear",
     },
     options: {
-      header: "To protect your personal information, select the items you need below, then press the OK button.",
+      header: "To protect your personal information, select the items you need from the Abstract below, then press the OK button.",
       purposes: {
         court: "Court (Registry)",
         education: "Educational Institution",
@@ -1159,7 +1159,7 @@ export default defineMessages({
     },
     notice: {
       header: "［ 案   内 ］",
-      main: "{doc}の発行時の選択事項について\n<blue>裁判所(登記所)、教育機関、公共機関、金融機関、本人確認用</blue>の\n<red>5つの選択肢</red>で発行をお手伝いします。",
+      main: "{doc}の発行時の選択事項について\n<blue>裁判所(登記所)、教育機関、公共機関、金融機関、個人確認用</blue>の\n<red>5つの選択肢</red>で発行をお手伝いします。",
       bullet1: "その他の用途で発行をご希望の場合は<blueB>個別項目</blueB>を選択して発行できます。",
       bullet2: "成年の場合は<redB>本人</redB>、未成年者の場合は<redB>世帯主</redB>のみ、\n抄本の過去の住所変動事項のうち「世帯主の氏名および関係」を<redB>含めて</redB>申請できます。",
       footnote: "※ 未成年者の直系尊属は、確認のうえ窓口で交付を受けられます。",
@@ -1380,7 +1380,7 @@ export default defineMessages({
       pinTitle: "認証書のパスワードを入力してください",
       pinHint: "6桁のパスワード",
       pinDone: "認証完了",
-      pinClear: "取消",
+      pinClear: "訂正",
     },
     options: {
       header: "個人情報保護のため、下記の抄本事項のうち必要な事項を選択してから確認ボタンを押してください。",
@@ -1389,7 +1389,7 @@ export default defineMessages({
         education: "教育機関",
         public: "公共機関",
         financial: "金融機関",
-        personal: "本人確認",
+        personal: "個人確認",
       },
       includeAll: "すべて含む",
       excludeAll: "すべて含まない",
@@ -1466,7 +1466,7 @@ export default defineMessages({
   "zh-CN": {
     nav: {
       home: "首页",
-      prev: "上一页",
+      prev: "上一步",
       confirm: "确认",
       select: "选择",
     },
@@ -1490,7 +1490,7 @@ export default defineMessages({
       "use-purpose": "用途",
       "submission-dest": "提交单位",
       "recipient-select": "选择办理对象",
-      "fee-exemption": "手续费减免",
+      "fee-exemption": "手续费免除",
       "quantity": "办理份数",
       "payment": "支付手续费",
       "complete": "办理完成",
@@ -1508,7 +1508,7 @@ export default defineMessages({
       "land-quantity": "办理份数",
     },
     categoryCrumb: "〈{category}〉",
-    greeting: "您好，这里是无人证明发放机。",
+    greeting: "您好，这里是自助证明发放机。",
     selectCertRich: "请选择您要办理的<link>证明</link>。",
     fee: {
       free: "免费",
@@ -1611,7 +1611,7 @@ export default defineMessages({
     },
     familyNotice2: {
       banner: "[须 知]",
-      bullet: "如需办理用于提交的证明，\n请先向要求提交的单位(例：政府机关、公司、银行等)\n<hl>事先确认</hl><dark>所需证明的种类</dark>后再办理。",
+      bullet: "如需办理用于提交的证明，\n请向要求提交的单位(例：政府机关、公司、银行等)\n<hl>事先确认</hl><dark>所需证明的种类</dark>后再办理。",
       warning: "画面上可能会显示个人信息，敬请留意。",
     },
     idInput: {
@@ -1768,7 +1768,7 @@ export default defineMessages({
       mountainValue: "山 {value}",
       yearTitle: "请选择要打印的公示地价起始年度。",
       noticeTitle: "- 须 知 -",
-      yearGuide1: "◆ 请选择要打印的<red>公示地价起始年度</red>\n后，\n按确认。",
+      yearGuide1: "◆ 请选择要打印的\n<red>公示地价起始年度</red>后，\n按确认。",
       yearGuide2: "◆ 默认值为<red>最近5年</red>。",
       yearRange: "{from} 年 至 {to} 年",
       startYear: "起始年度",
@@ -1780,7 +1780,7 @@ export default defineMessages({
       ownerEnter: "输入居民登录号码",
       ownerEnterDesc: "仅在与所有人的居民登录号码\n一致时<blue>公开</blue>打印",
       ownerSkip: "不 输 入",
-      ownerSkipDesc: "所有人的居民登录号码\n以<red>'*'</red><red>不公开</red>打印",
+      ownerSkipDesc: "所有人的居民登录号码\n以<red>'*'</red>遮盖，<red>不公开</red>打印",
       quantity: {
         certificate: "申请证明",
         district: "市郡区",
@@ -1864,7 +1864,7 @@ export default defineMessages({
       pinTitle: "请输入认证书密码",
       pinHint: "6位密码",
       pinDone: "认证完成",
-      pinClear: "取消",
+      pinClear: "更正",
     },
     options: {
       header: "为保护个人信息，请在下列抄本事项中选择所需事项后按确认按钮。",
@@ -1903,18 +1903,18 @@ export default defineMessages({
       footnote: "※ 选择事项无变动时，请直接继续办理。",
     },
     feeExemption: {
-      title: "请选择是否为手续费减免对象。",
-      exempt: "手续费减免对象",
-      notExempt: "非手续费减免对象",
+      title: "请选择是否为手续费免除对象。",
+      exempt: "手续费免除对象",
+      notExempt: "非手续费免除对象",
       select: "选   择",
     },
     quantity: {
       title: "请输入办理份数后按确认。",
       docLabel: "申请证明",
       recipientLabel: "发放对象",
-      waiverLabel: "手续费减免",
-      waiverExempt: "减免对象",
-      waiverGeneral: "一般 (不减免)",
+      waiverLabel: "手续费免除",
+      waiverExempt: "免除对象",
+      waiverGeneral: "一般 (不免除)",
       selectedItems: "选择项目",
       tags: {
         include: "[包含]",
