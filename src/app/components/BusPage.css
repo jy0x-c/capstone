@@ -119,7 +119,8 @@
 }
 
 .bus-title {
-  font-size: 50px;
+  /* 화면 제목: 이미 크므로 배율의 절반만 (본문·버튼 자리를 밀지 않게) */
+  font-size: calc(50px * var(--text-scale-display, 1));
   font-weight: 800;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -127,7 +128,7 @@
 }
 
 .bus-title-sub {
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.3;
   color: #dbe3f3;
@@ -168,7 +169,7 @@
   border: 3px solid #8ea0c8;
   background: var(--bus-navy-2);
   color: #ffffff;
-  font-size: 42px;
+  font-size: calc(42px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   white-space: nowrap;
@@ -184,7 +185,7 @@
   flex-direction: column;
   gap: 2px;
   padding: 6px 8px;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
 }
 
 .bus-key--prev,
@@ -226,7 +227,7 @@
   background: var(--bus-amber-bg);
   border: 2px solid var(--bus-amber-line);
   color: var(--bus-amber-ink);
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.4;
   text-align: center;
@@ -235,7 +236,7 @@
 
 .bus-small {
   flex-shrink: 0;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.4;
   color: var(--bus-ink-2);
@@ -257,7 +258,7 @@
   text-align: center;
   background: var(--bus-coral);
   color: #ffffff;
-  font-size: 44px;
+  font-size: calc(44px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.25;
 }
@@ -281,7 +282,7 @@
 }
 
 .bus-home-place-name {
-  font-size: 50px;
+  font-size: calc(50px * var(--text-scale-display, 1));
   font-weight: 900;
 }
 
@@ -291,7 +292,7 @@
   border: 2px solid #c9d3ea;
   border-radius: 12px;
   color: #ffffff;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
 }
 
@@ -303,7 +304,7 @@
 }
 
 .bus-home-date {
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -315,7 +316,7 @@
 }
 
 .bus-home-time-label {
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   /* 사진처럼 두 줄로 쌓은 ‘현재/시간’ 이름표 */
   font-weight: 700;
   line-height: 1.15;
@@ -323,7 +324,7 @@
 }
 
 .bus-home-time strong {
-  font-size: 84px;
+  font-size: calc(84px * var(--text-scale-display, 1));
   font-weight: 800;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
@@ -353,7 +354,7 @@
   border: none;
   border-radius: 26px;
   color: #ffffff;
-  font-size: 60px;
+  font-size: calc(60px * var(--text-scale-display, 1));
   font-weight: 800;
   line-height: 1.2;
 }
@@ -374,7 +375,7 @@
 }
 
 .bus-home-note {
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.4;
   text-align: center;
@@ -397,7 +398,7 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  font-size: 40px;
+  font-size: calc(40px * var(--text-scale, 1));
   font-weight: 800;
   color: var(--bus-ink);
 }
@@ -430,7 +431,7 @@
   border: 3px solid #64748b;
   background: var(--bus-surface);
   color: var(--bus-ink);
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
   white-space: nowrap;
 }
@@ -461,7 +462,7 @@
   background: transparent;
   color: var(--bus-ink);
   text-align: center;
-  font-size: 52px;
+  font-size: calc(52px * var(--text-scale, 1));
   font-weight: 900;
   line-height: 1.2;
   white-space: nowrap;
@@ -492,17 +493,17 @@
 .bus-date-row.is-compact .bus-day-btn {
   min-width: 180px;
   min-height: 96px;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
 }
 
 .bus-date-row.is-compact .bus-date-value {
   min-height: 96px;
-  font-size: 46px;
+  font-size: calc(46px * var(--text-scale, 1));
 }
 
 .bus-date-help {
   text-align: center;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--bus-ink-2);
 }
@@ -535,16 +536,17 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--bus-ink-2);
 }
 
 .bus-route-value {
-  font-size: 54px;
+  font-size: calc(54px * var(--text-scale, 1));
   font-weight: 900;
   line-height: 1.2;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .bus-route-arrow {
@@ -568,7 +570,7 @@
 }
 
 .bus-route-box--to.is-set .bus-route-value {
-  font-size: 44px;
+  font-size: calc(44px * var(--text-scale, 1));
   color: var(--bus-navy);
 }
 
@@ -580,7 +582,7 @@
 .bus-date-notice {
   margin-top: 24px;
   text-align: center;
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.45;
   color: var(--bus-ink);
@@ -594,7 +596,7 @@
 .bus-date-rule {
   margin-top: auto;
   text-align: center;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.45;
   color: var(--bus-ink-2);
@@ -636,7 +638,7 @@
   background: transparent;
   color: var(--bus-ink);
   font-family: inherit;
-  font-size: 38px;
+  font-size: calc(38px * var(--text-scale, 1));
   font-weight: 800;
 }
 
@@ -697,7 +699,7 @@
   border: 3px solid transparent;
   background: #e2e7f0;
   color: var(--bus-ink);
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   word-break: keep-all;
@@ -725,7 +727,7 @@
   border: 3px solid #d99a2b;
   background: #fcd577;
   color: #4a2f00;
-  font-size: 40px;
+  font-size: calc(40px * var(--text-scale, 1));
   font-weight: 900;
   line-height: 1;
 }
@@ -747,7 +749,7 @@
 }
 
 .bus-dest-result {
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 800;
   color: var(--bus-navy);
 }
@@ -785,14 +787,14 @@
   border-radius: 10px;
   background: #2563eb;
   color: #ffffff;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 800;
   text-align: center;
 }
 
 .bus-dest-name {
   min-width: 0;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   word-break: keep-all;
@@ -822,7 +824,7 @@
   background: var(--bus-surface);
   border: 2px dashed #a3adbf;
   text-align: center;
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
   font-weight: 800;
   color: var(--bus-ink-2);
 }
@@ -839,7 +841,7 @@
   border: 3px solid var(--bus-navy);
   background: var(--bus-surface);
   color: var(--bus-navy);
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
 }
 
@@ -881,7 +883,7 @@
   border: 3px solid #8f9bb3;
   background: var(--bus-surface);
   color: var(--bus-ink);
-  font-size: 40px;
+  font-size: calc(40px * var(--text-scale, 1));
   font-weight: 800;
 }
 
@@ -893,7 +895,7 @@
 .bus-kb-key--wide {
   flex: 2.4 1 0;
   max-width: 260px;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
 }
 
 .bus-kb-key--close {
@@ -902,7 +904,7 @@
   background: var(--bus-navy);
   border-color: var(--bus-navy-deep);
   color: #ffffff;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
 }
 
 /* ── 사진 4. 출발시간 ── */
@@ -917,7 +919,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  font-size: 44px;
+  font-size: calc(44px * var(--text-scale, 1));
   font-weight: 900;
   line-height: 1.25;
   color: var(--bus-ink);
@@ -933,7 +935,8 @@
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
+  /* 시간대 단추 칸은 글자 크기에 맞춰 넓힌다 (보통 116px) */
+  grid-template-columns: calc(116px * var(--text-scale, 1)) minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -952,7 +955,7 @@
   border: 3px solid #b6bfd0;
   background: #e6ebf3;
   color: var(--bus-ink);
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -981,11 +984,12 @@
   border-radius: 20px;
 }
 
-/* 열 제목과 각 줄이 같은 칸 너비를 쓴다 */
+/* 열 제목과 각 줄이 같은 칸 너비를 쓴다. 출발시간·등급·잔여석 칸은 글자 크기에 맞춰 넓히고,
+   회사/소요/요금 칸(남는 너비)은 글이 길면 줄을 바꾼다. */
 .bus-trip-head,
 .bus-trip-row {
   display: grid;
-  grid-template-columns: 40px 150px minmax(0, 1fr) 100px 124px 36px;
+  grid-template-columns: 40px calc(150px * var(--text-scale, 1)) minmax(0, 1fr) calc(100px * var(--text-scale, 1)) calc(124px * var(--text-scale, 1)) 36px;
   align-items: center;
   column-gap: 6px;
 }
@@ -998,7 +1002,7 @@
   background: var(--bus-navy-tint);
   border-bottom: 2px solid var(--bus-line);
   color: var(--bus-navy);
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 800;
   text-align: center;
 }
@@ -1035,7 +1039,7 @@
 }
 
 .bus-trip-time {
-  font-size: 46px;
+  font-size: calc(46px * var(--text-scale, 1));
   font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
@@ -1050,31 +1054,31 @@
 }
 
 .bus-trip-co-name {
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 800;
 }
 
 .bus-trip-co-time {
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--bus-ink-2);
 }
 
 .bus-trip-co-fare {
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 800;
   color: var(--bus-navy);
 }
 
 .bus-trip-grade {
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
   color: #c2410c;
   /* 사진처럼 등급은 주황·빨강 글씨 */
 }
 
 .bus-trip-seats {
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -1122,7 +1126,7 @@
 }
 
 .bus-trip-empty-title {
-  font-size: 42px;
+  font-size: calc(42px * var(--text-scale, 1));
   font-weight: 900;
   line-height: 1.3;
   color: var(--bus-navy);
@@ -1130,7 +1134,7 @@
 }
 
 .bus-trip-empty-desc {
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.4;
   color: var(--bus-ink-2);
@@ -1147,7 +1151,7 @@
   border: 3px solid var(--bus-navy-deep);
   background: var(--bus-navy);
   color: #ffffff;
-  font-size: 40px;
+  font-size: calc(40px * var(--text-scale, 1));
   font-weight: 800;
 }
 
@@ -1182,7 +1186,7 @@
   border: 3px solid #94a3b8;
   background: var(--bus-surface);
   color: var(--bus-navy);
-  font-size: 38px;
+  font-size: calc(38px * var(--text-scale, 1));
   font-weight: 800;
 }
 
@@ -1260,7 +1264,7 @@
   background: var(--bus-surface);
   border: 4px solid #e6e6e6;
   border-radius: 20px;
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
 }
@@ -1313,10 +1317,11 @@
 .bus-driver-label {
   position: absolute;
   top: 64px;
-  left: 16px;
-  width: 92px;
+  /* 운전석 그림(124px) 가운데. 그림 안의 이름표라 배율의 절반만 키운다 */
+  left: 0;
+  width: 124px;
   text-align: center;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale-display, 1));
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.04em;
@@ -1345,7 +1350,7 @@
   position: absolute;
   top: 70px;
   left: 98px;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   color: #374151;
@@ -1402,7 +1407,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 38px;
+  /* 좌석도 배치를 지키려고 의자 그림 안에 들어가는 만큼만(배율의 절반) 키운다.
+     고른 좌석·구분·매수·금액은 오른쪽 요약에서 크게 보여 준다. */
+  font-size: calc(38px * var(--text-scale-display, 1));
   font-weight: 900;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -1455,7 +1462,7 @@
 /* 좌석도 아래 안내 (두 칸에 걸쳐 한 줄) */
 .bus-seatmap-note {
   grid-column: 1 / -1;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.4;
   color: #232323;
@@ -1478,9 +1485,12 @@
 }
 
 .bus-seatinfo-route {
-  flex: 0 0 196px;
+  /* 노선이 길거나 글자가 크면 상자가 늘어난다 */
+  flex: 0 0 auto;
+  min-height: 196px;
   padding: 30px 30px;
-  font-size: 40px;
+  /* 노선은 앞 화면과 좌석도 위에도 있으므로 배율의 절반만: 아래 고른 좌석 요약에 자리를 준다 */
+  font-size: calc(40px * var(--text-scale-display, 1));
   font-weight: 800;
   line-height: 1.3;
   word-break: keep-all;
@@ -1497,7 +1507,8 @@
 }
 
 .bus-legend {
-  flex: 0 0 236px;
+  flex: 0 0 auto;
+  min-height: 236px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1512,7 +1523,7 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   text-align: center;
@@ -1535,7 +1546,7 @@
   justify-content: center;
   gap: 14px;
   padding-top: 26px;
-  font-size: 54px;
+  font-size: calc(54px * var(--text-scale-display, 1));
   font-weight: 900;
   line-height: 1.25;
   text-align: center;
@@ -1571,35 +1582,35 @@
 
 .bus-fare-type {
   display: block;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 900;
   white-space: nowrap;
 }
 
 .bus-fare-unit {
   display: block;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--bus-ink-2);
 }
 
 .bus-fare-count {
   text-align: center;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
   white-space: nowrap;
 }
 
 .bus-fare-sum {
   text-align: right;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 900;
   white-space: nowrap;
 }
 
 .bus-page .bus-fare-seats {
   padding: 4px 4px 14px;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.35;
   color: var(--bus-ink);
@@ -1609,13 +1620,13 @@
 .bus-seatinfo-label {
   padding-top: 12px;
   border-top: 2px solid #e2e7ef;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 800;
   color: var(--bus-ink);
 }
 
 .bus-seatinfo-limit {
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.4;
   text-align: center;
@@ -1625,7 +1636,7 @@
 
 .bus-seatinfo-label+.bus-seatinfo-limit {
   margin-top: auto;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   color: var(--bus-ink-2);
 }
 
@@ -1641,13 +1652,13 @@
 }
 
 .bus-total span {
-  font-size: 38px;
+  font-size: calc(38px * var(--text-scale, 1));
   font-weight: 800;
 }
 
 .bus-total strong {
   align-self: flex-end;
-  font-size: 76px;
+  font-size: calc(76px * var(--text-scale-display, 1));
   font-weight: 900;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -1668,7 +1679,7 @@
 }
 
 .bus-seatpop-title {
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
   font-weight: 900;
   line-height: 1.2;
   text-align: center;
@@ -1685,7 +1696,7 @@
   border: 3px solid var(--bus-kiosk-blue, var(--bus-navy));
   background: var(--bus-kiosk-blue, var(--bus-navy));
   color: #ffffff;
-  font-size: 42px;
+  font-size: calc(42px * var(--text-scale, 1));
   font-weight: 900;
 }
 
@@ -1703,7 +1714,7 @@
 .bus-seatpop-btn--cancel {
   background: var(--bus-surface);
   color: var(--bus-kiosk-blue, var(--bus-navy));
-  font-size: 40px;
+  font-size: calc(40px * var(--text-scale, 1));
 }
 
 /* 바깥은 체험 사이트처럼 눌러도 반응하지 않는다. 좌석이 잘 보이도록 아주 옅게만 덮는다. */
@@ -1729,7 +1740,7 @@
 }
 
 .bus-pay-when {
-  font-size: 38px;
+  font-size: calc(38px * var(--text-scale, 1));
   font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
@@ -1754,21 +1765,21 @@
 
 .bus-pay-badge {
   flex-shrink: 0;
-  width: 80px;
-  height: 80px;
+  width: calc(80px * var(--text-scale, 1));
+  height: calc(80px * var(--text-scale, 1));
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
   background: var(--bus-navy);
   color: #ffffff;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 800;
 }
 
 .bus-pay-place {
   min-width: 0;
-  font-size: 38px;
+  font-size: calc(38px * var(--text-scale, 1));
   font-weight: 900;
   line-height: 1.2;
   word-break: keep-all;
@@ -1779,7 +1790,7 @@
   margin-left: 38px;
   padding: 10px 0 10px 50px;
   border-left: 5px solid var(--bus-navy);
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--bus-ink-2);
 }
@@ -1791,7 +1802,7 @@
 
 .bus-pay-info div {
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
+  grid-template-columns: calc(140px * var(--text-scale, 1)) minmax(0, 1fr);
   align-items: baseline;
   gap: 10px;
   padding: 10px 0;
@@ -1799,13 +1810,13 @@
 }
 
 .bus-pay-info dt {
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--bus-ink-2);
 }
 
 .bus-pay-info dd {
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.3;
   word-break: keep-all;
@@ -1823,12 +1834,12 @@
 }
 
 .bus-pay-amount span {
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
   font-weight: 800;
 }
 
 .bus-pay-amount strong {
-  font-size: 58px;
+  font-size: calc(58px * var(--text-scale-display, 1));
   font-weight: 900;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
@@ -1836,7 +1847,7 @@
 
 .bus-pay-small {
   text-align: center;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--bus-ink-2);
 }
@@ -1863,7 +1874,7 @@
 }
 
 .bus-slot-name {
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 900;
 }
 
@@ -2056,7 +2067,7 @@
   border: 4px solid var(--bus-coral-dark);
   background: var(--bus-coral);
   color: #ffffff;
-  font-size: 44px;
+  font-size: calc(44px * var(--text-scale, 1));
   font-weight: 900;
 }
 
@@ -2077,7 +2088,7 @@
 }
 
 .bus-pay-guide-main {
-  font-size: 48px;
+  font-size: calc(48px * var(--text-scale, 1));
   font-weight: 900;
   line-height: 1.3;
   color: var(--bus-navy);
@@ -2085,7 +2096,7 @@
 
 .bus-pay-guide-sub {
   margin-top: 4px;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.35;
   color: var(--bus-ink-2);
@@ -2096,7 +2107,7 @@
   flex-shrink: 0;
   margin-top: 10px;
   text-align: center;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--bus-red);
   word-break: keep-all;
@@ -2121,7 +2132,7 @@
   background: var(--bus-navy);
   color: #fde68a;
   text-align: center;
-  font-size: 40px;
+  font-size: calc(40px * var(--text-scale, 1));
   font-weight: 900;
 }
 
@@ -2230,7 +2241,7 @@
   border: 3px solid #94a3b8;
   border-top: none;
   color: var(--bus-navy);
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 900;
   animation: bus-print 1s ease-in-out infinite;
 }
@@ -2243,7 +2254,7 @@
 
 .bus-printer-label {
   margin-top: auto;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 800;
   color: var(--bus-ink);
 }
@@ -2268,7 +2279,7 @@
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-variant-numeric: tabular-nums;
 }
 
@@ -2282,7 +2293,7 @@
   padding: 16px 10px;
   background: var(--bus-navy);
   color: #ffffff;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 800;
 }
 
@@ -2306,7 +2317,7 @@
 .bus-issue-count {
   flex-shrink: 0;
   text-align: center;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 800;
   color: var(--bus-navy);
 }
@@ -2325,7 +2336,7 @@
   border: 4px solid var(--bus-coral-dark);
   background: var(--bus-coral);
   color: #ffffff;
-  font-size: 50px;
+  font-size: calc(50px * var(--text-scale, 1));
   font-weight: 900;
 }
 
@@ -2354,7 +2365,7 @@
 }
 
 .bus-done-main {
-  font-size: 48px;
+  font-size: calc(48px * var(--text-scale, 1));
   font-weight: 900;
   line-height: 1.3;
   color: var(--bus-ink);
@@ -2362,7 +2373,7 @@
 }
 
 .bus-done-sub {
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--bus-ink-2);
 }
@@ -2399,13 +2410,13 @@
   background: var(--bus-amber-bg);
   border-bottom: 3px dashed var(--bus-amber-line);
   color: var(--bus-amber-ink);
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 900;
 }
 
 .bus-ticket-route {
   padding: 0 24px;
-  font-size: 38px;
+  font-size: calc(38px * var(--text-scale, 1));
   font-weight: 900;
   line-height: 1.25;
   color: var(--bus-navy);
@@ -2427,14 +2438,14 @@
 
 .bus-ticket-info dt {
   flex-shrink: 0;
-  width: 72px;
-  font-size: 32px;
+  width: calc(72px * var(--text-scale, 1));
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--bus-ink-2);
 }
 
 .bus-ticket-info dd {
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
@@ -2474,7 +2485,7 @@
 }
 
 .bus-dialog-title {
-  font-size: 50px;
+  font-size: calc(50px * var(--text-scale, 1));
   font-weight: 900;
   line-height: 1.3;
   color: var(--bus-ink);
@@ -2482,7 +2493,7 @@
 }
 
 .bus-dialog-desc {
-  font-size: 38px;
+  font-size: calc(38px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.45;
   color: var(--bus-ink-2);
@@ -2507,7 +2518,7 @@
   border: 4px solid var(--bus-navy);
   background: var(--bus-surface);
   color: var(--bus-navy);
-  font-size: 42px;
+  font-size: calc(42px * var(--text-scale, 1));
   font-weight: 800;
 }
 
@@ -2543,7 +2554,7 @@
 
 .bus-calendar-title {
   text-align: center;
-  font-size: 52px;
+  font-size: calc(52px * var(--text-scale-display, 1));
   font-weight: 900;
   line-height: 1.2;
   color: var(--bus-ink);
@@ -2569,7 +2580,7 @@
 
 .bus-calendar-help {
   text-align: center;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
   color: var(--bus-ink-2);
 }
@@ -2584,7 +2595,7 @@
 .bus-calendar-week span {
   padding: 8px 0;
   text-align: center;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 900;
   color: var(--bus-ink-2);
 }
@@ -2619,13 +2630,13 @@
 }
 
 .bus-calendar-day span {
-  font-size: 38px;
+  font-size: calc(38px * var(--text-scale, 1));
   font-weight: 900;
   line-height: 1;
 }
 
 .bus-calendar-day small {
-  font-size: 24px;
+  font-size: calc(24px * var(--text-scale, 1));
   font-weight: 900;
   color: inherit;
 }
@@ -2660,7 +2671,7 @@
 }
 
 .bus-calendar-foot p {
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.35;
   color: var(--bus-ink-2);
@@ -2675,7 +2686,7 @@
   border-radius: 22px;
   background: var(--bus-navy);
   color: #ffffff;
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
   font-weight: 900;
 }
 
@@ -2752,4 +2763,360 @@
     animation: none;
     height: 80px;
   }
+}
+
+/* ── 다국어 보정 ──
+   BusPage가 화면 뿌리에 is-lang-ko / is-lang-en / is-lang-ja / is-lang-zh-CN 을 붙인다.
+   아래 규칙은 한국어가 아닌 화면에만 적용된다(한국어 화면의 배치·글씨 크기는 그대로).
+   번역문이 한국어보다 길어 고정 폭 칸을 넘는 곳만 글씨를 조금 줄이거나 칸 너비를 나눠 준다. */
+
+/* 검색어가 다른 문자 체계일 때의 추가 안내 (모든 언어 공용) */
+.bus-empty-hint {
+  font-size: calc(30px * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* 일본어·중국어는 낱말 사이에 빈칸이 없어 keep-all이면 줄이 바뀌지 않고 칸을 넘친다 */
+.bus-page:is(.is-lang-ja, .is-lang-zh-CN) * {
+  word-break: normal;
+  line-break: strict;
+}
+
+/* 출발일 줄: 'Prev Day' / 'Next Day' */
+.bus-page.is-lang-en .bus-day-btn {
+  padding: 0 12px;
+  font-size: calc(30px * var(--text-scale, 1));
+}
+
+/* 도착지 목록: 지역 탭(두 줄) · 알파벳 첫 글자 단추(A·B) · 터미널 이름 */
+.bus-page.is-lang-en .bus-region-btn {
+  font-size: calc(28px * var(--text-scale, 1));
+}
+
+.bus-page:not(.is-lang-ko) .bus-initial-btn {
+  font-size: calc(34px * var(--text-scale, 1));
+}
+
+.bus-page.is-lang-en .bus-dest-name {
+  font-size: calc(30px * var(--text-scale, 1));
+}
+
+.bus-page.is-lang-ja .bus-dest-name {
+  font-size: calc(26px * var(--text-scale, 1));
+}
+
+/* 출발시간 표: 등급(Excellent · プレミアム)과 잔여석(Sold out) 칸을 넓힌다 */
+.bus-page:is(.is-lang-en, .is-lang-ja) :is(.bus-trip-head, .bus-trip-row) {
+  grid-template-columns: 40px calc(136px * var(--text-scale, 1)) minmax(0, 1fr) calc(132px * var(--text-scale, 1)) calc(150px * var(--text-scale, 1)) 36px;
+}
+
+.bus-page.is-lang-en .bus-trip-head {
+  font-size: calc(26px * var(--text-scale, 1));
+}
+
+.bus-page.is-lang-en :is(.bus-trip-co-name, .bus-trip-co-time, .bus-trip-co-fare) {
+  font-size: calc(28px * var(--text-scale, 1));
+}
+
+.bus-page.is-lang-en .bus-trip-grade {
+  font-size: calc(26px * var(--text-scale, 1));
+}
+
+.bus-page.is-lang-ja .bus-trip-grade {
+  font-size: calc(24px * var(--text-scale, 1));
+}
+
+.bus-page.is-lang-en .bus-trip-soldout {
+  font-size: calc(28px * var(--text-scale, 1));
+  line-height: 1.05;
+}
+
+/* 좌석 선택: 좌석도 위 목적지 칸 · 운전석 · 노선 · 범례 · 안내 · 총 결제 금액 */
+.bus-page:is(.is-lang-en, .is-lang-ja) .bus-seatmap-dest {
+  font-size: calc(26px * var(--text-scale, 1));
+}
+
+.bus-page.is-lang-en .bus-driver-label {
+  font-size: calc(26px * var(--text-scale-display, 1));
+}
+
+.bus-page.is-lang-ja .bus-seatinfo-route {
+  font-size: calc(34px * var(--text-scale-display, 1));
+}
+
+.bus-page:not(.is-lang-ko) .bus-legend li {
+  font-size: calc(26px * var(--text-scale, 1));
+}
+
+.bus-page.is-lang-ja .bus-seatinfo-hint {
+  font-size: calc(40px * var(--text-scale, 1));
+}
+
+.bus-page.is-lang-ja .bus-total strong {
+  font-size: calc(58px * var(--text-scale-display, 1));
+}
+
+.bus-page.is-lang-zh-CN .bus-total strong {
+  font-size: calc(66px * var(--text-scale-display, 1));
+}
+
+/* 결제: 동그란 'From/To' 표시 · 항목 이름 */
+.bus-page.is-lang-en .bus-pay-badge {
+  font-size: calc(26px * var(--text-scale, 1));
+}
+
+.bus-page.is-lang-en .bus-pay-info dt {
+  font-size: calc(28px * var(--text-scale, 1));
+}
+
+/* 승차권: 항목 이름(Depart · Bus · Seat · Type) 칸 */
+.bus-page.is-lang-en .bus-ticket-info dt {
+  width: calc(104px * var(--text-scale, 1));
+  font-size: calc(30px * var(--text-scale, 1));
+}
+
+/* ── 글자 크기 '크게'·'매우 크게' 배치 보정 ──
+   글자 크기는 위 규칙들이 --text-scale 로 키운다. 여기서는 커진 글자가 고정 칸을 넘지 않도록
+   줄 배치만 바꾼다. '보통'(data-text-size="normal")에는 적용하지 않아 기본 화면은 그대로다. */
+
+/* 출발일 화면: 날짜를 한 줄 전체에 크게, 이전날·다음날은 그 아래 두 칸으로 */
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-date-row:not(.is-compact) {
+  flex-wrap: wrap;
+  row-gap: 14px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-date-row:not(.is-compact) .bus-date-value {
+  order: -1;
+  flex: 1 1 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-date-row:not(.is-compact) .bus-day-btn {
+  flex: 1 1 0;
+}
+
+/* 출발시간 화면(높이를 아끼는 한 줄 배치): 날짜는 한 줄 그대로 두고, 칸이 모자라면 이전날·다음날 단추 글자가 줄을 바꾼다 */
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-date-row.is-compact .bus-day-btn {
+  flex-shrink: 1;
+  min-width: 140px;
+  padding: 0 10px;
+  white-space: normal;
+  line-height: 1.1;
+  text-align: center;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-date-row.is-compact .bus-date-value {
+  flex-shrink: 0;
+}
+
+/* 도착지 목록: 지역 탭·첫 글자 단추 칸을 글자 크기에 맞춰 넓힌다 */
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-dest-cols {
+  grid-template-columns: calc(216px * var(--text-scale, 1)) calc(96px * var(--text-scale, 1)) minmax(0, 1fr);
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-region-btn {
+  overflow-wrap: anywhere;
+}
+
+/* 매우 크게: 터미널 단추를 한 줄에 하나씩 (이름이 잘게 줄바꿈되지 않게) */
+:root[data-text-size="xlarge"] .bus-dest-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 출발시간 표: 한 운행을 두 줄로 — 위: 출발시간·등급·잔여석 / 아래: 회사·소요시간·어른 요금.
+   좁은 가운데 칸에 글을 가두지 않는다. 열 제목에서는 '회사/소요/요금'을 빼고 같은 칸 너비를 쓴다. */
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) :is(.bus-trip-head, .bus-trip-row) {
+  /* 등급 칸: '프리미엄'이 한 줄에 들어가게 (출발시간 칸이 넓어져 여유가 있다) */
+  grid-template-columns: 40px minmax(0, 1fr) calc(150px * var(--text-scale, 1)) calc(124px * var(--text-scale, 1)) 36px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-page:is(.is-lang-en, .is-lang-ja) :is(.bus-trip-head, .bus-trip-row) {
+  grid-template-columns: 40px minmax(0, 1fr) calc(132px * var(--text-scale, 1)) calc(150px * var(--text-scale, 1)) 36px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-head > span:nth-child(3) {
+  display: none;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-row {
+  grid-template-rows: auto auto;
+  row-gap: 2px;
+  padding-top: 8px;
+  padding-bottom: 10px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-mark {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-time {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-grade {
+  grid-column: 3;
+  grid-row: 1;
+  overflow-wrap: anywhere;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-seats {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-go {
+  grid-column: 5;
+  grid-row: 1 / span 2;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-co {
+  grid-column: 2 / span 3;
+  grid-row: 2;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 22px;
+  row-gap: 2px;
+  padding-left: 12px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-head > span {
+  overflow-wrap: anywhere;
+}
+
+/* 시간대 단추·첫 글자 단추가 남은 높이보다 많으면 그 줄 안에서 스크롤한다(단추를 줄이지 않는다) */
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) :is(.bus-band-list, .bus-initial-list) {
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+/* 좌석 선택 오른쪽 열: 범례·총 결제 금액 상자를 내용 높이로 줄여 고른 좌석 요약에 자리를 더 준다 */
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-seatinfo {
+  gap: 16px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-seatinfo-route {
+  min-height: 0;
+  padding: 22px 26px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-legend {
+  min-height: 0;
+  padding: 16px 10px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-legend li {
+  gap: 6px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-total {
+  flex: 0 0 auto;
+  gap: 6px;
+  /* 10매(100,000원)도 금액이 한 줄에 들어가도록 좌우 여백을 줄인다 */
+  padding: 22px 20px 20px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-total strong {
+  letter-spacing: -0.01em;
+}
+
+/* 일본어·중국어는 화폐 단위가 길어 자간만 조금 좁힌다(글자 크기는 그대로) */
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-page:is(.is-lang-ja, .is-lang-zh-CN) .bus-total strong {
+  letter-spacing: -0.035em;
+}
+
+/* 좌석도 위 목적지·출발 시각 칸: 두 줄이 되어도 위로 넘치지 않게 상자 위쪽에 걸친 채 아래로 늘어난다 */
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-seatmap {
+  padding-top: 14px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-seatmap-tab {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  flex-shrink: 0;
+  margin: -44px -6px 6px;
+  transform: none;
+}
+
+/* 좌석 선택 요약: 표를 쌓아서 보여 준다 (좁은 칸에서 금액이 잘리지 않게)
+     어른 10,000원
+     2매            20,000원
+     좌석 3, 31번 */
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-seatinfo-sel {
+  padding: 22px 20px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) :is(.bus-fare-table, .bus-fare-group) {
+  display: block;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-fare-group tr:first-child {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: baseline;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-fare-table :is(th, td) {
+  padding: 4px 2px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-fare-group tr:first-child > th {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) :is(.bus-fare-type, .bus-fare-unit) {
+  display: inline;
+  white-space: normal;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-fare-type {
+  margin-right: 0.4em;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-fare-group .bus-fare-count {
+  grid-column: 1;
+  grid-row: 2;
+  text-align: left;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-fare-group .bus-fare-sum {
+  grid-column: 2;
+  grid-row: 2;
+  text-align: right;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-page .bus-fare-seats {
+  padding: 2px 2px 10px;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-fare-group tr:last-child,
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-fare-group .bus-fare-seats {
+  display: block;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-fare-group + .bus-fare-group tr:first-child > * {
+  border-top: 0;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-fare-group + .bus-fare-group tr:first-child > th {
+  padding-top: 12px;
+}
+
+/* 운전석 이름표: 일본어·중국어 세 글자가 그림 밖으로 나가지 않게 */
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-page:is(.is-lang-ja, .is-lang-zh-CN) .bus-driver-label {
+  font-size: calc(26px * var(--text-scale-display, 1));
+  letter-spacing: -0.06em;
+}
+
+:root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-fare-group + .bus-fare-group {
+  margin-top: 6px;
+  border-top: 2px solid #e2e7ef;
 }

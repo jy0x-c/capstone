@@ -15,7 +15,7 @@
   border: 3px solid #475569;
   border-radius: calc(28px * var(--kbb-k, 1));
   font-family: inherit;
-  font-size: calc(32px * var(--kbb-k, 1));
+  font-size: calc(32px * var(--kbb-k, 1) * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.15;
   white-space: nowrap;
@@ -43,5 +43,5 @@
   min-height: calc(88px * var(--kbb-k, 1));
   padding: 0 calc(24px * var(--kbb-k, 1));
   gap: calc(12px * var(--kbb-k, 1));
-  font-size: calc(30px * var(--kbb-k, 1));
+  font-size: calc(30px * var(--kbb-k, 1) * var(--text-scale, 1));
 }

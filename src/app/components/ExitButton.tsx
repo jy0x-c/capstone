@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Power } from "lucide-react";
+import { useI18n } from "../i18n";
 import "./ExitButton.css";
 
 /**
@@ -10,6 +11,7 @@ import "./ExitButton.css";
  * - 확인창은 position: fixed 로 그려서, 1080×1920 스케일 프레임 안에서 화면 전체를 덮는다.
  */
 export default function ExitButton() {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [unsupported, setUnsupported] = useState(false);
   const openerRef = useRef<HTMLButtonElement>(null);
@@ -70,7 +72,7 @@ export default function ExitButton() {
         onClick={() => setOpen(true)}
       >
         <Power size={36} strokeWidth={3} aria-hidden="true" />
-        <span>프로그램 종료</span>
+        <span>{t("common.exit.button")}</span>
       </button>
 
       {open && (
@@ -84,13 +86,13 @@ export default function ExitButton() {
             className="kiosk-exit-dialog"
           >
             <Power size={88} strokeWidth={2.5} color="#b91c1c" aria-hidden="true" />
-            <h2 id="kiosk-exit-title" className="kiosk-exit-title">프로그램을 종료하시겠습니까?</h2>
+            <h2 id="kiosk-exit-title" className="kiosk-exit-title">{t("common.exit.title")}</h2>
             <p id="kiosk-exit-desc" className="kiosk-exit-desc">
-              현재 연습 중인 내용은 저장되지 않을 수 있습니다.
+              {t("common.exit.desc")}
             </p>
             {unsupported && (
               <p role="status" className="kiosk-exit-notice">
-                이 화면에서는 프로그램을 자동으로 닫을 수 없습니다. 창을 직접 닫아 주세요.
+                {t("common.exit.unsupported")}
               </p>
             )}
             <div className="kiosk-exit-actions">
@@ -100,7 +102,7 @@ export default function ExitButton() {
                 className="kiosk-exit-action kiosk-exit-action--continue"
                 onClick={closeDialog}
               >
-                계속 사용하기
+                {t("common.exit.continue")}
               </button>
               {!unsupported && (
                 <button
@@ -110,7 +112,7 @@ export default function ExitButton() {
                   onClick={handleExit}
                 >
                   <Power size={40} strokeWidth={3} aria-hidden="true" />
-                  <span>프로그램 종료</span>
+                  <span>{t("common.exit.button")}</span>
                 </button>
               )}
             </div>

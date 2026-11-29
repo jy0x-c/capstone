@@ -1,8 +1,69 @@
 import { useNavigate } from "react-router";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Check, Plus, Minus, Search } from "lucide-react";
 import BackButton from "./BackButton";
+import { formatDateTime, translate, useI18n } from "../i18n";
+import { fs, fsd } from "../settings";
 import "./PublicPage.css";
+
+/** 글자 크기 설정에 맞춰 함께 커지는 상자 크기 (원형 버튼 등). 보통 크기에서는 원래 값 그대로다. */
+const box = (px: number) => `calc(${px}px * var(--text-scale, 1))`;
+
+/** 번역문 안의 <tag>…</tag> 강조 표시에 입힐 스타일(객체) 또는 className(문자열) */
+type RichStyle = React.CSSProperties | string;
+
+/**
+ * 번역문을 화면 요소로 바꾼다. <tag>글자</tag> → 강조 span, 줄바꿈(\n) → <br />.
+ * 문장을 조각내어 이어 붙이지 않고 한 문장을 통째로 번역하기 위한 도우미.
+ */
+function rich(text: string, tags: Record<string, RichStyle> = {}): React.ReactNode {
+  const out: React.ReactNode[] = [];
+  const re = /<(\w+)>([^<]*)<\/\1>|\n/g;
+  let last = 0;
+  let k = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    if (m[0] === "\n") {
+      out.push(<br key={k++} />);
+    } else {
+      const s = tags[m[1]];
+      out.push(
+        // <ko>…</ko>: 사진 속 표기처럼 한글 그대로 보여 주는 글자. 스크린리더가 한국어로 읽도록 lang을 붙인다.
+        m[1] === "ko" && s === undefined
+          ? <span key={k++} lang="ko">{m[2]}</span>
+          : typeof s === "string"
+          ? <span key={k++} className={s}>{m[2]}</span>
+          : <span key={k++} style={s}>{m[2]}</span>
+      );
+    }
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+/**
+ * 번역문의 {이름} 자리에 화면 요소(입력 상자 등)를 끼워 넣는다.
+ * 어순이 언어마다 달라도 한 문장으로 번역할 수 있게, 자리 사이의 글자는 wrap으로 감싸 차례대로 돌려준다.
+ * 예: slots("{year} 년 {month} 월부터", { year: <상자/>, month: <상자/> }, 글자 => <span>글자</span>)
+ */
+function slots(
+  text: string,
+  parts: Record<string, React.ReactNode>,
+  wrap: (label: string) => React.ReactNode,
+): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  text.split(/(\{\w+\})/).forEach((piece, i) => {
+    const name = /^\{(\w+)\}$/.exec(piece)?.[1];
+    if (name !== undefined && name in parts) {
+      out.push(<Fragment key={i}>{parts[name]}</Fragment>);
+    } else if (piece.trim()) {
+      out.push(<Fragment key={i}>{wrap(piece.trim())}</Fragment>);
+    }
+  });
+  return out;
+}
 
 type Step =
   | "main"
@@ -38,108 +99,215 @@ type Step =
   | "family-notice"
   | "family-notice-2";
 
+/*
+ * 표시 이름은 모두 번역 리소스(messages/public.ts)에 있다.
+ *   분류 이름: public.categories.<id>   서류 이름: public.docs.<id>
+ * 데이터에는 언어와 무관한 id와 금액만 둔다.
+ */
+
+/** 분류 버튼의 수수료 표기: 무료 / 다음 화면에서 안내 / 등본·초본 금액(제적부) / 고정 금액 */
+type CategoryFee = "free" | "next" | "oldReg" | number;
+
 interface CategoryItem {
   id: string;
-  name: string;
-  fee: string;
+  fee: CategoryFee;
   subDocs?: SubDoc[];
 }
 
 interface SubDoc {
   id: string;
-  name: string;
   fee: number;
-  feeNote?: string;
+  /** 20장 초과 시 장당 추가 수수료(원) */
+  extraPageFee?: number;
+  /** 하위 서류가 없는 분류에서 분류 자체를 서류로 쓴 경우 (이름은 public.categories.<id>) */
+  fromCategory?: boolean;
   hasIdOption?: boolean;
   hasAddressOption?: boolean;
 }
 
 const CATEGORIES: CategoryItem[] = [
   {
-    id: "resident", name: "주민등록", fee: "무료",
+    id: "resident", fee: "free",
     subDocs: [
-      { id: "res-copy", name: "주민등록표(초본)", fee: 0, hasIdOption: true, hasAddressOption: true },
-      { id: "res-abstract", name: "주민등록표(등본)", fee: 0, hasIdOption: true, hasAddressOption: true },
+      { id: "res-abstract", fee: 0, hasIdOption: true, hasAddressOption: true },
+      { id: "res-copy", fee: 0, hasIdOption: true, hasAddressOption: true },
     ],
   },
   {
-    id: "land", name: "지적, 토지, 건축", fee: "수수료: 다음화면",
+    id: "land", fee: "next",
     subDocs: [
-      { id: "land-reg",    name: "토지(임야)대장",     fee: 500,  feeNote: "20장 초과시 1장당추가100원" },
-      { id: "land-use",    name: "토지이용계획확인서",  fee: 1000 },
-      { id: "land-rights", name: "대지권등록부",        fee: 500,  feeNote: "20장 초과시 1장당추가100원" },
-      { id: "land-price",  name: "개별공시지가확인서",  fee: 800 },
-      { id: "bldg-reg",    name: "건축물대장",          fee: 500 },
+      { id: "land-reg",    fee: 500,  extraPageFee: 100 },
+      { id: "land-use",    fee: 1000 },
+      { id: "land-rights", fee: 500,  extraPageFee: 100 },
+      { id: "land-price",  fee: 800 },
+      { id: "bldg-reg",    fee: 500 },
     ],
   },
-  { id: "vehicle", name: "차량", fee: "수수료: 다음화면" },
+  { id: "vehicle", fee: "next" },
   {
-    id: "health-welfare", name: "건강보험", fee: "무료",
+    id: "health-welfare", fee: "free",
     subDocs: [
-      { id: "hw-region-long",      name: "지역가입자\n건강장기요양보험료 납부확인서",          fee: 0 },
-      { id: "hw-qualify",          name: "건강보험 자격확인서",                                 fee: 0 },
-      { id: "hw-region-long-year", name: "지역가입자 건강장기요양보험료\n납부확인서(연말정산용)", fee: 0 },
-      { id: "hw-region-pension",   name: "지역가입자\n국민연금보험료 납부확인서",               fee: 0 },
-      { id: "hw-work-long",        name: "직장가입자\n건강장기요양보험료 납부확인서",           fee: 0 },
-      { id: "hw-work-pension",     name: "직장가입자\n국민연금보험료 납부확인서",               fee: 0 },
-      { id: "hw-cert",             name: "건강보험 자격득실확인서",                              fee: 0 },
+      { id: "hw-region-long",      fee: 0 },
+      { id: "hw-qualify",          fee: 0 },
+      { id: "hw-region-long-year", fee: 0 },
+      { id: "hw-region-pension",   fee: 0 },
+      { id: "hw-work-long",        fee: 0 },
+      { id: "hw-work-pension",     fee: 0 },
+      { id: "hw-cert",             fee: 0 },
     ],
   },
-  { id: "farmland", name: "농지대장, 농업경영체", fee: "수수료: 다음화면" },
+  { id: "farmland", fee: "next" },
   {
-    id: "family-reg", name: "가족관계등록부", fee: "500원",
+    id: "family-reg", fee: 500,
     subDocs: [
-      { id: "family",          name: "가족관계증명서",     fee: 500 },
-      { id: "family-closed",   name: "폐쇄 가족관계증명서", fee: 500 },
-      { id: "basic",           name: "기본증명서",          fee: 500 },
-      { id: "basic-closed",    name: "폐쇄 기본증명",       fee: 500 },
-      { id: "marriage",        name: "혼인관계증명",        fee: 500 },
-      { id: "marriage-closed", name: "폐쇄 혼인관계증명서", fee: 500 },
+      { id: "family",          fee: 500 },
+      { id: "family-closed",   fee: 500 },
+      { id: "basic",           fee: 500 },
+      { id: "basic-closed",    fee: 500 },
+      { id: "marriage",        fee: 500 },
+      { id: "marriage-closed", fee: 500 },
     ],
   },
   {
-    id: "old-reg", name: "제적부", fee: "등본500원\n초본300원",
+    id: "old-reg", fee: "oldReg",
     subDocs: [
-      { id: "old-copy", name: "제적등본", fee: 500 },
-      { id: "old-abstract", name: "제적초본", fee: 300 },
+      { id: "old-copy", fee: 500 },
+      { id: "old-abstract", fee: 300 },
     ],
   },
-  { id: "military", name: "병적증명서", fee: "무료" },
-  { id: "local-tax", name: "지방세", fee: "수수료: 다음화면" },
-  { id: "fishing", name: "어선원부", fee: "600원" },
-  { id: "education", name: "교육제증명\n대학교(원) 제외", fee: "무료" },
+  { id: "military", fee: "free" },
+  { id: "local-tax", fee: "next" },
+  { id: "fishing", fee: 600 },
+  { id: "education", fee: "free" },
   {
-    id: "national-tax", name: "국세증명", fee: "무료",
+    id: "national-tax", fee: "free",
     subDocs: [
-      { id: "nt-income", name: "소득금액증명", fee: 0 },
-      { id: "nt-closure", name: "폐업사실증명", fee: 0 },
-      { id: "nt-earnedtax", name: "근로(자녀) 장려금\n수급사실증명", fee: 0 },
-      { id: "nt-taxpaid", name: "납세증명서\n(국세완납증명)", fee: 0 },
-      { id: "nt-payment", name: "납부내역증명", fee: 0 },
-      { id: "nt-bizunit", name: "사업자단위과세적용\n종된사업장증명", fee: 0 },
-      { id: "nt-income-confirm", name: "소득확인증명서\n(개인종합자산관리계좌 가입용)", fee: 0 },
-      { id: "nt-vat-exempt", name: "부가가치세 면세사업자\n수입금액증명", fee: 0 },
-      { id: "nt-model-taxpayer", name: "모범납세자증명", fee: 0 },
-      { id: "nt-vat-standard", name: "부가가치세\n과세표준증명", fee: 0 },
-      { id: "nt-pension", name: "연금보험료 등\n소득·세액공제확인서", fee: 0 },
-      { id: "nt-bizreg", name: "사업자등록증명", fee: 0 },
-      { id: "nt-suspension", name: "휴업사실증명", fee: 0 },
+      { id: "nt-income", fee: 0 },
+      { id: "nt-closure", fee: 0 },
+      { id: "nt-earnedtax", fee: 0 },
+      { id: "nt-taxpaid", fee: 0 },
+      { id: "nt-payment", fee: 0 },
+      { id: "nt-bizunit", fee: 0 },
+      { id: "nt-income-confirm", fee: 0 },
+      { id: "nt-vat-exempt", fee: 0 },
+      { id: "nt-model-taxpayer", fee: 0 },
+      { id: "nt-vat-standard", fee: 0 },
+      { id: "nt-pension", fee: 0 },
+      { id: "nt-bizreg", fee: 0 },
+      { id: "nt-suspension", fee: 0 },
     ],
   },
-  { id: "employment", name: "고용, 산재보험\n(근로복지공단)", fee: "무료" },
-  { id: "passport", name: "여권", fee: "무료" },
-  { id: "pension", name: "국민연금", fee: "무료" },
-  { id: "traffic", name: "교통(경찰청)", fee: "무료" },
+  { id: "employment", fee: "free" },
+  { id: "passport", fee: "free" },
+  { id: "pension", fee: "free" },
+  { id: "traffic", fee: "free" },
 ];
 
+/** 본인 인증 수단. 이름은 public.auth.methods.<id> */
 const AUTH_OPTIONS = [
-  { id: "idcard", label: "주민등록증", emoji: "🪪", desc: "스캐너에 카드를 올려놓으세요" },
-  { id: "license", label: "운전면허증", emoji: "🚗", desc: "스캐너에 카드를 올려놓으세요" },
-  { id: "certificate", label: "공인(금융)인증서", emoji: "🔐", desc: "인증서 비밀번호를 입력하세요" },
-  { id: "health-card", label: "건강보험증", emoji: "🏥", desc: "스캐너에 카드를 올려놓으세요" },
+  { id: "idcard", emoji: "🪪", descKey: "public.auth.descScanner" },
+  { id: "license", emoji: "🚗", descKey: "public.auth.descScanner" },
+  { id: "certificate", emoji: "🔐", descKey: "public.auth.descCertificate" },
+  { id: "health-card", emoji: "🏥", descKey: "public.auth.descScanner" },
+] as const;
+
+/** 국세 세목. 이름은 public.taxItem.items.<id> */
+const TAX_ITEM_IDS = [
+  "all", "comprehensiveIncome", "interestIncome",
+  "dividendIncome", "businessIncome", "earnedIncomeA",
+  "earnedIncomeB", "otherIncome", "pensionIncome",
+  "eitc", "ctc", "retirementIncome",
+  "capitalGains", "forestIncome", "corporate",
+  "vat", "individualConsumption", "liquor",
+  "stamp", "securitiesTransaction", "education",
+  "ruralSpecial", "comprehensiveRealEstate", "inheritance",
+  "gift", "withholdingAmount", "penalty",
+  "withholding", "specialConsumption", "latePaymentPenalty",
 ];
+
+/** 사용 용도 (public.usePurpose.items.<id>) · 제출처 (public.submission.items.<id>) */
+const USE_PURPOSE_IDS = ["taxFiling", "loan", "insurance", "visa", "school", "other"];
+const SUBMISSION_DEST_IDS = ["financial", "government", "association", "client", "school", "other"];
+
+/** 초성 선택판에서 "전체"를 뜻하는 내부 값 */
+const ALL_CONSONANTS = "all";
+
+/**
+ * 시군구 목록. 초성(한글 자모)은 한국어 지명을 찾기 위한 색인이라 그대로 두고,
+ * 시군구는 id로 저장한다. 이름은 public.land.districts.<id>
+ */
+const DISTRICTS: Record<string, string[]> = {
+  "ㄱ": ["gangneung", "goseong", "gunsan", "gijang"],
+  "ㄴ": ["namwon", "nonsan", "naju"],
+  "ㄷ": ["dalseo", "dalseong", "donghae"],
+  "ㄹ": [],
+  "ㅁ": ["muju", "mokpo", "miryang"],
+  "ㅂ": ["buan", "boseong", "boryeong"],
+  "ㅅ": ["suwon-paldal", "sunchang", "seosan"],
+  "ㅇ": ["wanju", "iksan", "imsil", "yeonggwang"],
+  "ㅈ": ["jeonju-deokjin", "jeonju-wansan", "jeongeup", "jinan", "jangsu"],
+  "ㅊ": ["cheonan", "cheongju", "chuncheon"],
+  "ㅋ": [],
+  "ㅌ": ["taean", "tongyeong"],
+  "ㅍ": ["pyeongchang", "pohang"],
+  "ㅎ": ["hwaseong", "hongcheon", "haman"],
+};
+const ALL_DISTRICT_IDS = Object.values(DISTRICTS).flat();
+const CONSONANT_ROWS = [
+  ["ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ"],
+  ["ㅂ", "ㅅ", "ㅇ", "ㅈ", "ㅊ"],
+  ["ㅋ", "ㅌ", "ㅍ", "ㅎ", ALL_CONSONANTS],
+];
+/** 시군구 목록 한 쪽에 보이는 칸 수 */
+const DISTRICTS_PER_PAGE = 7;
+
+/*
+ * 한국어가 아닌 언어에서는 한글 초성 대신 로마자 첫 글자로 지역을 찾는다.
+ * 로마자 표기는 영어 표시 이름(public.land.districts.<id>)을 쓰고, 실제 목록에 있는 첫 글자만 버튼으로 만든다.
+ * 필요할 때 한 번만 계산한다.
+ */
+let latinIndex: { sorted: string[]; byLetter: Record<string, string[]>; rows: string[][] } | null = null;
+function getLatinIndex() {
+  if (latinIndex) return latinIndex;
+  const roman = (id: string) => translate("en", `public.land.districts.${id}`);
+  const sorted = [...ALL_DISTRICT_IDS].sort((a, b) => roman(a).localeCompare(roman(b), "en"));
+  const byLetter: Record<string, string[]> = {};
+  for (const id of sorted) (byLetter[roman(id).charAt(0).toUpperCase()] ??= []).push(id);
+  const keys = [...Object.keys(byLetter).sort(), ALL_CONSONANTS];
+  const rows: string[][] = [];
+  for (let i = 0; i < keys.length; i += 5) rows.push(keys.slice(i, i + 5));
+  latinIndex = { sorted, byLetter, rows };
+  return latinIndex;
+}
+
+/** 지번 종류: 일반지번 / 폐쇄지번 / 산 */
+type JibunType = "general" | "closed" | "mountain";
+
+/**
+ * 초본 발급 선택사항. 값은 언어와 무관한 id로 저장한다.
+ *   include 포함 · exclude 미포함 · all 전체포함 · custom 직접입력 · recent5 최근5년
+ *   basic 기본(입영/전역일자) · full 전체
+ * 항목 이름은 public.options.rows.r<번호>, 선택지 이름은 public.options.choices.<id>
+ */
+type OptChoice = "include" | "exclude" | "all" | "custom" | "recent5" | "basic" | "full";
+type OptRow = { id: string; hasNote?: boolean; choices?: OptChoice[] };
+const OPT_ROWS: OptRow[] = [
+  { id: "1" },
+  { id: "2", choices: ["all", "custom", "recent5", "exclude"] },
+  { id: "3", hasNote: true },
+  { id: "4" },
+  { id: "5", hasNote: true },
+  { id: "6" },
+  { id: "7" },
+  { id: "8", choices: ["basic", "full", "exclude"] },
+  { id: "9" },
+];
+
+/** 초본 발급 용도 (public.options.purposes.<id>) */
+const OPTION_PURPOSE_IDS = ["court", "education", "public", "financial", "personal"];
 
 function SkyHeader({ onBack }: { onBack?: () => void }) {
+  const { t } = useI18n();
   return (
     <div
       className={`relative px-4 ${onBack ? "py-2" : "py-4"} overflow-hidden`}
@@ -157,30 +325,30 @@ function SkyHeader({ onBack }: { onBack?: () => void }) {
       {/* Version */}
       <span
         className={`absolute ${onBack ? "top-1" : "top-2"} right-2 text-yellow-700`}
-        style={{ fontSize: "11px", fontWeight: "600" }}
+        style={{ fontSize: fs(11), fontWeight: "600" }}
       >
         Ver 2024.8.28.1
       </span>
 
       {/* Content */}
       <div className={`relative flex items-center gap-3 ${onBack ? "mt-3 pr-2" : "mt-1 pr-16"}`}>
-        <span style={{ fontSize: "34px", lineHeight: 1 }}>📢</span>
+        <span style={{ fontSize: fsd(34), lineHeight: 1 }}>📢</span>
         <div className="flex-1">
-          <p className="text-gray-900" style={{ fontSize: "23px", fontWeight: "700", lineHeight: 1.3 }}>
-            발급을 원하시는{" "}
-            <span className="text-blue-700 underline underline-offset-2">증명서</span>를 선택하십시오.
+          <p className="text-gray-900" style={{ fontSize: fs(23), fontWeight: "700", lineHeight: 1.3 }}>
+            {rich(t("public.selectCertRich"), { link: "text-blue-700 underline underline-offset-2" })}
           </p>
-          <p className="text-gray-700 mt-1" style={{ fontSize: "16px" }}>
-            개인정보 보호법에 의거하여 현재 카메라가 작동 중입니다.
+          <p className="text-gray-700 mt-1" style={{ fontSize: fs(16) }}>
+            {t("public.sky.cameraNotice")}
           </p>
         </div>
-        {onBack && <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={onBack} />}
+        {onBack && <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={onBack} />}
       </div>
     </div>
   );
 }
 
-function GreenBar({ navigate }: { navigate: ReturnType<typeof useNavigate> }) {
+function GreenBar() {
+  const { t } = useI18n();
   return (
     <div
       className="px-3 py-3"
@@ -188,43 +356,44 @@ function GreenBar({ navigate }: { navigate: ReturnType<typeof useNavigate> }) {
     >
       <div className="flex items-center gap-2 flex-wrap">
         {/* Left gray buttons */}
-        <button className="bg-gray-700 hover:bg-gray-600 text-white rounded-lg px-3 py-2 active:scale-95 transition-all" style={{ fontSize: "16px", fontWeight: "600" }}>
-          설치장소<br />안내
+        <button className="bg-gray-700 hover:bg-gray-600 text-white rounded-lg px-3 py-2 active:scale-95 transition-all" style={{ fontSize: fs(16), fontWeight: "600" }}>
+          {rich(t("public.greenBar.location"))}
         </button>
-        <button className="bg-gray-700 hover:bg-gray-600 text-white rounded-lg px-3 py-2 active:scale-95 transition-all" style={{ fontSize: "16px", fontWeight: "600" }}>
-          서비스<br />시간
+        <button className="bg-gray-700 hover:bg-gray-600 text-white rounded-lg px-3 py-2 active:scale-95 transition-all" style={{ fontSize: fs(16), fontWeight: "600" }}>
+          {rich(t("public.greenBar.hours"))}
         </button>
 
         {/* Search */}
-        <button className="flex items-center gap-1 bg-cyan-500 hover:bg-cyan-400 text-white rounded-lg px-4 py-2 active:scale-95 transition-all flex-1" style={{ fontSize: "17px", fontWeight: "700" }}>
+        <button className="flex items-center gap-1 bg-cyan-500 hover:bg-cyan-400 text-white rounded-lg px-4 py-2 active:scale-95 transition-all flex-1" style={{ fontSize: fs(17), fontWeight: "700" }}>
           <Search size={20} />
-          증명서 검색
+          {t("public.greenBar.search")}
         </button>
 
         {/* Zoom */}
-        <button className="bg-yellow-400 hover:bg-yellow-300 text-gray-900 rounded-lg px-3 py-2 active:scale-95 transition-all text-center" style={{ fontSize: "15px", fontWeight: "700" }}>
-          화면확대<br />(저시력 고객용)
+        <button className="bg-yellow-400 hover:bg-yellow-300 text-gray-900 rounded-lg px-3 py-2 active:scale-95 transition-all text-center" style={{ fontSize: fs(15), fontWeight: "700" }}>
+          {rich(t("public.greenBar.zoom"))}
         </button>
 
         {/* Fee info */}
-        <button className="bg-red-600 hover:bg-red-500 text-white rounded-lg px-3 py-2 active:scale-95 transition-all text-center" style={{ fontSize: "15px", fontWeight: "700" }}>
-          발급<br />수수료
+        <button className="bg-red-600 hover:bg-red-500 text-white rounded-lg px-3 py-2 active:scale-95 transition-all text-center" style={{ fontSize: fs(15), fontWeight: "700" }}>
+          {rich(t("public.greenBar.feeInfo"))}
         </button>
 
         {/* Coin return */}
-        <button className="bg-green-400 hover:bg-green-300 text-green-900 rounded-full w-14 h-14 flex flex-col items-center justify-center active:scale-95 transition-all" style={{ fontSize: "14px", fontWeight: "700", lineHeight: 1.2 }}>
-          동전<br />반환
+        <button className="bg-green-400 hover:bg-green-300 text-green-900 rounded-full w-14 h-14 flex flex-col items-center justify-center active:scale-95 transition-all" style={{ fontSize: fs(14), fontWeight: "700", lineHeight: 1.2 }}>
+          {rich(t("public.greenBar.coinReturn"))}
         </button>
       </div>
 
-      <p className="text-yellow-300 text-center mt-2" style={{ fontSize: "16px", fontWeight: "600" }}>
-        안녕하세요. 무인민원발급기입니다.
+      <p className="text-yellow-300 text-center mt-2" style={{ fontSize: fs(16), fontWeight: "600" }}>
+        {t("public.greeting")}
       </p>
     </div>
   );
 }
 
 function GovNumpad({ value, maxLen, onChange }: { value: string; maxLen: number; onChange: (v: string) => void }) {
+  const { t } = useI18n();
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "del"];
   return (
     <div className="grid grid-cols-3 gap-3">
@@ -240,16 +409,22 @@ function GovNumpad({ value, maxLen, onChange }: { value: string; maxLen: number;
             ${key === "clear" ? "bg-red-500 hover:bg-red-600 text-white" :
               key === "del" ? "bg-yellow-400 hover:bg-yellow-500 text-gray-900" :
               "bg-white hover:bg-gray-100 text-gray-900 border-2 border-gray-200"}`}
-          style={{ fontSize: "24px" }}
+          style={{ fontSize: fs(24) }}
         >
-          {key === "clear" ? "취소" : key === "del" ? "←" : key}
+          {key === "clear" ? t("public.auth.pinClear") : key === "del" ? "←" : key}
         </button>
       ))}
     </div>
   );
 }
 
-const GRADIENT_BG = "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)";
+/** 안내문 강조 표시: <dark>검정 바탕 노란 글자</dark>, <hl>노란 바탕 검정 글자</hl> */
+const NOTICE_MARKS: Record<string, RichStyle> = {
+  dark: { background: "#1a1a1a", color: "#f5c842", padding: "2px 8px", borderRadius: 4 },
+  hl: { background: "#f5c842", color: "#1a1a1a", padding: "2px 8px", borderRadius: 4 },
+};
+
+const GRADIENT_BG ="linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)";
 
 const PUB_SCALE = 1080 / 1280;
 
@@ -264,9 +439,11 @@ function PubPage({ children, bg }: { children: React.ReactNode; bg?: string }) {
       justifyContent: "center",
       overflow: "hidden",
     }}>
+      {/* 가로 1280은 그대로 두고, 글자가 커지면 화면 높이를 같은 비율로 늘린다(보통 800, 매우 크게 1040).
+          세로 공간은 남으므로 1080/1280으로 줄여 그려도 서비스 화면 높이(약 1726px 이상) 안에 들어간다. */}
       <div style={{
         width: "1280px",
-        height: "800px",
+        height: "calc(800px * var(--text-scale, 1))",
         flexShrink: 0,
         position: "relative",
         overflow: "hidden",
@@ -284,6 +461,7 @@ function PubPage({ children, bg }: { children: React.ReactNode; bg?: string }) {
 
 export default function PublicPage() {
   const navigate = useNavigate();
+  const { t, tx, tn, lang, won } = useI18n();
   const [step, setStep] = useState<Step>("main");
   const [zoomed, setZoomed] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<CategoryItem | null>(null);
@@ -296,7 +474,7 @@ export default function PublicPage() {
   const [residentId, setResidentId] = useState("");
   const [recipientSelected, setRecipientSelected] = useState(false);
   const [purpose, setPurpose] = useState("");
-  const [optionIncludes, setOptionIncludes] = useState<Record<string, string>>({});
+  const [optionIncludes, setOptionIncludes] = useState<Record<string, OptChoice>>({});
   const [selectedFeeOption, setSelectedFeeOption] = useState<"exempt" | "not-exempt" | null>(null);
   const [taxPage, setTaxPage] = useState(0);
   const [selectedTaxItem, setSelectedTaxItem] = useState<string | null>(null);
@@ -308,14 +486,45 @@ export default function PublicPage() {
   const [usePurpose, setUsePurpose] = useState<string | null>(null);
   const [submissionDest, setSubmissionDest] = useState<string | null>(null);
   const [taxQty, setTaxQty] = useState(1);
+  // 지역 색인 필터는 문자 체계별로 따로 둔다(한국어: 초성, 그 외: 로마자 첫 글자).
+  // 언어를 바꾸면 그 언어 쪽 값이 보이고, 다른 쪽 값과 선택한 시군구는 그대로 남는다.
   const [landConsonant, setLandConsonant] = useState("ㅈ");
+  const [landLetter, setLandLetter] = useState(ALL_CONSONANTS);
+  const [landListPage, setLandListPage] = useState({ hangul: 0, latin: 0 });
   const [landSigungu, setLandSigungu] = useState("");
   const [landJibun, setLandJibun] = useState("");
-  const [landJibunType, setLandJibunType] = useState<"일반" | "폐쇄" | "산">("일반");
+  const [landJibunType, setLandJibunType] = useState<JibunType>("general");
   const [landYear, setLandYear] = useState(2021);
-  const [landHistory, setLandHistory] = useState<"포함" | "미포함" | null>(null);
-  const [landOwnerIdOpt, setLandOwnerIdOpt] = useState<"입력" | "미입력" | null>(null);
+  const [landHistory, setLandHistory] = useState<"included" | "excluded" | null>(null);
+  const [landOwnerIdOpt, setLandOwnerIdOpt] = useState<"entered" | "skipped" | null>(null);
   const [landQty, setLandQty] = useState(1);
+
+  // ── 표시용 도우미 (언어가 바뀌면 렌더링 때 다시 번역된다) ──
+  const isEn = lang === "en";
+  /** 영어는 문장이 길어 일부 큰 글자를 조금 줄인다. 다른 언어는 원래 크기 그대로. */
+  const fz = (base: number, en: number) => (isEn ? en : base);
+  /** 줄바꿈이 든 이름을 한 줄로 (한국어는 기존처럼 붙여 쓰고, 영어는 띄어 쓴다) */
+  const flat = (s: string) => s.replace(/\n/g, isEn ? " " : "");
+  const catName = (id: string) => tx(`public.categories.${id}`);
+  const docName = (doc: SubDoc) => tx(doc.fromCategory ? `public.categories.${doc.id}` : `public.docs.${doc.id}`);
+  /**
+   * 화면 아래 경로 표시: 〈고른 분류 → 고른 서류 → 현재 단계〉.
+   * 분류는 화면마다 고정값을 쓰지 않고 실제로 고른 분류(selectedCategory)를 쓴다.
+   * 단일 서류 분류(서류 이름 = 분류 이름)는 서류를 한 번만 적는다.
+   */
+  const crumb = () => {
+    const stepName = tx(`public.stepNames.${step}`);
+    const category = selectedCategory ? flat(catName(selectedCategory.id)) : "";
+    if (!selectedDoc || selectedDoc.fromCategory) {
+      return category ? t("public.breadcrumbShort", { category, step: stepName }) : "";
+    }
+    return t("public.breadcrumb", { category, doc: flat(docName(selectedDoc)), step: stepName });
+  };
+  const catFee = (cat: CategoryItem) =>
+    cat.fee === "free" ? t("public.fee.free")
+    : cat.fee === "next" ? t("public.fee.nextScreen")
+    : cat.fee === "oldReg" ? t("public.fee.oldReg", { copy: won(500), abstract: won(300) })
+    : won(cat.fee);
 
   const reset = () => {
     setStep("main");
@@ -342,9 +551,11 @@ export default function PublicPage() {
     setSubmissionDest(null);
     setTaxQty(1);
     setLandConsonant("ㅈ");
+    setLandLetter(ALL_CONSONANTS);
+    setLandListPage({ hangul: 0, latin: 0 });
     setLandSigungu("");
     setLandJibun("");
-    setLandJibunType("일반");
+    setLandJibunType("general");
     setLandYear(2021);
     setLandHistory(null);
     setLandOwnerIdOpt(null);
@@ -357,7 +568,7 @@ export default function PublicPage() {
       setStep("sub-doc");
     } else {
       // Single-doc category: create a synthetic SubDoc
-      setSelectedDoc({ id: cat.id, name: cat.name, fee: 0 });
+      setSelectedDoc({ id: cat.id, fee: 0, fromCategory: true });
       setStep("auth-select");
     }
   };
@@ -373,7 +584,7 @@ export default function PublicPage() {
       borderRadius: 18,
       border: "none",
       color: "#fff",
-      fontSize: 44,
+      fontSize: fsd(fz(44, 38)),
       fontWeight: 900,
       cursor: "pointer",
       display: "flex",
@@ -390,9 +601,9 @@ export default function PublicPage() {
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "#f0f0f0" }}>
           {/* Header */}
           <div style={{ padding: "20px 40px 12px", display: "flex", alignItems: "center", gap: 14, background: "#f0f0f0" }}>
-            <span style={{ fontSize: 40 }}>📢</span>
-            <p style={{ fontSize: 30, fontWeight: 900, color: "#111", margin: 0 }}>
-              발급을 원하시는 증명서를 선택하십시오.
+            <span style={{ fontSize: fsd(40) }}>📢</span>
+            <p style={{ fontSize: fs(30), fontWeight: 900, color: "#111", margin: 0 }}>
+              {t("public.main.title")}
             </p>
           </div>
 
@@ -407,8 +618,8 @@ export default function PublicPage() {
                 onMouseUp={(e) => (e.currentTarget.style.transform = "scale(1)")}
                 onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
               >
-                <span style={{ whiteSpace: "pre-line" }}>{cat.name}</span>
-                <span style={{ fontSize: 22, fontWeight: 700, color: "#f5c842" }}>{cat.fee}</span>
+                <span style={{ whiteSpace: "pre-line" }}>{catName(cat.id)}</span>
+                <span style={{ fontSize: fs(22), fontWeight: 700, color: "#f5c842", whiteSpace: "pre-line" }}>{catFee(cat)}</span>
               </button>
             ))}
             {/* 취소 */}
@@ -416,7 +627,7 @@ export default function PublicPage() {
               style={{ ...zBtnBase, background: "#2d7d2d", letterSpacing: "0.25em" }}
               onClick={() => setZoomed(false)}
             >
-              취 소
+              {t("public.main.cancel")}
             </button>
           </div>
         </div>
@@ -450,13 +661,13 @@ export default function PublicPage() {
           {/* Header */}
           <div style={{ padding: "22px 40px 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, background: "#f0f0f0" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-              <span style={{ fontSize: 44 }}>📢</span>
-              <p style={{ fontSize: 38, fontWeight: 900, color: "#111", margin: 0 }}>
-                발급을 원하시는 증명서를 선택하십시오.
+              <span style={{ fontSize: fsd(44) }}>📢</span>
+              <p style={{ fontSize: fs(38), fontWeight: 900, color: "#111", margin: 0 }}>
+                {t("public.main.title")}
               </p>
             </div>
-            <p style={{ fontSize: 18, color: "#555", margin: 0 }}>
-              현재 버전에서는 일부 기능만 사용 가능합니다.
+            <p style={{ fontSize: fs(18), color: "#555", margin: 0 }}>
+              {t("public.main.partialNotice")}
             </p>
           </div>
 
@@ -472,16 +683,16 @@ export default function PublicPage() {
                   onMouseUp={(e) => ACTIVE_IDS.has(cat.id) && (e.currentTarget.style.transform = "scale(1)")}
                   onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
                 >
-                  <span style={{ fontSize: 22, fontWeight: 800, color: "#fff", whiteSpace: "pre-line", lineHeight: 1.35 }}>
-                    {cat.name}
+                  <span style={{ fontSize: fs(fz(22, 20)), fontWeight: 800, color: "#fff", whiteSpace: "pre-line", lineHeight: 1.35 }}>
+                    {catName(cat.id)}
                   </span>
                   <span style={{
-                    fontSize: 17, fontWeight: 700, textAlign: "right",
+                    fontSize: fs(fz(17, 15)), fontWeight: 700, textAlign: "right",
                     color: "#f5c842",
                     whiteSpace: "pre-line",
                     marginTop: 8,
                   }}>
-                    {cat.fee}
+                    {catFee(cat)}
                   </span>
                 </button>
               ))}
@@ -491,23 +702,23 @@ export default function PublicPage() {
           {/* Bottom bar */}
           <div style={{ display: "flex", alignItems: "center", padding: "10px 24px 14px", gap: 12, background: "#f0f0f0" }}>
             {/* Left: green buttons */}
-            {["설치장소 안내", "서비스 시간"].map((label) => (
-              <button key={label} style={{ background: "#6abf6a", border: "none", borderRadius: 999, padding: "12px 24px", fontSize: 18, fontWeight: 700, color: "#fff", cursor: "pointer", whiteSpace: "nowrap" }}>
-                {label}
+            {(["location", "hours"] as const).map((id) => (
+              <button key={id} style={{ background: "#6abf6a", border: "none", borderRadius: 999, padding: "12px 24px", fontSize: fs(18), fontWeight: 700, color: "#fff", cursor: "pointer", whiteSpace: "nowrap" }}>
+                {t(`public.main.${id}`)}
               </button>
             ))}
 
             {/* Center: 화면확대 */}
             <div style={{ flex: 1, display: "flex", justifyContent: "center" }}>
-              <button onClick={() => setZoomed(true)} style={{ background: "#f5e96a", border: "none", borderRadius: 16, padding: "14px 40px", fontSize: 24, fontWeight: 900, color: "#333", cursor: "pointer", textAlign: "center", lineHeight: 1.3 }}>
-                화면확대<br /><span style={{ fontSize: 16, fontWeight: 600 }}>(저시력 고객용)</span>
+              <button onClick={() => setZoomed(true)} style={{ background: "#f5e96a", border: "none", borderRadius: 16, padding: "14px 40px", fontSize: fs(24), fontWeight: 900, color: "#333", cursor: "pointer", textAlign: "center", lineHeight: 1.3 }}>
+                {t("public.main.zoom")}<br /><span style={{ fontSize: fs(16), fontWeight: 600 }}>{t("public.main.zoomSub")}</span>
               </button>
             </div>
 
             {/* Right: pink buttons */}
-            {["발급수수료", "동전반환"].map((label) => (
-              <button key={label} style={{ background: "#e8827a", border: "none", borderRadius: 999, padding: "12px 24px", fontSize: 18, fontWeight: 700, color: "#fff", cursor: "pointer", whiteSpace: "nowrap" }}>
-                {label}
+            {(["feeInfo", "coinReturn"] as const).map((id) => (
+              <button key={id} style={{ background: "#e8827a", border: "none", borderRadius: 999, padding: "12px 24px", fontSize: fs(18), fontWeight: 700, color: "#fff", cursor: "pointer", whiteSpace: "nowrap" }}>
+                {t(`public.main.${id}`)}
               </button>
             ))}
 
@@ -531,17 +742,15 @@ export default function PublicPage() {
 
           {/* Header */}
           <div style={{ padding: isCompact ? "16px 40px 12px" : "20px 48px 14px", display: "flex", alignItems: "center", gap: 16 }}>
-            <span style={{ fontSize: isCompact ? "34px" : "40px", flexShrink: 0 }}>📢</span>
+            <span style={{ fontSize: fsd(isCompact ? 34 : 40), flexShrink: 0 }}>📢</span>
             <div>
               {isFamily && (
-                <p style={{ fontSize: "22px", fontWeight: 900, color: "#1565c0", margin: "0 0 2px", lineHeight: 1.2 }}>
-                  일괄 발급 (가족관계등록부 서비스)
+                <p style={{ fontSize: fs(22), fontWeight: 900, color: "#1565c0", margin: "0 0 2px", lineHeight: 1.2 }}>
+                  {t("public.subDoc.familyBatch")}
                 </p>
               )}
-              <p style={{ fontSize: isCompact ? "28px" : "30px", fontWeight: 900, color: "#1a2a4a", margin: 0, lineHeight: 1.25 }}>
-                발급을 원하시는{" "}
-                <span style={{ color: "#1565c0", textDecoration: "underline", textUnderlineOffset: "4px" }}>증명서</span>를
-                선택하십시오.
+              <p style={{ fontSize: fs(isCompact ? 28 : 30), fontWeight: 900, color: "#1a2a4a", margin: 0, lineHeight: 1.25 }}>
+                {rich(t("public.selectCertRich"), { link: { color: "#1565c0", textDecoration: "underline", textUnderlineOffset: "4px" } })}
               </p>
             </div>
           </div>
@@ -582,11 +791,11 @@ export default function PublicPage() {
                         boxShadow: active ? "0 4px 14px rgba(0,0,0,0.35)" : "0 2px 6px rgba(0,0,0,0.15)",
                       }}
                     >
-                      <span style={{ color: "#fff", fontSize: "32px", fontWeight: 800, textAlign: "center", lineHeight: 1.3 }}>
-                        {doc.name}
+                      <span style={{ color: "#fff", fontSize: fs(32), fontWeight: 800, textAlign: "center", lineHeight: 1.3 }}>
+                        {docName(doc)}
                       </span>
-                      <span style={{ color: "#f5c842", fontSize: "22px", fontWeight: 700, textAlign: "center" }}>
-                        {doc.fee.toLocaleString()}원
+                      <span style={{ color: "#f5c842", fontSize: fs(22), fontWeight: 700, textAlign: "center" }}>
+                        {won(doc.fee)}
                       </span>
                     </button>
                   );
@@ -631,11 +840,13 @@ export default function PublicPage() {
                         opacity: active ? 1 : 0.45,
                       }}
                     >
-                      <span style={{ color: "#fff", fontSize: "22px", fontWeight: 700, lineHeight: 1.35 }}>
-                        {doc.name}
+                      <span style={{ color: "#fff", fontSize: fs(fz(22, 19)), fontWeight: 700, lineHeight: 1.35 }}>
+                        {docName(doc)}
                       </span>
-                      <span style={{ color: "#f5c842", fontSize: "14px", fontWeight: 700, marginTop: 8, display: "block" }}>
-                        {doc.fee.toLocaleString()}원{doc.feeNote ? `(${doc.feeNote})` : ""}
+                      <span style={{ color: "#f5c842", fontSize: fs(14), fontWeight: 700, marginTop: 8, display: "block" }}>
+                        {doc.extraPageFee
+                          ? t("public.fee.withNote", { fee: won(doc.fee), note: t("public.fee.extraPageNote", { amount: won(doc.extraPageFee) }) })
+                          : won(doc.fee)}
                       </span>
                     </button>
                   );
@@ -644,7 +855,7 @@ export default function PublicPage() {
             </div>
           ) : isCompact ? (
             /* ── Compact 3-column grid (국세증명 등 항목 많은 경우) ── */
-            <div style={{ flex: 1, margin: "0 20px 10px", background: "rgba(255,255,255,0.50)", borderRadius: 18, padding: "14px", overflow: "hidden" }}>
+            <div style={{ flex: 1, margin: "0 20px 10px", background: "rgba(255,255,255,0.50)", borderRadius: 18, padding: "14px", overflowY: "auto" }}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gridAutoRows: "1fr", gap: 10, height: "100%" }}>
                 {selectedCategory.subDocs.map((doc) => {
                   const active = doc.id === "nt-payment";
@@ -677,11 +888,11 @@ export default function PublicPage() {
                         opacity: active ? 1 : 0.45,
                       }}
                     >
-                      <span style={{ color: "#fff", fontSize: "16px", fontWeight: 700, lineHeight: 1.35, whiteSpace: "pre-line", flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                        {doc.name}
+                      <span style={{ color: "#fff", fontSize: fs(16), fontWeight: 700, lineHeight: 1.35, whiteSpace: "pre-line", flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        {docName(doc)}
                       </span>
-                      <span style={{ color: "#f5c842", fontSize: "13px", fontWeight: 700, textAlign: "right", marginTop: 6, display: "block" }}>
-                        {doc.fee > 0 ? `${doc.fee.toLocaleString()}원` : "무료"}
+                      <span style={{ color: "#f5c842", fontSize: fs(13), fontWeight: 700, textAlign: "right", marginTop: 6, display: "block" }}>
+                        {doc.fee > 0 ? won(doc.fee) : t("public.fee.free")}
                       </span>
                     </button>
                   );
@@ -718,18 +929,18 @@ export default function PublicPage() {
                   }}
                 >
                   <div style={{ width: 100, height: 100, borderRadius: 20, background: "linear-gradient(135deg, #d0eaff 0%, #a8d4f8 100%)", border: "2px solid #7ab8e0", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <span style={{ fontSize: "52px" }}>📄</span>
+                    <span style={{ fontSize: fsd(52) }}>📄</span>
                   </div>
-                  <span style={{ fontSize: "34px", fontWeight: 900, color: "#1a3a6a", textAlign: "center", lineHeight: 1.25 }}>
-                    {doc.name}
+                  <span style={{ fontSize: fs(34), fontWeight: 900, color: "#1a3a6a", textAlign: "center", lineHeight: 1.25, padding: "0 16px", overflowWrap: "anywhere" }}>
+                    {docName(doc)}
                   </span>
                   <div style={{ background: "linear-gradient(180deg, #4caf72 0%, #2d8a50 100%)", borderRadius: 999, padding: "8px 28px" }}>
-                    <span style={{ fontSize: "20px", fontWeight: 700, color: "#fff" }}>
-                      {doc.fee > 0 ? `${doc.fee.toLocaleString()}원` : "무 료"}
+                    <span style={{ fontSize: fs(20), fontWeight: 700, color: "#fff" }}>
+                      {doc.fee > 0 ? won(doc.fee) : t("public.fee.freeSpaced")}
                     </span>
                   </div>
                   <div style={{ width: 58, height: 58, borderRadius: "50%", border: "2.5px solid #1565c0", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(21,101,192,0.08)" }}>
-                    <span style={{ fontSize: "26px", color: "#1565c0" }}>→</span>
+                    <span style={{ fontSize: fs(26), color: "#1565c0" }}>→</span>
                   </div>
                 </button>
               ))}
@@ -741,16 +952,16 @@ export default function PublicPage() {
             <div style={{ display: "flex", gap: 12 }}>
               <button
                 onClick={reset}
-                style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
+                style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
               >
-                <span style={{ fontSize: "22px" }}>🏠</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+                <span style={{ fontSize: fs(22) }}>🏠</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("main")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("main")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "16px", margin: 0, fontWeight: 600 }}>
-                {(isCompact || isTwoCol || isFamily) ? "안녕하세요. 무인민원발급기입니다." : `〈${selectedCategory.name}〉`}
+              <p style={{ color: "#f5e642", fontSize: fs(16), margin: 0, fontWeight: 600 }}>
+                {(isCompact || isTwoCol || isFamily) ? t("public.greeting") : t("public.categoryCrumb", { category: flat(catName(selectedCategory.id)) })}
               </p>
             </div>
           </div>
@@ -767,40 +978,35 @@ export default function PublicPage() {
 
           {/* Header */}
           <div style={{ padding: "28px 48px 20px", display: "flex", alignItems: "flex-start", gap: 18 }}>
-            <span style={{ fontSize: "48px", flexShrink: 0 }}>📢</span>
-            <p style={{ fontSize: "34px", fontWeight: 800, color: "#1a2a4a", margin: 0, lineHeight: 1.5 }}>
-              {selectedDoc.name} 발급을 계속하시려면 <span style={{ color: "#e53e3e" }}>확인버튼</span>을{" "}
-              발급업무를 중단하시려면 <span style={{ color: "#e53e3e" }}>첫화면버튼</span>을 눌러주십시오.
+            <span style={{ fontSize: fsd(48), flexShrink: 0 }}>📢</span>
+            <p style={{ fontSize: fs(fz(34, 30)), fontWeight: 800, color: "#1a2a4a", margin: 0, lineHeight: 1.5 }}>
+              {rich(t("public.familyNotice.header", { doc: docName(selectedDoc) }), { red: { color: "#e53e3e" } })}
             </p>
           </div>
 
           {/* Content card */}
-          <div style={{ flex: 1, margin: "0 36px 20px", background: "rgba(255,255,255,0.92)", borderRadius: 20, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+          <div style={{ flex: 1, margin: "0 36px 20px", background: "rgba(255,255,255,0.92)", borderRadius: 20, overflowY: "auto", display: "flex", flexDirection: "column" }}>
 
             {/* Blue banner */}
             <div style={{ background: "linear-gradient(180deg, #1a52c8 0%, #1565c0 100%)", padding: "22px 0", textAlign: "center" }}>
-              <span style={{ color: "#fff", fontSize: "38px", fontWeight: 900, letterSpacing: "0.1em" }}>[발급안내]</span>
+              <span style={{ color: "#fff", fontSize: fs(38), fontWeight: 900, letterSpacing: "0.1em" }}>{t("public.familyNotice.banner")}</span>
             </div>
 
             {/* Bullets */}
-            <div style={{ flex: 1, padding: "44px 80px", display: "flex", flexDirection: "column", gap: 44, justifyContent: "center", alignItems: "center" }}>
+            <div style={{ flex: 1, padding: "calc(44px / var(--text-scale, 1)) 80px", display: "flex", flexDirection: "column", gap: "calc(44px / var(--text-scale, 1))", justifyContent: "center", alignItems: "center" }}>
               {/* Bullet 1 */}
               <div style={{ display: "flex", gap: 20, alignItems: "flex-start", width: "100%" }}>
-                <span style={{ color: "#e53e3e", fontSize: "36px", lineHeight: 1.6, flexShrink: 0 }}>●</span>
-                <p style={{ fontSize: "36px", fontWeight: 700, color: "#111", margin: 0, lineHeight: 1.7, textAlign: "left" }}>
-                  {selectedDoc.name}는{" "}
-                  <span style={{ background: "#1a1a1a", color: "#f5c842", padding: "2px 8px", borderRadius: 4 }}>신청인(본인)</span>을{" "}
-                  <span style={{ background: "#f5c842", color: "#1a1a1a", padding: "2px 8px", borderRadius: 4 }}>기준</span>으로<br />
-                  <span style={{ background: "#f5c842", color: "#1a1a1a", padding: "2px 8px", borderRadius: 4 }}>부모, 배우자, 자녀 3대</span>에 한해서만 인적사항이 출력됩니다.
+                <span style={{ color: "#e53e3e", fontSize: fs(36), lineHeight: 1.6, flexShrink: 0 }}>●</span>
+                <p style={{ fontSize: fs(fz(36, 30)), fontWeight: 700, color: "#111", margin: 0, lineHeight: 1.7, textAlign: "left" }}>
+                  {rich(t("public.familyNotice.bullet1", { doc: docName(selectedDoc) }), NOTICE_MARKS)}
                 </p>
               </div>
 
               {/* Bullet 2 */}
               <div style={{ display: "flex", gap: 20, alignItems: "flex-start", width: "100%" }}>
-                <span style={{ color: "#e53e3e", fontSize: "36px", lineHeight: 1.6, flexShrink: 0 }}>●</span>
-                <p style={{ fontSize: "36px", fontWeight: 700, color: "#111", margin: 0, lineHeight: 1.7, textAlign: "left" }}>
-                  <span style={{ background: "#f5c842", color: "#1a1a1a", padding: "2px 8px", borderRadius: 4 }}>형제, 자매</span>의 인적사항이 필요한 경우에는<br />
-                  가까운 <span style={{ background: "#f5c842", color: "#1a1a1a", padding: "2px 8px", borderRadius: 4 }}>관공서에 방문</span>하여 확인하시기바랍니다.
+                <span style={{ color: "#e53e3e", fontSize: fs(36), lineHeight: 1.6, flexShrink: 0 }}>●</span>
+                <p style={{ fontSize: fs(fz(36, 30)), fontWeight: 700, color: "#111", margin: 0, lineHeight: 1.7, textAlign: "left" }}>
+                  {rich(t("public.familyNotice.bullet2"), NOTICE_MARKS)}
                 </p>
               </div>
             </div>
@@ -811,18 +1017,18 @@ export default function PublicPage() {
             <div style={{ display: "flex", gap: 12 }}>
               <button
                 onClick={reset}
-                style={{ background: "#222", border: "none", borderRadius: 999, padding: "16px 28px", fontSize: "18px", fontWeight: 700, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
+                style={{ background: "#222", border: "none", borderRadius: 999, padding: "16px 28px", fontSize: fs(18), fontWeight: 700, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
               >
-                🏠 첫화면
+                🏠 {t("public.nav.home")}
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("sub-doc")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("sub-doc")} />
             </div>
             <div style={{ flex: 1 }} />
             <button
               onClick={() => setStep("family-notice-2")}
-              style={{ background: "#1565c0", border: "none", borderRadius: 999, padding: "16px 36px", fontSize: "20px", fontWeight: 800, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 4px 14px rgba(0,0,0,0.25)" }}
+              style={{ background: "#1565c0", border: "none", borderRadius: 999, padding: "16px 36px", fontSize: fs(20), fontWeight: 800, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 4px 14px rgba(0,0,0,0.25)" }}
             >
-              ✓ 확인
+              ✓ {t("public.nav.confirm")}
             </button>
           </div>
         </div>
@@ -837,30 +1043,27 @@ export default function PublicPage() {
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)" }}>
 
           {/* Content card */}
-          <div style={{ flex: 1, margin: "28px 36px 20px", background: "rgba(255,255,255,0.92)", borderRadius: 20, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+          <div style={{ flex: 1, margin: "28px 36px 20px", background: "rgba(255,255,255,0.92)", borderRadius: 20, overflowY: "auto", display: "flex", flexDirection: "column" }}>
 
             {/* Blue banner */}
             <div style={{ background: "linear-gradient(180deg, #1a52c8 0%, #1565c0 100%)", padding: "22px 0", textAlign: "center" }}>
-              <span style={{ color: "#fff", fontSize: "38px", fontWeight: 900, letterSpacing: "0.15em" }}>[안 내]</span>
+              <span style={{ color: "#fff", fontSize: fs(38), fontWeight: 900, letterSpacing: "0.15em" }}>{t("public.familyNotice2.banner")}</span>
             </div>
 
             {/* Content */}
-            <div style={{ flex: 1, padding: "44px 80px", display: "flex", flexDirection: "column", gap: 36, justifyContent: "center" }}>
+            <div style={{ flex: 1, padding: "calc(44px / var(--text-scale, 1)) 80px", display: "flex", flexDirection: "column", gap: "calc(36px / var(--text-scale, 1))", justifyContent: "center" }}>
               {/* Bullet */}
               <div style={{ display: "flex", gap: 20, alignItems: "flex-start" }}>
-                <span style={{ color: "#e53e3e", fontSize: "36px", lineHeight: 1.6, flexShrink: 0 }}>●</span>
-                <p style={{ fontSize: "36px", fontWeight: 700, color: "#111", margin: 0, lineHeight: 1.7 }}>
-                  증명서를 제출용으로 발급받고자 하는 경우에는<br />
-                  증명서를 제출요구자(예:관공서, 회사, 은행 등)에게<br />
-                  <span style={{ background: "#1a1a1a", color: "#f5c842", padding: "2px 8px", borderRadius: 4 }}>필요한 증명서의 종류</span>를{" "}
-                  <span style={{ background: "#f5c842", color: "#1a1a1a", padding: "2px 8px", borderRadius: 4 }}>미리 확인</span>한 후 발급받으시기 바랍니다.
+                <span style={{ color: "#e53e3e", fontSize: fs(36), lineHeight: 1.6, flexShrink: 0 }}>●</span>
+                <p style={{ fontSize: fs(fz(36, 30)), fontWeight: 700, color: "#111", margin: 0, lineHeight: 1.7 }}>
+                  {rich(t("public.familyNotice2.bullet"), NOTICE_MARKS)}
                 </p>
               </div>
 
               {/* Red warning box */}
-              <div style={{ border: "3px solid #e53e3e", borderRadius: 12, padding: "20px 32px", textAlign: "center" }}>
-                <span style={{ fontSize: "34px", fontWeight: 800, color: "#e53e3e" }}>
-                  화면에 개인정보가 노출될 수 있으므로 유의하여 주십시오.
+              <div style={{ border: "3px solid #e53e3e", borderRadius: 12, padding: "calc(20px / var(--text-scale, 1)) 32px", textAlign: "center" }}>
+                <span style={{ fontSize: fs(fz(34, 30)), fontWeight: 800, color: "#e53e3e" }}>
+                  {t("public.familyNotice2.warning")}
                 </span>
               </div>
             </div>
@@ -871,18 +1074,18 @@ export default function PublicPage() {
             <div style={{ display: "flex", gap: 12 }}>
               <button
                 onClick={reset}
-                style={{ background: "#222", border: "none", borderRadius: 999, padding: "16px 28px", fontSize: "18px", fontWeight: 700, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
+                style={{ background: "#222", border: "none", borderRadius: 999, padding: "16px 28px", fontSize: fs(18), fontWeight: 700, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
               >
-                🏠 첫화면
+                🏠 {t("public.nav.home")}
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("family-notice")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("family-notice")} />
             </div>
             <div style={{ flex: 1 }} />
             <button
               onClick={() => setStep("resident-id")}
-              style={{ background: "#1565c0", border: "none", borderRadius: 999, padding: "16px 36px", fontSize: "20px", fontWeight: 800, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 4px 14px rgba(0,0,0,0.25)" }}
+              style={{ background: "#1565c0", border: "none", borderRadius: 999, padding: "16px 36px", fontSize: fs(20), fontWeight: 800, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 4px 14px rgba(0,0,0,0.25)" }}
             >
-              ✓ 확인
+              ✓ {t("public.nav.confirm")}
             </button>
           </div>
         </div>
@@ -897,12 +1100,13 @@ export default function PublicPage() {
     const back = digits.slice(6, 13);
 
     const handleKey = (key: string) => {
-      if (key === "삭제") { setResidentId(v => v.slice(0, -1)); return; }
-      if (key === "정정") { setResidentId(""); return; }
+      if (key === "del") { setResidentId(v => v.slice(0, -1)); return; }
+      if (key === "clear") { setResidentId(""); return; }
       if (digits.length < 13) setResidentId(v => v + key);
     };
 
-    const numpadKeys = ["1","2","3","4","5","6","7","8","9","삭제","0","정정"];
+    // "del" = 삭제(한 글자 지움), "clear" = 정정(모두 지움)
+    const numpadKeys = ["1","2","3","4","5","6","7","8","9","del","0","clear"];
 
     const dotDisplay = (str: string, total: number) =>
       Array.from({ length: total }).map((_, i) =>
@@ -917,16 +1121,16 @@ export default function PublicPage() {
           <div className="absolute top-3 left-10 w-12 h-4 bg-white rounded-full opacity-70" />
           <div className="absolute top-2 right-16 w-20 h-6 bg-white rounded-full opacity-75" />
           <div className="flex items-center gap-3 relative">
-            <span style={{ fontSize: "28px" }}>📢</span>
-            <p className="text-blue-900 font-bold" style={{ fontSize: "19px" }}>
-              주민등록번호를 입력한 후 <span className="underline">확인</span>을 누르십시오.
+            <span style={{ fontSize: fsd(28) }}>📢</span>
+            <p className="text-blue-900 font-bold" style={{ fontSize: fs(19) }}>
+              {rich(t("public.idInput.header"), { u: "underline" })}
             </p>
           </div>
         </div>
 
         {/* Input display */}
         <div className="mx-4 mt-3 bg-white rounded-xl border-2 border-blue-400 px-6 py-4 shadow-inner">
-          <p className="text-gray-700 text-center tracking-widest font-mono" style={{ fontSize: "24px", letterSpacing: "0.18em" }}>
+          <p className="text-gray-700 text-center tracking-widest font-mono" style={{ fontSize: fs(24), letterSpacing: "0.18em" }}>
             {dotDisplay(front, 6)}&nbsp;&nbsp;-&nbsp;&nbsp;{dotDisplay(back, 7)}
           </p>
         </div>
@@ -935,8 +1139,8 @@ export default function PublicPage() {
         <div style={{ flex: 1, display: "flex", gap: 32, padding: "16px 48px 12px", alignItems: "stretch", minHeight: 0 }}>
           {/* Left: notice */}
           <div style={{ flex: 1, background: "rgba(255,255,255,0.85)", borderRadius: 20, padding: "28px 28px", display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start", boxShadow: "0 4px 16px rgba(0,0,0,0.10)" }}>
-            <p style={{ fontSize: "20px", lineHeight: 2, color: "#1a2a4a", margin: 0, textAlign: "left", fontWeight: 600 }}>
-              주민등록증을 발급받으신 분에 한하여<br />이용이 가능합니다.
+            <p style={{ fontSize: fs(20), lineHeight: 2, color: "#1a2a4a", margin: 0, textAlign: "left", fontWeight: 600 }}>
+              {rich(t("public.idInput.notice"))}
             </p>
           </div>
 
@@ -949,14 +1153,14 @@ export default function PublicPage() {
                 style={{
                   borderRadius: 20,
                   fontWeight: 700,
-                  fontSize: key === "삭제" || key === "정정" ? "20px" : "36px",
+                  fontSize: fs(key === "del" || key === "clear" ? 20 : 36),
                   background:
-                    key === "삭제" ? "linear-gradient(180deg,#f87171,#dc2626)" :
-                    key === "정정" ? "linear-gradient(180deg,#4ade80,#16a34a)" :
+                    key === "del" ? "linear-gradient(180deg,#f87171,#dc2626)" :
+                    key === "clear" ? "linear-gradient(180deg,#4ade80,#16a34a)" :
                     "linear-gradient(180deg,#f0f4f8,#d8e0ea)",
-                  color: key === "삭제" || key === "정정" ? "#fff" : "#1e3a5f",
+                  color: key === "del" || key === "clear" ? "#fff" : "#1e3a5f",
                   border: "2px solid",
-                  borderColor: key === "삭제" ? "#991b1b" : key === "정정" ? "#166534" : "#94a3b8",
+                  borderColor: key === "del" ? "#991b1b" : key === "clear" ? "#166534" : "#94a3b8",
                   borderBottomWidth: "4px",
                   cursor: "pointer",
                   display: "flex",
@@ -966,7 +1170,7 @@ export default function PublicPage() {
                   transition: "transform 0.08s",
                 }}
               >
-                {key}
+                {key === "del" ? t("public.idInput.delete") : key === "clear" ? t("public.idInput.clear") : key}
               </button>
             ))}
           </div>
@@ -982,18 +1186,18 @@ export default function PublicPage() {
             <button
               onClick={reset}
               className="rounded-full flex flex-col items-center justify-center shadow-lg active:scale-95 transition-all"
-              style={{ width: "62px", height: "62px", background: "#e53e3e", border: "2px solid #9b2c2c" }}
+              style={{ width: box(62), height: box(62), background: "#e53e3e", border: "2px solid #9b2c2c" }}
             >
-              <span style={{ fontSize: "20px" }}>🏠</span>
-              <span className="text-white font-bold" style={{ fontSize: "11px" }}>첫화면</span>
+              <span style={{ fontSize: fs(20) }}>🏠</span>
+              <span className="text-white font-bold" style={{ fontSize: fs(11) }}>{t("public.nav.home")}</span>
             </button>
-            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep(selectedCategory?.id === "national-tax" ? "cert-type" : "sub-doc")} />
+            <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep(selectedCategory?.id === "national-tax" ? "cert-type" : "sub-doc")} />
           </div>
 
           {/* Center: breadcrumb */}
           <div className="flex-1 text-center">
-            <p className="text-yellow-200" style={{ fontSize: "13px" }}>
-              〈{selectedCategory?.name ?? "주민등록"} → {selectedDoc.name.replace(/\n/g, "")}〉
+            <p className="text-yellow-200" style={{ fontSize: fs(13) }}>
+              {crumb()}
             </p>
           </div>
 
@@ -1002,15 +1206,15 @@ export default function PublicPage() {
             onClick={() => digits.length === 13 && setStep(selectedCategory?.id === "national-tax" ? "taxpayer-type" : "resident-auth")}
             className="rounded-full flex flex-col items-center justify-center shadow-lg active:scale-95 transition-all"
             style={{
-              width: "62px", height: "62px",
+              width: box(62), height: box(62),
               background: digits.length === 13 ? "#3182ce" : "#64748b",
               border: "2px solid",
               borderColor: digits.length === 13 ? "#1e4e8c" : "#334155",
               opacity: digits.length === 13 ? 1 : 0.6,
             }}
           >
-            <span style={{ fontSize: "20px" }}>✓</span>
-            <span className="text-white font-bold" style={{ fontSize: "11px" }}>확인</span>
+            <span style={{ fontSize: fs(20) }}>✓</span>
+            <span className="text-white font-bold" style={{ fontSize: fs(11) }}>{t("public.nav.confirm")}</span>
           </button>
         </div>
       </div></PubPage>
@@ -1025,8 +1229,8 @@ export default function PublicPage() {
 
           {/* Blue header bar */}
           <div style={{ background: "linear-gradient(180deg, #1565c0 0%, #1976d2 100%)", padding: "22px 48px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ color: "#fff", fontSize: "30px", fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
-              증명서 발급을 위한 인증 방법을 선택하여 주십시오.
+            <p style={{ color: "#fff", fontSize: fs(30), fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
+              {t("public.authMethod.title")}
             </p>
           </div>
 
@@ -1062,9 +1266,9 @@ export default function PublicPage() {
                   </g>
                 </svg>
               </div>
-              <span style={{ fontSize: "52px", fontWeight: 900, color: "#1a1a1a" }}>지문</span>
+              <span style={{ fontSize: fsd(52), fontWeight: 900, color: "#1a1a1a" }}>{t("public.authMethod.fingerprint")}</span>
               <div style={{ width: 60, height: 60, borderRadius: "50%", border: "2.5px solid #333", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.7)" }}>
-                <span style={{ fontSize: "26px", color: "#222" }}>→</span>
+                <span style={{ fontSize: fs(26), color: "#222" }}>→</span>
               </div>
             </button>
 
@@ -1086,9 +1290,9 @@ export default function PublicPage() {
                 {/* Blue diamond */}
                 <path d="M55 44 L82 70 L55 86 L28 70 Z" fill="#0984e3"/>
               </svg>
-              <span style={{ fontSize: "44px", fontWeight: 900, color: "#4a2800" }}>모바일 신분증</span>
+              <span style={{ fontSize: fsd(44), fontWeight: 900, color: "#4a2800" }}>{t("public.authMethod.mobileId")}</span>
               <div style={{ width: 60, height: 60, borderRadius: "50%", border: "2.5px solid #7a5500", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.4)" }}>
-                <span style={{ fontSize: "26px", color: "#4a2800" }}>→</span>
+                <span style={{ fontSize: fs(26), color: "#4a2800" }}>→</span>
               </div>
             </button>
           </div>
@@ -1098,16 +1302,16 @@ export default function PublicPage() {
             <div style={{ display: "flex", gap: 12 }}>
               <button
                 onClick={reset}
-                style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
+                style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
               >
-                <span style={{ fontSize: "22px" }}>🏠</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+                <span style={{ fontSize: fs(22) }}>🏠</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("resident-id")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("resident-id")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "16px", margin: 0, fontWeight: 600 }}>
-                〈{selectedCategory?.name ?? "주민등록"} → {selectedDoc.name}〉
+              <p style={{ color: "#f5e642", fontSize: fs(16), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
           </div>
@@ -1124,26 +1328,37 @@ export default function PublicPage() {
 
           {/* Header */}
           <div style={{ padding: "18px 40px", background: "rgba(255,255,255,0.55)", backdropFilter: "blur(2px)", display: "flex", alignItems: "center", gap: 18 }}>
-            <span style={{ fontSize: "38px", flexShrink: 0 }}>📢</span>
-            <p style={{ fontSize: "32px", fontWeight: 900, color: "#1a2a4a", margin: 0, lineHeight: 1.2 }}>
-              지문인식기에 <span style={{ color: "#1565c0" }}>오른쪽 엄지손가락</span>을 올려주세요.
+            <span style={{ fontSize: fsd(38), flexShrink: 0 }}>📢</span>
+            <p style={{ fontSize: fs(32), fontWeight: 900, color: "#1a2a4a", margin: 0, lineHeight: 1.2 }}>
+              {rich(t("public.fingerprint.header"), { blue: { color: "#1565c0" } })}
             </p>
           </div>
 
           {/* Content box */}
           <div style={{ flex: 1, margin: "8px 16px 6px", background: "rgba(255,255,255,0.72)", borderRadius: 18, padding: "14px 20px 10px", display: "flex", flexDirection: "column", minHeight: 0 }}>
-            <p style={{ textAlign: "center", color: "#1565c0", fontSize: "22px", fontWeight: 800, margin: "0 0 14px", letterSpacing: "0.22em" }}>
-              ［사 용 안 내］
+            <p style={{ textAlign: "center", color: "#1565c0", fontSize: fs(22), fontWeight: 800, margin: "0 0 14px", letterSpacing: "0.22em" }}>
+              {t("public.fingerprint.guideTitle")}
             </p>
 
             {/* Three panels — replaced with reference image */}
             <div style={{ flex: 1, minHeight: 0, borderRadius: 12, overflow: "hidden" }}>
               <img
                 src="/fingerprint-guide.png"
-                alt="지문인식 사용안내"
+                alt={t("public.fingerprint.alt")}
                 style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }}
               />
             </div>
+
+            {/* 사진 속 장치 표기(지문인식기 등)가 한글이라, 한국어가 아닐 때만 사진 3칸에 맞춘 설명을 덧붙인다 */}
+            {lang !== "ko" && (
+              <div style={{ display: "grid", gridTemplateColumns: "0.9fr 1.55fr 1.2fr", gap: 12, marginTop: 8 }}>
+                {(["step1", "step2", "step3"] as const).map((id) => (
+                  <p key={id} style={{ margin: 0, textAlign: "center", fontSize: fs(16), fontWeight: 700, color: "#1a2a4a", lineHeight: 1.3, overflowWrap: "anywhere" }}>
+                    {rich(t(`public.fingerprint.${id}`))}
+                  </p>
+                ))}
+              </div>
+            )}
 
             {/* Progress bar */}
             <div style={{ height: 12, background: "#b8c8d8", borderRadius: 6, marginTop: 10, overflow: "hidden" }}>
@@ -1154,22 +1369,22 @@ export default function PublicPage() {
           {/* Bottom bar */}
           <div style={{ padding: "10px 40px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 12 }}>
-              <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "22px" }}>🏠</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+                <span style={{ fontSize: fs(22) }}>🏠</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("resident-auth")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("resident-auth")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "16px", margin: 0, fontWeight: 600 }}>
-                〈주민등록 → {selectedDoc.name}〉
+              <p style={{ color: "#f5e642", fontSize: fs(16), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
             <button
               onClick={() => setStep(selectedCategory?.id === "family-reg" ? "id-visibility" : "recipient-select")}
-              style={{ background: "#3182ce", border: "none", borderRadius: 14, padding: "12px 24px", color: "#fff", fontSize: "16px", fontWeight: 700, cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.25)" }}
+              style={{ background: "#3182ce", border: "none", borderRadius: 14, padding: "12px 24px", color: "#fff", fontSize: fs(16), fontWeight: 700, cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.25)" }}
             >
-              인식 완료 (시뮬레이션)
+              {t("public.fingerprint.done")}
             </button>
           </div>
         </div>
@@ -1188,20 +1403,20 @@ export default function PublicPage() {
 
           {/* Header */}
           <div style={{ padding: "22px 48px", display: "flex", alignItems: "center", gap: 18 }}>
-            <span style={{ fontSize: "42px", flexShrink: 0 }}>📢</span>
-            <p style={{ fontSize: "34px", fontWeight: 900, color: "#1a2a4a", margin: 0 }}>
-              발급대상자를 선택해주십시오.
+            <span style={{ fontSize: fsd(42), flexShrink: 0 }}>📢</span>
+            <p style={{ fontSize: fs(34), fontWeight: 900, color: "#1a2a4a", margin: 0 }}>
+              {t("public.recipient.title")}
             </p>
           </div>
 
           {/* Content box */}
-          <div style={{ flex: 1, margin: "0 28px 10px", background: "rgba(255,255,255,0.78)", borderRadius: 16, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+          <div style={{ flex: 1, margin: "0 28px 10px", background: "rgba(255,255,255,0.78)", borderRadius: 16, overflowY: "auto", display: "flex", flexDirection: "column" }}>
 
             {/* Table header */}
             <div style={{ background: "linear-gradient(180deg, #5b9bd5 0%, #2f6abf 100%)", display: "grid", gridTemplateColumns: "90px 1fr 1.6fr 1fr", padding: "14px 20px 14px 16px", alignItems: "center" }}>
-              {["선택", "성명", "주민등록번호", "관계"].map((col, i, arr) => (
-                <span key={col} style={{ color: "#fff", fontSize: "20px", fontWeight: 700, textAlign: "center", borderRight: i < arr.length - 1 ? "1.5px solid rgba(255,255,255,0.45)" : "none" }}>
-                  {col}
+              {(["colSelect", "colName", "colResidentNo", "colRelation"] as const).map((col, i, arr) => (
+                <span key={col} style={{ color: "#fff", fontSize: fs(20), fontWeight: 700, textAlign: "center", borderRight: i < arr.length - 1 ? "1.5px solid rgba(255,255,255,0.45)" : "none" }}>
+                  {t(`public.recipient.${col}`)}
                 </span>
               ))}
             </div>
@@ -1226,26 +1441,26 @@ export default function PublicPage() {
                   <div style={{ display: "flex", justifyContent: "center" }}>
                     {recipientSelected ? (
                       <div style={{ width: 38, height: 38, background: "#7a1515", borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", border: "2px solid #5a0e0e" }}>
-                        <span style={{ color: "#fff", fontSize: "22px", fontWeight: 900, lineHeight: 1 }}>✓</span>
+                        <span style={{ color: "#fff", fontSize: fs(22), fontWeight: 900, lineHeight: 1 }}>✓</span>
                       </div>
                     ) : (
                       <div style={{ width: 38, height: 38, borderRadius: 7, border: "2px solid #aaa", background: "rgba(255,255,255,0.9)" }} />
                     )}
                   </div>
-                  <span style={{ fontSize: "22px", fontWeight: 700, color: "#1a1a1a", textAlign: "center" }}>홍길동</span>
-                  <span style={{ fontSize: "20px", fontWeight: 600, color: "#1a1a1a", textAlign: "center", fontFamily: "monospace", letterSpacing: "0.05em" }}>{displayId}</span>
-                  <span style={{ fontSize: "22px", fontWeight: 700, color: "#1a1a1a", textAlign: "center" }}>본인</span>
+                  <span style={{ fontSize: fs(22), fontWeight: 700, color: "#1a1a1a", textAlign: "center" }}>{t("public.sample.name")}</span>
+                  <span style={{ fontSize: fs(20), fontWeight: 600, color: "#1a1a1a", textAlign: "center", fontFamily: "monospace", letterSpacing: "0.05em" }}>{displayId}</span>
+                  <span style={{ fontSize: fs(22), fontWeight: 700, color: "#1a1a1a", textAlign: "center" }}>{t("public.sample.self")}</span>
                 </button>
               </div>
 
               {/* Up / pagination / down */}
               <div style={{ width: 72, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between", paddingLeft: 12 }}>
                 <button style={{ width: 54, height: 54, borderRadius: "50%", background: "#dde4ec", border: "2px solid #a8b8cc", display: "flex", alignItems: "center", justifyContent: "center", cursor: "default" }}>
-                  <span style={{ fontSize: "26px", color: "#2d4a6a" }}>▲</span>
+                  <span style={{ fontSize: fs(26), color: "#2d4a6a" }}>▲</span>
                 </button>
-                <span style={{ fontSize: "18px", fontWeight: 700, color: "#445" }}>1/1</span>
+                <span style={{ fontSize: fs(18), fontWeight: 700, color: "#445" }}>1/1</span>
                 <button style={{ width: 54, height: 54, borderRadius: "50%", background: "#dde4ec", border: "2px solid #a8b8cc", display: "flex", alignItems: "center", justifyContent: "center", cursor: "default" }}>
-                  <span style={{ fontSize: "26px", color: "#2d4a6a" }}>▼</span>
+                  <span style={{ fontSize: fs(26), color: "#2d4a6a" }}>▼</span>
                 </button>
               </div>
             </div>
@@ -1254,30 +1469,30 @@ export default function PublicPage() {
           {/* Bottom bar */}
           <div style={{ padding: "10px 36px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center", gap: 12 }}>
             {/* 첫화면 / 전화면 */}
-            <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-              <span style={{ fontSize: "22px" }}>🏠</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+            <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+              <span style={{ fontSize: fs(22) }}>🏠</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
             </button>
-            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("fingerprint-scan")} />
+            <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("fingerprint-scan")} />
 
             {/* Breadcrumb */}
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈{selectedCategory?.name ?? "주민등록"} → {selectedDoc.name}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
 
             {/* 선택 */}
-            <button style={{ width: 70, height: 70, borderRadius: "50%", background: "#444", border: "2px solid #222", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-              <span style={{ fontSize: "22px" }}>👆</span>
-              <span style={{ color: "#e53e3e", fontWeight: 800, fontSize: "13px" }}>선택</span>
+            <button style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#444", border: "2px solid #222", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+              <span style={{ fontSize: fs(22) }}>👆</span>
+              <span style={{ color: "#e53e3e", fontWeight: 800, fontSize: fs(13) }}>{t("public.nav.select")}</span>
             </button>
 
             {/* 확인 */}
             <button
               onClick={() => recipientSelected && setStep(selectedCategory?.id === "health-welfare" ? "quantity" : "notice")}
               style={{
-                width: 70, height: 70, borderRadius: "50%",
+                width: box(70), height: box(70), borderRadius: "50%",
                 background: recipientSelected ? "#3182ce" : "#7a9ab8",
                 border: recipientSelected ? "2px solid #1e4e8c" : "2px solid #506070",
                 display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
@@ -1287,8 +1502,8 @@ export default function PublicPage() {
                 opacity: recipientSelected ? 1 : 0.55,
               }}
             >
-              <span style={{ fontSize: "24px", color: "#fff" }}>✓</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "13px" }}>확인</span>
+              <span style={{ fontSize: fs(24), color: "#fff" }}>✓</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(13) }}>{t("public.nav.confirm")}</span>
             </button>
           </div>
         </div>
@@ -1304,27 +1519,24 @@ export default function PublicPage() {
 
           {/* [ 안 내 ] header */}
           <div style={{ padding: "20px 48px 14px", display: "flex", justifyContent: "center", alignItems: "center" }}>
-            <p style={{ fontSize: "34px", fontWeight: 900, color: "#cc1111", margin: 0, letterSpacing: "0.35em", textShadow: "0 1px 2px rgba(0,0,0,0.15)" }}>
-              ［ 안 &nbsp; 내 ］
+            <p style={{ fontSize: fs(34), fontWeight: 900, color: "#cc1111", margin: 0, letterSpacing: "0.35em", textShadow: "0 1px 2px rgba(0,0,0,0.15)" }}>
+              {t("public.notice.header")}
             </p>
           </div>
 
           {/* Content box */}
-          <div style={{ flex: 1, margin: "0 28px 10px", background: "rgba(255,255,255,0.82)", borderRadius: 18, padding: "24px 40px", display: "flex", flexDirection: "column", justifyContent: "space-evenly", overflow: "hidden" }}>
+          <div style={{ flex: 1, margin: "0 28px 10px", background: "rgba(255,255,255,0.82)", borderRadius: 18, padding: "24px 40px", display: "flex", flexDirection: "column", justifyContent: "space-evenly", overflowY: "auto" }}>
 
             {/* Main notice paragraph */}
-            <p style={{ fontSize: "28px", fontWeight: 700, color: "#1a2a4a", margin: 0, lineHeight: 1.7, textAlign: "center" }}>
-              {selectedDoc.name} 발급 시 선택사항에 대해<br />
-              <span style={{ color: "#1a4abf" }}>법원(등기소), 교육기관, 공공기관, 금융기관, 개인확인용</span><br />
-              <span style={{ color: "#cc1111" }}>5가지 선택사항</span>으로 발급을 도와 드리겠습니다.
+            <p style={{ fontSize: fs(fz(28, 25)), fontWeight: 700, color: "#1a2a4a", margin: 0, lineHeight: fz(1.7, 1.5), textAlign: "center" }}>
+              {rich(t("public.notice.main", { doc: docName(selectedDoc) }), { blue: { color: "#1a4abf" }, red: { color: "#cc1111" } })}
             </p>
 
             {/* Bullet 1 */}
             <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
-              <span style={{ fontSize: "28px", flexShrink: 0, marginTop: 2 }}>🟠</span>
-              <p style={{ fontSize: "26px", color: "#1a2a4a", margin: 0, lineHeight: 1.6, fontWeight: 600 }}>
-                다른 용도로 발급을 원하시는 경우{" "}
-                <span style={{ color: "#1a4abf", fontWeight: 700 }}>개별항목</span>을 선택하여 발급 가능
+              <span style={{ fontSize: fs(28), flexShrink: 0, marginTop: 2 }}>🟠</span>
+              <p style={{ fontSize: fs(fz(26, 23)), color: "#1a2a4a", margin: 0, lineHeight: 1.6, fontWeight: 600 }}>
+                {rich(t("public.notice.bullet1"), { blueB: { color: "#1a4abf", fontWeight: 700 } })}
               </p>
             </div>
 
@@ -1333,16 +1545,13 @@ export default function PublicPage() {
 
             {/* Bullet 2 */}
             <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
-              <span style={{ fontSize: "28px", flexShrink: 0, marginTop: 2 }}>🟠</span>
+              <span style={{ fontSize: fs(28), flexShrink: 0, marginTop: 2 }}>🟠</span>
               <div>
-                <p style={{ fontSize: "26px", color: "#1a2a4a", margin: 0, lineHeight: 1.7, fontWeight: 600 }}>
-                  성년의 경우에는 <span style={{ color: "#cc1111", fontWeight: 800 }}>본인</span>,{" "}
-                  미성년자인 경우에는 <span style={{ color: "#cc1111", fontWeight: 800 }}>세대주</span>만<br />
-                  초본의 과거주소변동사항 중 '세대주의 성명 및 관계'를{" "}
-                  <span style={{ color: "#cc1111", fontWeight: 800 }}>포함</span>하여 신청할 수 있습니다.
+                <p style={{ fontSize: fs(fz(26, 23)), color: "#1a2a4a", margin: 0, lineHeight: fz(1.7, 1.5), fontWeight: 600 }}>
+                  {rich(t("public.notice.bullet2"), { redB: { color: "#cc1111", fontWeight: 800 } })}
                 </p>
-                <p style={{ fontSize: "20px", color: "#556", margin: "10px 0 0", fontWeight: 500 }}>
-                  ※ 미성년자의 직계존속은 확인을 위해 창구에서 교부 가능합니다.
+                <p style={{ fontSize: fs(fz(20, 18)), color: "#556", margin: "10px 0 0", fontWeight: 500 }}>
+                  {t("public.notice.footnote")}
                 </p>
               </div>
             </div>
@@ -1350,19 +1559,19 @@ export default function PublicPage() {
 
           {/* Bottom bar */}
           <div style={{ padding: "10px 36px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center", gap: 12 }}>
-            <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-              <span style={{ fontSize: "22px" }}>🏠</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+            <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+              <span style={{ fontSize: fs(22) }}>🏠</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
             </button>
-            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("recipient-select")} />
+            <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("recipient-select")} />
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈주민등록 → {selectedDoc.name}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
-            <button onClick={() => setStep("options")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-              <span style={{ fontSize: "24px", color: "#fff" }}>✓</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "13px" }}>확인</span>
+            <button onClick={() => setStep("options")} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+              <span style={{ fontSize: fs(24), color: "#fff" }}>✓</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(13) }}>{t("public.nav.confirm")}</span>
             </button>
           </div>
         </div>
@@ -1374,18 +1583,18 @@ export default function PublicPage() {
   if (step === "tax-period" && selectedDoc) {
     const valBox: React.CSSProperties = {
       background: "#fff", border: "2.5px solid #5a90d8", borderRadius: 12,
-      padding: "10px 18px", fontSize: "40px", fontWeight: 900, color: "#1a1a1a",
+      padding: "10px 18px", fontSize: fs(40), fontWeight: 900, color: "#1a1a1a",
       minWidth: 114, textAlign: "center" as const, display: "inline-block",
     };
-    const lbl: React.CSSProperties = { fontSize: "32px", fontWeight: 700, color: "#1a1a1a" };
+    const lbl: React.CSSProperties = { fontSize: fs(32), fontWeight: 700, color: "#1a1a1a" };
     const chBtn: React.CSSProperties = {
       background: "#f0f0f0", border: "2px solid #aaa", borderRadius: 12,
-      padding: "10px 22px", fontSize: "28px", fontWeight: 700,
+      padding: "10px 22px", fontSize: fs(28), fontWeight: 700,
       cursor: "pointer", color: "#1a1a1a", letterSpacing: "0.25em",
     };
     const adjBtn: React.CSSProperties = {
       background: "#e8f0f8", border: "1.5px solid #7ab0d8", borderRadius: 8,
-      width: 42, height: 42, fontSize: "20px", cursor: "pointer",
+      width: 42, height: 42, fontSize: fs(20), cursor: "pointer",
       display: "flex", alignItems: "center", justifyContent: "center",
       fontWeight: 900, color: "#1a3a6a",
     };
@@ -1394,38 +1603,44 @@ export default function PublicPage() {
       which: "from" | "to",
       period: { year: number; month: number },
       setPeriod: React.Dispatch<React.SetStateAction<{ year: number; month: number }>>,
-      suffix: string
     ) => {
       const isEditing = editingPeriod === which;
+      // 어순과 월 표기는 번역문 한 문장이 정한다. ko "{year} 년 {month} 월부터" · en "From {monthName} {year}"
+      // {month}는 숫자, {monthName}은 그 언어의 월 이름이 든 상자로 바뀐다. 상자 사이의 글자는 lbl로 보인다.
+      const monthName = formatDateTime(new Date(period.year, period.month - 1, 1), lang, { month: "long" });
+      const yearBox = <span style={valBox}>{period.year}</span>;
+      const monthBox = (value: React.ReactNode) => <span style={valBox}>{value}</span>;
+      const editable = (box: React.ReactNode, up: () => void, down: () => void) => !isEditing ? box : (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
+          <button style={adjBtn} onClick={up}>▲</button>
+          {box}
+          <button style={adjBtn} onClick={down}>▼</button>
+        </div>
+      );
+      const yearPart = editable(
+        yearBox,
+        () => setPeriod(p => ({ ...p, year: p.year + 1 })),
+        () => setPeriod(p => ({ ...p, year: Math.max(2000, p.year - 1) })),
+      );
+      const monthPart = (value: React.ReactNode) => editable(
+        monthBox(value),
+        () => setPeriod(p => ({ ...p, month: p.month === 12 ? 1 : p.month + 1 })),
+        () => setPeriod(p => ({ ...p, month: p.month === 1 ? 12 : p.month - 1 })),
+      );
       return (
         <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 18, padding: "0 40px", borderBottom: which === "from" ? "1.5px solid #ccd8e8" : "none", position: "relative" }}>
+          {slots(
+            t(which === "from" ? "public.taxPeriod.fromRow" : "public.taxPeriod.toRow"),
+            { year: yearPart, month: monthPart(period.month), monthName: monthPart(monthName) },
+            (label) => <span style={lbl}>{label}</span>,
+          )}
           {isEditing ? (
-            <>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
-                <button style={adjBtn} onClick={() => setPeriod(p => ({ ...p, year: p.year + 1 }))}>▲</button>
-                <span style={valBox}>{period.year}</span>
-                <button style={adjBtn} onClick={() => setPeriod(p => ({ ...p, year: Math.max(2000, p.year - 1) }))}>▼</button>
-              </div>
-              <span style={lbl}>년</span>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
-                <button style={adjBtn} onClick={() => setPeriod(p => ({ ...p, month: p.month === 12 ? 1 : p.month + 1 }))}>▲</button>
-                <span style={valBox}>{period.month}</span>
-                <button style={adjBtn} onClick={() => setPeriod(p => ({ ...p, month: p.month === 1 ? 12 : p.month - 1 }))}>▼</button>
-              </div>
-              <span style={lbl}>{suffix}</span>
-              <button
-                style={{ ...chBtn, background: "#d8f0d8", borderColor: "#5ab55a", color: "#2d5a2d" }}
-                onClick={() => setEditingPeriod(null)}
-              >완 료</button>
-            </>
+            <button
+              style={{ ...chBtn, background: "#d8f0d8", borderColor: "#5ab55a", color: "#2d5a2d" }}
+              onClick={() => setEditingPeriod(null)}
+            >{t("public.taxPeriod.done")}</button>
           ) : (
-            <>
-              <span style={valBox}>{period.year}</span>
-              <span style={lbl}>년</span>
-              <span style={valBox}>{period.month}</span>
-              <span style={lbl}>{suffix}</span>
-              <button style={chBtn} onClick={() => setEditingPeriod(which)}>변 경</button>
-            </>
+            <button style={chBtn} onClick={() => setEditingPeriod(which)}>{t("public.taxPeriod.change")}</button>
           )}
         </div>
       );
@@ -1437,29 +1652,26 @@ export default function PublicPage() {
 
           {/* Header */}
           <div style={{ padding: "18px 40px 14px", display: "flex", justifyContent: "center" }}>
-            <p style={{ fontSize: "28px", fontWeight: 800, color: "#1a3a6a", margin: 0 }}>
-              수납기간을 선택하고 확인을 누르십시오.
+            <p style={{ fontSize: fs(28), fontWeight: 800, color: "#1a3a6a", margin: 0 }}>
+              {t("public.taxPeriod.title")}
             </p>
           </div>
 
           {/* Content box */}
-          <div style={{ flex: 1, margin: "0 24px 12px", background: "rgba(255,255,255,0.80)", borderRadius: 18, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative" }}>
+          <div style={{ flex: 1, margin: "0 24px 12px", background: "rgba(255,255,255,0.80)", borderRadius: 18, display: "flex", flexDirection: "column", overflowY: "auto", position: "relative" }}>
             <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0.05 }} viewBox="0 0 900 500" preserveAspectRatio="xMidYMid meet">
               {[1,2,3,4,5,6,7,8,9,10].map(i => (
                 <ellipse key={i} cx="450" cy="250" rx={i * 75} ry={i * 38} fill="none" stroke="#4a90d9" strokeWidth="1.2" />
               ))}
             </svg>
 
-            {renderRow("from", taxPeriodFrom, setTaxPeriodFrom, "월부터")}
-            {renderRow("to", taxPeriodTo, setTaxPeriodTo, "월까지")}
+            {renderRow("from", taxPeriodFrom, setTaxPeriodFrom)}
+            {renderRow("to", taxPeriodTo, setTaxPeriodTo)}
 
             {/* Warning */}
             <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 48px", position: "relative" }}>
-              <p style={{ fontSize: "22px", color: "#1a1a1a", margin: 0, textAlign: "center", lineHeight: 1.8, fontWeight: 500 }}>
-                ※ 수납기간이 길어 발급이 되지 않는 경우가 있으니,<br />
-                이런 경우에는{" "}
-                <span style={{ color: "#cc1111", fontWeight: 700 }}>수납기간을 짧게 하여 신청해</span>
-                {" "}보시기 바랍니다.
+              <p style={{ fontSize: fs(22), color: "#1a1a1a", margin: 0, textAlign: "center", lineHeight: 1.8, fontWeight: 500 }}>
+                {rich(t("public.taxPeriod.warning"), { red: { color: "#cc1111", fontWeight: 700 } })}
               </p>
             </div>
           </div>
@@ -1467,23 +1679,23 @@ export default function PublicPage() {
           {/* Bottom bar */}
           <div style={{ padding: "10px 40px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 12 }}>
-              <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "22px" }}>🏠</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+                <span style={{ fontSize: fs(22) }}>🏠</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("tax-item")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("tax-item")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈국세증명 → {selectedDoc.name.replace(/\n/g, "")}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
             <button
               onClick={() => setStep("id-visibility")}
-              style={{ width: 70, height: 70, borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
+              style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
             >
-              <span style={{ fontSize: "24px", color: "#fff" }}>✓</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "13px" }}>확인</span>
+              <span style={{ fontSize: fs(24), color: "#fff" }}>✓</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(13) }}>{t("public.nav.confirm")}</span>
             </button>
           </div>
         </div>
@@ -1494,15 +1706,15 @@ export default function PublicPage() {
   // ── ID VISIBILITY ──────────────────────────────────────────
   if (step === "id-visibility" && selectedDoc) {
     const idPanels: { key: "public" | "private"; label: string; example: string; desc: string }[] = [
-      { key: "public",  label: "공개",   example: "예]  881111 - 1112223", desc: "주민등록번호 전체를 공개합니다." },
-      { key: "private", label: "비공개", example: "예]  881111 - *******", desc: "주민등록번호 뒷자리를 비공개합니다." },
+      { key: "public",  label: t("public.visibility.public"),  example: t("public.visibility.idExamplePublic"),  desc: t("public.visibility.idDescPublic") },
+      { key: "private", label: t("public.visibility.private"), example: t("public.visibility.idExamplePrivate"), desc: t("public.visibility.idDescPrivate") },
     ];
     return (
       <PubPage>
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)" }}>
           <div style={{ background: "linear-gradient(180deg, #1565c0 0%, #1976d2 100%)", padding: "22px 48px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ color: "#fff", fontSize: "30px", fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
-              주민등록번호 공개 여부를 선택하여 주십시오.
+            <p style={{ color: "#fff", fontSize: fs(30), fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
+              {t("public.visibility.idTitle")}
             </p>
           </div>
           <div style={{ flex: 1, display: "flex", gap: 40, padding: "36px 100px 28px", alignItems: "stretch" }}>
@@ -1520,26 +1732,26 @@ export default function PublicPage() {
                   transition: "transform 0.08s",
                 }}
               >
-                <span style={{ fontSize: 52, fontWeight: 900, color: "#1a1a1a" }}>{panel.label}</span>
-                <span style={{ fontSize: 20, color: "#1565c0", fontFamily: "monospace", fontWeight: 700 }}>{panel.example}</span>
-                <span style={{ fontSize: 16, color: "#444", textAlign: "center" }}>{panel.desc}</span>
+                <span style={{ fontSize: fsd(52), fontWeight: 900, color: "#1a1a1a" }}>{panel.label}</span>
+                <span style={{ fontSize: fs(20), color: "#1565c0", fontFamily: "monospace", fontWeight: 700 }}>{panel.example}</span>
+                <span style={{ fontSize: fs(16), color: "#444", textAlign: "center" }}>{panel.desc}</span>
               </button>
             ))}
           </div>
           <div style={{ padding: "10px 40px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 12 }}>
-              <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "22px" }}>🏠</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+                <span style={{ fontSize: fs(22) }}>🏠</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep(selectedCategory?.id === "family-reg" ? "fingerprint-scan" : "tax-period")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep(selectedCategory?.id === "family-reg" ? "fingerprint-scan" : "tax-period")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈{selectedCategory?.name ?? "국세증명"} → {selectedDoc.name.replace(/\n/g, "")}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
-            <div style={{ width: 70 }} />
+            <div style={{ width: box(70), flexShrink: 0 }} />
           </div>
         </div>
       </PubPage>
@@ -1549,15 +1761,15 @@ export default function PublicPage() {
   // ── ADDR VISIBILITY ────────────────────────────────────────
   if (step === "addr-visibility" && selectedDoc) {
     const addrPanels: { key: "public" | "private"; label: string; example: string; desc: string }[] = [
-      { key: "public",  label: "공개",   example: "예]  서울특별시 중구 세종대로 110", desc: "주소 전체를 공개합니다." },
-      { key: "private", label: "비공개", example: "예]  서울특별시 중구 **** ***",     desc: "주소 상세 내역을 비공개합니다." },
+      { key: "public",  label: t("public.visibility.public"),  example: t("public.visibility.addrExamplePublic"),  desc: t("public.visibility.addrDescPublic") },
+      { key: "private", label: t("public.visibility.private"), example: t("public.visibility.addrExamplePrivate"), desc: t("public.visibility.addrDescPrivate") },
     ];
     return (
       <PubPage>
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)" }}>
           <div style={{ background: "linear-gradient(180deg, #1565c0 0%, #1976d2 100%)", padding: "22px 48px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ color: "#fff", fontSize: "30px", fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
-              주소 공개 여부를 선택하여 주십시오.
+            <p style={{ color: "#fff", fontSize: fs(30), fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
+              {t("public.visibility.addrTitle")}
             </p>
           </div>
           <div style={{ flex: 1, display: "flex", gap: 40, padding: "36px 100px 28px", alignItems: "stretch" }}>
@@ -1575,26 +1787,26 @@ export default function PublicPage() {
                   transition: "transform 0.08s",
                 }}
               >
-                <span style={{ fontSize: 52, fontWeight: 900, color: "#1a1a1a" }}>{panel.label}</span>
-                <span style={{ fontSize: 18, color: "#1565c0", fontFamily: "monospace", fontWeight: 700 }}>{panel.example}</span>
-                <span style={{ fontSize: 16, color: "#444", textAlign: "center" }}>{panel.desc}</span>
+                <span style={{ fontSize: fsd(52), fontWeight: 900, color: "#1a1a1a" }}>{panel.label}</span>
+                <span style={{ fontSize: fs(18), color: "#1565c0", fontFamily: "monospace", fontWeight: 700 }}>{panel.example}</span>
+                <span style={{ fontSize: fs(16), color: "#444", textAlign: "center" }}>{panel.desc}</span>
               </button>
             ))}
           </div>
           <div style={{ padding: "10px 40px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 12 }}>
-              <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "22px" }}>🏠</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+                <span style={{ fontSize: fs(22) }}>🏠</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("id-visibility")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("id-visibility")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈국세증명 → {selectedDoc.name.replace(/\n/g, "")}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
-            <div style={{ width: 70 }} />
+            <div style={{ width: box(70), flexShrink: 0 }} />
           </div>
         </div>
       </PubPage>
@@ -1603,18 +1815,17 @@ export default function PublicPage() {
 
   // ── USE PURPOSE ────────────────────────────────────────────
   if (step === "use-purpose" && selectedDoc) {
-    const purposes = ["세금신고", "대출신청", "보험가입", "비자신청", "학교제출", "기타"];
     return (
       <PubPage>
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)" }}>
           <div style={{ background: "linear-gradient(180deg, #1565c0 0%, #1976d2 100%)", padding: "22px 48px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ color: "#fff", fontSize: "30px", fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
-              사용 용도를 선택하여 주십시오.
+            <p style={{ color: "#fff", fontSize: fs(30), fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
+              {t("public.usePurpose.title")}
             </p>
           </div>
           <div style={{ flex: 1, margin: "0 36px 16px", background: "rgba(255,255,255,0.82)", borderRadius: 20, padding: "32px 48px", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 24, width: "100%" }}>
-              {purposes.map(p => (
+              {USE_PURPOSE_IDS.map(p => (
                 <button
                   key={p}
                   onClick={() => { setUsePurpose(p); setStep("submission-dest"); }}
@@ -1625,30 +1836,31 @@ export default function PublicPage() {
                     height: 130, borderRadius: 20,
                     background: "rgba(255,255,255,0.92)", border: "2.5px solid #888",
                     borderBottomWidth: "4px",
-                    fontSize: 30, fontWeight: 900, color: "#1a2a4a",
+                    fontSize: fs(30), fontWeight: 900, color: "#1a2a4a",
                     cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.14)",
                     transition: "transform 0.08s",
+                    padding: "0 12px", overflowWrap: "anywhere",
                   }}
                 >
-                  {p}
+                  {tx(`public.usePurpose.items.${p}`)}
                 </button>
               ))}
             </div>
           </div>
           <div style={{ padding: "10px 40px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 12 }}>
-              <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "22px" }}>🏠</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+                <span style={{ fontSize: fs(22) }}>🏠</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("addr-visibility")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("addr-visibility")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈국세증명 → {selectedDoc.name.replace(/\n/g, "")}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
-            <div style={{ width: 70 }} />
+            <div style={{ width: box(70), flexShrink: 0 }} />
           </div>
         </div>
       </PubPage>
@@ -1657,18 +1869,17 @@ export default function PublicPage() {
 
   // ── SUBMISSION DEST ────────────────────────────────────────
   if (step === "submission-dest" && selectedDoc) {
-    const destinations = ["금융기관", "관공서", "조합협회", "거래처", "학교", "기타"];
     return (
       <PubPage>
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)" }}>
           <div style={{ background: "linear-gradient(180deg, #1565c0 0%, #1976d2 100%)", padding: "22px 48px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ color: "#fff", fontSize: "30px", fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
-              제출처를 선택하여 주십시오.
+            <p style={{ color: "#fff", fontSize: fs(30), fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
+              {t("public.submission.title")}
             </p>
           </div>
           <div style={{ flex: 1, margin: "0 36px 16px", background: "rgba(255,255,255,0.82)", borderRadius: 20, padding: "32px 48px", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 24, width: "100%" }}>
-              {destinations.map(d => (
+              {SUBMISSION_DEST_IDS.map(d => (
                 <button
                   key={d}
                   onClick={() => { setSubmissionDest(d); setStep("tax-quantity"); }}
@@ -1679,30 +1890,31 @@ export default function PublicPage() {
                     height: 130, borderRadius: 20,
                     background: "rgba(255,255,255,0.92)", border: "2.5px solid #888",
                     borderBottomWidth: "4px",
-                    fontSize: 30, fontWeight: 900, color: "#1a2a4a",
+                    fontSize: fs(30), fontWeight: 900, color: "#1a2a4a",
                     cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.14)",
                     transition: "transform 0.08s",
+                    padding: "0 12px", overflowWrap: "anywhere",
                   }}
                 >
-                  {d}
+                  {tx(`public.submission.items.${d}`)}
                 </button>
               ))}
             </div>
           </div>
           <div style={{ padding: "10px 40px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 12 }}>
-              <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "22px" }}>🏠</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+                <span style={{ fontSize: fs(22) }}>🏠</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("use-purpose")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("use-purpose")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈국세증명 → {selectedDoc.name.replace(/\n/g, "")}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
-            <div style={{ width: 70 }} />
+            <div style={{ width: box(70), flexShrink: 0 }} />
           </div>
         </div>
       </PubPage>
@@ -1712,39 +1924,45 @@ export default function PublicPage() {
   // ── TAX QUANTITY ───────────────────────────────────────────
   if (step === "tax-quantity" && selectedDoc) {
     const maskId = (id: string) => id.length === 13 ? id.slice(0, 6) + "-" + id[6] + "******" : id;
-    const periodLabel = `${taxPeriodFrom.year}.${String(taxPeriodFrom.month).padStart(2, "0")} ~ ${taxPeriodTo.year}.${String(taxPeriodTo.month).padStart(2, "0")}`;
+    // 기간 표기도 언어별 문장이 정한다. ko "2026.01 ~ 2026.05" · en "Jan 2026 – May 2026"
+    const shortMonth = (p: { year: number; month: number }) => formatDateTime(new Date(p.year, p.month - 1, 1), lang, { month: "short" });
+    const periodLabel = t("public.taxQuantity.periodRange", {
+      fromYear: taxPeriodFrom.year, fromMonth: taxPeriodFrom.month, fromMonth2: String(taxPeriodFrom.month).padStart(2, "0"), fromMonthName: shortMonth(taxPeriodFrom),
+      toYear: taxPeriodTo.year, toMonth: taxPeriodTo.month, toMonth2: String(taxPeriodTo.month).padStart(2, "0"), toMonthName: shortMonth(taxPeriodTo),
+    });
+    const none = t("public.summary.none");
     const summaryRows: [string, string][] = [
-      ["신청증명서", selectedDoc.name.replace(/\n/g, "")],
-      ["세목", selectedTaxItem ?? "-"],
-      ["수납기간", periodLabel],
-      ["주민등록번호", maskId(residentId)],
-      ["주소 공개", addrVisible === "public" ? "공개" : "비공개"],
-      ["사용용도", usePurpose ?? "-"],
-      ["제출처", submissionDest ?? "-"],
+      [t("public.taxQuantity.certificate"), flat(docName(selectedDoc))],
+      [t("public.taxQuantity.taxItem"), selectedTaxItem ? tx(`public.taxItem.items.${selectedTaxItem}`) : none],
+      [t("public.taxQuantity.period"), periodLabel],
+      [t("public.taxQuantity.residentNo"), maskId(residentId)],
+      [t("public.taxQuantity.addr"), addrVisible === "public" ? t("public.visibility.public") : t("public.visibility.private")],
+      [t("public.taxQuantity.purpose"), usePurpose ? tx(`public.usePurpose.items.${usePurpose}`) : none],
+      [t("public.taxQuantity.dest"), submissionDest ? tx(`public.submission.items.${submissionDest}`) : none],
     ];
     return (
       <PubPage>
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)" }}>
           <div style={{ background: "linear-gradient(180deg, #1565c0 0%, #1976d2 100%)", padding: "22px 48px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ color: "#fff", fontSize: "30px", fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
-              발급 부수를 선택하여 주십시오.
+            <p style={{ color: "#fff", fontSize: fs(30), fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
+              {t("public.taxQuantity.title")}
             </p>
           </div>
-          <div style={{ flex: 1, margin: "0 36px 16px", display: "flex", gap: 24, overflow: "hidden" }}>
+          <div style={{ flex: 1, margin: "0 36px 16px", display: "flex", gap: 24, overflowY: "auto" }}>
             {/* Left summary */}
             <div style={{ flex: 1.2, background: "rgba(255,255,255,0.82)", borderRadius: 20, padding: "28px 32px", display: "flex", flexDirection: "column" }}>
-              <p style={{ fontSize: 20, fontWeight: 800, color: "#1a2a4a", margin: "0 0 14px", borderBottom: "2px solid #1565c0", paddingBottom: 10 }}>신청 내용 확인</p>
-              {summaryRows.map(([label, value]) => (
-                <div key={label} style={{ display: "flex", borderBottom: "1px solid #dde4ef", padding: "11px 0" }}>
-                  <span style={{ width: 130, fontSize: 17, color: "#555", fontWeight: 600, flexShrink: 0 }}>{label}</span>
-                  <span style={{ fontSize: 17, color: "#1a2a4a", fontWeight: 700 }}>{value}</span>
+              <p style={{ fontSize: fs(20), fontWeight: 800, color: "#1a2a4a", margin: "0 0 14px", borderBottom: "2px solid #1565c0", paddingBottom: 10 }}>{t("public.summary.title")}</p>
+              {summaryRows.map(([label, value], i) => (
+                <div key={i} style={{ display: "flex", borderBottom: "1px solid #dde4ef", padding: "11px 0" }}>
+                  <span style={{ width: box(130), fontSize: fs(17), color: "#555", fontWeight: 600, flexShrink: 0 }}>{label}</span>
+                  <span style={{ fontSize: fs(17), color: "#1a2a4a", fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" }}>{value}</span>
                 </div>
               ))}
             </div>
             {/* Right quantity picker */}
             <div style={{ flex: 1, background: "rgba(255,255,255,0.82)", borderRadius: 20, padding: "28px 24px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 28 }}>
-              <p style={{ fontSize: 22, fontWeight: 800, color: "#1a2a4a", margin: 0 }}>발급 부수</p>
-              <div style={{ fontSize: 80, fontWeight: 900, color: "#1565c0", lineHeight: 1 }}>{taxQty}</div>
+              <p style={{ fontSize: fs(22), fontWeight: 800, color: "#1a2a4a", margin: 0 }}>{t("public.summary.copiesTitle")}</p>
+              <div style={{ fontSize: fsd(80), fontWeight: 900, color: "#1565c0", lineHeight: 1 }}>{taxQty}</div>
               <div style={{ display: "flex", gap: 20 }}>
                 {[1, 2, 3].map(n => (
                   <button
@@ -1756,7 +1974,7 @@ export default function PublicPage() {
                       border: "2px solid",
                       borderColor: taxQty === n ? "#0d47a1" : "#94a3b8",
                       borderBottomWidth: "4px",
-                      fontSize: 36, fontWeight: 900,
+                      fontSize: fs(36), fontWeight: 900,
                       color: taxQty === n ? "#fff" : "#1e3a5f",
                       cursor: "pointer",
                       boxShadow: "0 3px 8px rgba(0,0,0,0.18)",
@@ -1766,28 +1984,28 @@ export default function PublicPage() {
                   </button>
                 ))}
               </div>
-              <p style={{ fontSize: 15, color: "#666", margin: 0 }}>최대 3부까지 선택 가능합니다.</p>
+              <p style={{ fontSize: fs(15), color: "#666", margin: 0 }}>{t("public.summary.max3")}</p>
             </div>
           </div>
           <div style={{ padding: "10px 40px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 12 }}>
-              <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "22px" }}>🏠</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+                <span style={{ fontSize: fs(22) }}>🏠</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("submission-dest")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("submission-dest")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈국세증명 → {selectedDoc.name.replace(/\n/g, "")}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
             <button
               onClick={() => setStep("complete")}
-              style={{ width: 70, height: 70, borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
+              style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
             >
-              <span style={{ fontSize: "24px", color: "#fff" }}>✓</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "13px" }}>확인</span>
+              <span style={{ fontSize: fs(24), color: "#fff" }}>✓</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(13) }}>{t("public.nav.confirm")}</span>
             </button>
           </div>
         </div>
@@ -1797,64 +2015,63 @@ export default function PublicPage() {
 
   // ── LAND SIGUNGU ──────────────────────────────────────────
   if (step === "land-sigungu" && selectedDoc) {
-    const DISTRICTS: Record<string, string[]> = {
-      "ㄱ": ["강릉시","고성군","군산시","기장군"],
-      "ㄴ": ["남원시","논산시","나주시"],
-      "ㄷ": ["달서구","달성군","동해시"],
-      "ㄹ": [],
-      "ㅁ": ["무주군","목포시","밀양시"],
-      "ㅂ": ["부안군","보성군","보령시"],
-      "ㅅ": ["수원시 팔달구","순창군","서산시"],
-      "ㅇ": ["완주군","익산시","임실군","영광군"],
-      "ㅈ": ["전주시 덕진구","전주시 완산구","정읍시","진안군","장수군"],
-      "ㅊ": ["천안시","청주시","춘천시"],
-      "ㅋ": [],
-      "ㅌ": ["태안군","통영시"],
-      "ㅍ": ["평창군","포항시"],
-      "ㅎ": ["화성시","홍천군","함안군"],
+    // 한국어는 초성, 그 외 언어는 로마자 첫 글자로 거른다. 두 필터는 서로 건드리지 않는다.
+    const script = lang === "ko" ? "hangul" : "latin";
+    const latin = script === "latin" ? getLatinIndex() : null;
+    const indexKey = latin ? landLetter : landConsonant;
+    const indexRows = latin ? latin.rows : CONSONANT_ROWS;
+    const filtered = latin
+      ? (indexKey === ALL_CONSONANTS ? latin.sorted : (latin.byLetter[indexKey] ?? []))
+      : (indexKey === ALL_CONSONANTS ? ALL_DISTRICT_IDS : (DISTRICTS[indexKey] ?? []));
+    // 일본어·중국어(한자 표기)에서 로마자 첫 글자로 거른 경우에만 로마자 보조 표기를 붙인다. 기본(전체 목록)은 그대로.
+    const showRomanHint = (lang === "ja" || lang === "zh-CN") && indexKey !== ALL_CONSONANTS;
+    const pickIndex = (key: string) => {
+      if (latin) setLandLetter(key); else setLandConsonant(key);
+      setLandListPage(p => ({ ...p, [script]: 0 }));
     };
-    const allDistricts = Object.values(DISTRICTS).flat();
-    const filtered = landConsonant === "전체" ? allDistricts : (DISTRICTS[landConsonant] ?? []);
-    const consonantRows = [
-      ["ㄱ","ㄴ","ㄷ","ㄹ","ㅁ"],
-      ["ㅂ","ㅅ","ㅇ","ㅈ","ㅊ"],
-      ["ㅋ","ㅌ","ㅍ","ㅎ","전체"],
-    ];
-    const breadcrumb = `〈지적, 토지, 건축 → ${selectedDoc.name}〉`;
+    const pageCount = Math.max(1, Math.ceil(filtered.length / DISTRICTS_PER_PAGE));
+    const page = Math.min(landListPage[script], pageCount - 1);
+    const pageItems = filtered.slice(page * DISTRICTS_PER_PAGE, (page + 1) * DISTRICTS_PER_PAGE);
+    const goPage = (next: number) => setLandListPage(p => ({ ...p, [script]: next }));
+    const pagerBtn = (enabled: boolean): React.CSSProperties => ({
+      background: "linear-gradient(180deg,#5a5a5a,#383838)", height: 44, borderRadius: 8, border: "1px solid #999", fontSize: fs(16),
+      color: enabled ? "#fff" : "#aaa", cursor: enabled ? "pointer" : "default", opacity: enabled ? 1 : 0.4,
+    });
+    const breadcrumb = crumb();
     return (
       <PubPage>
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)" }}>
           <div style={{ background: "linear-gradient(180deg, #1565c0 0%, #1976d2 100%)", padding: "18px 48px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ color: "#fff", fontSize: "28px", fontWeight: 800, margin: 0, textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>해당 시군구를 선택하십시오.</p>
+            <p style={{ color: "#fff", fontSize: fs(28), fontWeight: 800, margin: 0, textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>{t("public.land.sigunguTitle")}</p>
           </div>
           {/* Province bar */}
           <div style={{ margin: "10px 24px 0", display: "flex", gap: 10, alignItems: "center" }}>
-            <div style={{ flex: 1, background: "#fff", border: "2px solid #bbb", borderRadius: 8, padding: "12px 24px", fontSize: 26, fontWeight: 700, color: "#1a2a4a", textAlign: "center" }}>전북특별자치도</div>
-            <button disabled style={{ background: "linear-gradient(180deg,#4caf50,#2e7d32)", borderRadius: "50%", width: 64, height: 64, border: "none", color: "#fff", fontSize: 13, fontWeight: 700, opacity: 0.7, cursor: "not-allowed" }}>주소<br/>변경</button>
+            <div style={{ flex: 1, background: "#fff", border: "2px solid #bbb", borderRadius: 8, padding: "12px 24px", fontSize: fs(26), fontWeight: 700, color: "#1a2a4a", textAlign: "center" }}>{t("public.land.province")}</div>
+            <button disabled style={{ background: "linear-gradient(180deg,#4caf50,#2e7d32)", borderRadius: "50%", width: box(64), height: box(64), border: "none", color: "#fff", fontSize: fs(13), fontWeight: 700, opacity: 0.7, cursor: "not-allowed" }}>{rich(t("public.land.changeAddr"))}</button>
           </div>
           {/* Content */}
-          <div style={{ flex: 1, margin: "10px 24px 10px", display: "flex", gap: 16, overflow: "hidden" }}>
+          <div style={{ flex: 1, margin: "10px 24px 10px", display: "flex", gap: 16, overflowY: "auto" }}>
             {/* Left: instructions + consonant keyboard */}
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 12 }}>
-              <div style={{ background: "rgba(255,255,255,0.75)", borderRadius: 12, padding: "14px 16px", fontSize: 17, color: "#1a2a4a", lineHeight: 1.7, fontWeight: 600 }}>
-                ◆ 원하시는 지역의 <span style={{ color: "#1565c0", fontWeight: 800 }}>초성</span>을 선택하여 주십시오.<br/>
-                <span style={{ fontSize: 15 }}>예] "<span style={{ color: "#1565c0", fontWeight: 700 }}>경기도</span>"이면 "<span style={{ fontWeight: 700 }}>ㄱ</span>" 선택</span>
+              <div style={{ background: "rgba(255,255,255,0.75)", borderRadius: 12, padding: "14px 16px", fontSize: fs(17), color: "#1a2a4a", lineHeight: 1.7, fontWeight: 600 }}>
+                {rich(t("public.land.initialHint"), { blue: { color: "#1565c0", fontWeight: 800 } })}<br/>
+                <span style={{ fontSize: fs(15) }}>{rich(t("public.land.initialExample"), { blueB: { color: "#1565c0", fontWeight: 700 }, b: { fontWeight: 700 } })}</span>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {consonantRows.map((row, ri) => (
+                {indexRows.map((row, ri) => (
                   <div key={ri} style={{ display: "flex", gap: 8 }}>
                     {row.map(c => (
-                      <button key={c} onClick={() => setLandConsonant(c)}
+                      <button key={c} onClick={() => pickIndex(c)} aria-pressed={indexKey === c}
                         style={{
                           flex: 1, height: 52, borderRadius: 10,
-                          background: landConsonant === c
-                            ? (c === "전체" ? "linear-gradient(180deg,#4caf50,#2e7d32)" : "#fff")
+                          background: indexKey === c
+                            ? (c === ALL_CONSONANTS ? "linear-gradient(180deg,#4caf50,#2e7d32)" : "#fff")
                             : "linear-gradient(180deg,#5a5a5a,#383838)",
-                          border: landConsonant === c && c !== "전체" ? "2px solid #1565c0" : "1px solid #444",
-                          color: landConsonant === c ? (c === "전체" ? "#fff" : "#1565c0") : "#fff",
-                          fontSize: c === "전체" ? 16 : 22, fontWeight: 800, cursor: "pointer",
+                          border: indexKey === c && c !== ALL_CONSONANTS ? "2px solid #1565c0" : "1px solid #444",
+                          color: indexKey === c ? (c === ALL_CONSONANTS ? "#fff" : "#1565c0") : "#fff",
+                          fontSize: fs(c === ALL_CONSONANTS ? 16 : 22), fontWeight: 800, cursor: "pointer",
                         }}>
-                        {c}
+                        {c === ALL_CONSONANTS ? t("public.land.all") : c}
                       </button>
                     ))}
                   </div>
@@ -1862,42 +2079,50 @@ export default function PublicPage() {
               </div>
             </div>
             {/* Right: district list */}
-            <div style={{ width: 280, display: "flex", flexDirection: "column", gap: 6 }}>
-              <button style={{ background: "linear-gradient(180deg,#5a5a5a,#383838)", height: 44, borderRadius: 8, border: "1px solid #999", color: "#aaa", fontSize: 16, cursor: "default", opacity: 0.4 }}>↑</button>
+            <div style={{ width: box(280), display: "flex", flexDirection: "column", gap: 6 }}>
+              <button aria-label={t("public.land.prevPage")} disabled={page === 0} onClick={() => goPage(page - 1)} style={pagerBtn(page > 0)}>↑</button>
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-                {Array.from({ length: 7 }).map((_, i) => {
-                  const district = filtered[i] ?? "";
+                {Array.from({ length: DISTRICTS_PER_PAGE }).map((_, i) => {
+                  const district = pageItems[i] ?? "";
                   return (
                     <button key={i}
                       onClick={() => district ? (setLandSigungu(district), setStep("land-jibun")) : undefined}
                       style={{
                         flex: 1, background: district ? "#fff" : "rgba(255,255,255,0.35)",
                         border: district ? "1.5px solid #bbb" : "1px solid rgba(180,180,180,0.4)",
-                        borderRadius: 8, fontSize: 17, fontWeight: 700,
+                        borderRadius: 8, fontSize: fs(17), fontWeight: 700,
                         color: "#1a2a4a", cursor: district ? "pointer" : "default",
                         display: "flex", alignItems: "center", justifyContent: "space-between",
                         padding: "0 14px",
                       }}>
-                      <span>{district}</span>
-                      {district && <span style={{ fontSize: 18 }}>👆</span>}
+                      <span style={{ textAlign: "left", lineHeight: 1.15 }}>
+                        {district ? tx(`public.land.districts.${district}`) : ""}
+                        {/* 일본어·중국어에서 로마자 색인으로 거를 때는 고른 글자와 맞춰 볼 수 있게 로마자 표기를 함께 보여 준다 */}
+                        {district && showRomanHint && (
+                          <span lang="en" style={{ marginLeft: 8, fontSize: fs(14), fontWeight: 600, color: "#475569" }}>
+                            {translate("en", `public.land.districts.${district}`)}
+                          </span>
+                        )}
+                      </span>
+                      {district && <span style={{ fontSize: fs(18) }}>👆</span>}
                     </button>
                   );
                 })}
               </div>
-              <div style={{ textAlign: "center", color: "#1a2a4a", fontWeight: 700, fontSize: 15, padding: "2px 0" }}>1/1</div>
-              <button style={{ background: "linear-gradient(180deg,#5a5a5a,#383838)", height: 44, borderRadius: 8, border: "1px solid #999", color: "#aaa", fontSize: 16, cursor: "default", opacity: 0.4 }}>↓</button>
+              <div style={{ textAlign: "center", color: "#1a2a4a", fontWeight: 700, fontSize: fs(15), padding: "2px 0" }}>{t("public.land.pageOf", { page: page + 1, total: pageCount })}</div>
+              <button aria-label={t("public.land.nextPage")} disabled={page >= pageCount - 1} onClick={() => goPage(page + 1)} style={pagerBtn(page < pageCount - 1)}>↓</button>
             </div>
           </div>
           <div style={{ padding: "8px 32px 12px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center", gap: 10 }}>
-            <button onClick={reset} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-              <span style={{ fontSize: "20px" }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>첫화면</span>
+            <button onClick={reset} style={{ width: box(64), height: box(64), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+              <span style={{ fontSize: fs(20) }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: fs(11) }}>{t("public.nav.home")}</span>
             </button>
-            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("sub-doc")} />
-            <button disabled style={{ width: 64, height: 64, borderRadius: "50%", background: "linear-gradient(180deg,#4caf50,#2e7d32)", border: "2px solid #1b5e20", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: 0.7 }}>
-              <span style={{ fontSize: "16px" }}>((·))</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>타지역</span>
+            <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("sub-doc")} />
+            <button disabled style={{ width: box(64), height: box(64), borderRadius: "50%", background: "linear-gradient(180deg,#4caf50,#2e7d32)", border: "2px solid #1b5e20", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "not-allowed", opacity: 0.7 }}>
+              <span style={{ fontSize: fs(16) }}>((·))</span><span style={{ color: "#fff", fontWeight: 700, fontSize: fs(11) }}>{t("public.land.otherRegion")}</span>
             </button>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "14px", margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
+              <p style={{ color: "#f5e642", fontSize: fs(14), margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
             </div>
           </div>
         </div>
@@ -1907,20 +2132,23 @@ export default function PublicPage() {
 
   // ── LAND JIBUN ────────────────────────────────────────────
   if (step === "land-jibun" && selectedDoc) {
-    const breadcrumb = `〈지적, 토지, 건축 → ${selectedDoc.name}〉`;
-    const displayVal = landJibunType === "산" ? `산 ${landJibun}` : landJibun;
-    const numpadKeys = ["1","2","3","4","5","6","7","8","9","삭제","0","정정","-"];
-    const rightKeys = ["일반지번","폐쇄지번","산"];
+    const breadcrumb = crumb();
+    const displayVal = landJibunType === "mountain" ? t("public.land.mountainValue", { value: landJibun }) : landJibun;
+    const rightKeys: { id: JibunType; label: string }[] = [
+      { id: "general", label: t("public.land.typeGeneral") },
+      { id: "closed", label: t("public.land.typeClosed") },
+      { id: "mountain", label: t("public.land.typeMountain") },
+    ];
     return (
       <PubPage>
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)" }}>
           <div style={{ padding: "18px 48px 14px", display: "flex", alignItems: "center", gap: 14 }}>
-            <span style={{ fontSize: 36, flexShrink: 0 }}>📢</span>
-            <p style={{ fontSize: "26px", fontWeight: 900, color: "#1a2a4a", margin: 0 }}>해당 지번을 입력한 후 확인을 누르십시오.</p>
+            <span style={{ fontSize: fsd(36), flexShrink: 0 }}>📢</span>
+            <p style={{ fontSize: fs(26), fontWeight: 900, color: "#1a2a4a", margin: 0 }}>{t("public.land.jibunTitle")}</p>
           </div>
           {/* Display bar */}
-          <div style={{ margin: "0 24px 14px", background: "#fff", border: "2.5px solid #5ab5f5", borderRadius: 10, padding: "14px 24px", fontSize: 28, fontWeight: 700, color: "#1a2a4a", minHeight: 58 }}>
-            {displayVal || <span style={{ color: "#bbb" }}>지번 입력</span>}
+          <div style={{ margin: "0 24px 14px", background: "#fff", border: "2.5px solid #5ab5f5", borderRadius: 10, padding: "14px 24px", fontSize: fs(28), fontWeight: 700, color: "#1a2a4a", minHeight: 58 }}>
+            {displayVal || <span style={{ color: "#bbb" }}>{t("public.land.jibunPlaceholder")}</span>}
           </div>
           {/* Numpad grid */}
           <div style={{ flex: 1, margin: "0 24px 10px", display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gridTemplateRows: "repeat(4,1fr)", gap: 10 }}>
@@ -1929,10 +2157,10 @@ export default function PublicPage() {
               {key:"1",col:1,row:1},{key:"2",col:2,row:1},{key:"3",col:3,row:1},
               {key:"4",col:1,row:2},{key:"5",col:2,row:2},{key:"6",col:3,row:2},
               {key:"7",col:1,row:3},{key:"8",col:2,row:3},{key:"9",col:3,row:3},
-              {key:"삭제",col:1,row:4},{key:"0",col:2,row:4},{key:"정정",col:3,row:4},{key:"-",col:4,row:4},
+              {key:"del",col:1,row:4},{key:"0",col:2,row:4},{key:"clear",col:3,row:4},{key:"-",col:4,row:4},
             ].map(({key,col,row}) => {
-              const isDelete = key === "삭제";
-              const isCorrect = key === "정정";
+              const isDelete = key === "del";
+              const isCorrect = key === "clear";
               return (
                 <button key={key}
                   onClick={() => {
@@ -1944,54 +2172,54 @@ export default function PublicPage() {
                   style={{
                     gridColumn: col, gridRow: row,
                     borderRadius: 16, fontWeight: 700,
-                    fontSize: isDelete || isCorrect ? "18px" : "32px",
+                    fontSize: fs(isDelete || isCorrect ? 18 : 32),
                     background: isDelete ? "linear-gradient(180deg,#f87171,#dc2626)" : isCorrect ? "linear-gradient(180deg,#4ade80,#16a34a)" : "linear-gradient(180deg,#f0f4f8,#d8e0ea)",
                     color: isDelete || isCorrect ? "#fff" : "#1e3a5f",
                     border: "2px solid", borderColor: isDelete ? "#991b1b" : isCorrect ? "#166534" : "#94a3b8",
                     borderBottomWidth: "4px", cursor: "pointer",
                     boxShadow: "0 3px 8px rgba(0,0,0,0.18)",
                   }}>
-                  {key}
+                  {isDelete ? t("public.idInput.delete") : isCorrect ? t("public.idInput.clear") : key}
                 </button>
               );
             })}
             {/* Right col: type selectors */}
             {rightKeys.map((k,i) => (
-              <button key={k}
-                onClick={() => { if (k === "산") { setLandJibunType("산"); } else { setLandJibunType(k === "일반지번" ? "일반" : "폐쇄"); } }}
+              <button key={k.id}
+                onClick={() => setLandJibunType(k.id)}
                 style={{
                   gridColumn: 4, gridRow: i + 1,
-                  borderRadius: 14, fontWeight: 700, fontSize: "16px",
-                  background: (landJibunType === "일반" && k === "일반지번") || (landJibunType === "폐쇄" && k === "폐쇄지번") || (landJibunType === "산" && k === "산")
+                  borderRadius: 14, fontWeight: 700, fontSize: fs(16),
+                  background: landJibunType === k.id
                     ? "linear-gradient(180deg,#fffbe6,#fef3c7)"
                     : "linear-gradient(180deg,#f0f4f8,#d8e0ea)",
                   color: "#1e3a5f",
-                  border: (landJibunType === "일반" && k === "일반지번") || (landJibunType === "폐쇄" && k === "폐쇄지번") || (landJibunType === "산" && k === "산")
+                  border: landJibunType === k.id
                     ? "2px solid #d97706"
                     : "2px solid #94a3b8",
                   borderBottomWidth: "4px",
                   cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.18)",
                   display: "flex", alignItems: "center", justifyContent: "center", gap: 4,
                 }}>
-                {(landJibunType === "일반" && k === "일반지번") && <span style={{ color: "#dc2626" }}>✓</span>}
-                {k}
+                {(landJibunType === "general" && k.id === "general") && <span style={{ color: "#dc2626" }}>✓</span>}
+                {k.label}
               </button>
             ))}
           </div>
           <div style={{ padding: "8px 32px 12px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={reset} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                <span style={{ fontSize: "20px" }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(64), height: box(64), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+                <span style={{ fontSize: fs(20) }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: fs(11) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("land-sigungu")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("land-sigungu")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "14px", margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
+              <p style={{ color: "#f5e642", fontSize: fs(14), margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
             </div>
             <button onClick={() => setStep(selectedDoc.id === "bldg-reg" ? "land-history" : "land-year")}
-              style={{ width: 64, height: 64, borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-              <span style={{ fontSize: "22px", color: "#fff" }}>✓</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>확인</span>
+              style={{ width: box(64), height: box(64), borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+              <span style={{ fontSize: fs(22), color: "#fff" }}>✓</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(11) }}>{t("public.nav.confirm")}</span>
             </button>
           </div>
         </div>
@@ -2001,42 +2229,40 @@ export default function PublicPage() {
 
   // ── LAND YEAR ─────────────────────────────────────────────
   if (step === "land-year" && selectedDoc) {
-    const breadcrumb = `〈지적, 토지, 건축 → ${selectedDoc.name}〉`;
+    const breadcrumb = crumb();
     const endYear = 2025;
     const years = [2025, 2024, 2023, 2022, 2021];
     return (
       <PubPage>
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)" }}>
           <div style={{ padding: "18px 48px 14px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ fontSize: "26px", fontWeight: 900, color: "#1a2a4a", margin: 0 }}>출력할 공시지가 시작년도를 선택하십시오.</p>
+            <p style={{ fontSize: fs(26), fontWeight: 900, color: "#1a2a4a", margin: 0 }}>{t("public.land.yearTitle")}</p>
           </div>
           <div style={{ flex: 1, margin: "0 24px 10px", display: "flex", gap: 20 }}>
             {/* Left: notice panel */}
             <div style={{ flex: 1, background: "rgba(255,255,255,0.75)", borderRadius: 14, padding: "24px 20px", display: "flex", flexDirection: "column", gap: 20 }}>
-              <p style={{ fontSize: 20, fontWeight: 800, color: "#1a2a4a", margin: 0, textAlign: "center", borderBottom: "1.5px solid #bbb", paddingBottom: 12 }}>- 안 내 -</p>
-              <p style={{ fontSize: 18, color: "#1a2a4a", lineHeight: 1.8, margin: 0, fontWeight: 600 }}>
-                ◆ 출력할 <span style={{ color: "#e53e3e", fontWeight: 800 }}>공시지가 시작년도</span>를<br/>
-                선택 하신 후<br/>
-                확인 을 눌러주십시오.
+              <p style={{ fontSize: fs(20), fontWeight: 800, color: "#1a2a4a", margin: 0, textAlign: "center", borderBottom: "1.5px solid #bbb", paddingBottom: 12 }}>{t("public.land.noticeTitle")}</p>
+              <p style={{ fontSize: fs(18), color: "#1a2a4a", lineHeight: 1.8, margin: 0, fontWeight: 600 }}>
+                {rich(t("public.land.yearGuide1"), { red: { color: "#e53e3e", fontWeight: 800 } })}
               </p>
-              <p style={{ fontSize: 18, color: "#1a2a4a", lineHeight: 1.8, margin: 0, fontWeight: 600 }}>
-                ◆ 기본값은 <span style={{ color: "#e53e3e", fontWeight: 800 }}>최근 5년</span> 입니다.
+              <p style={{ fontSize: fs(18), color: "#1a2a4a", lineHeight: 1.8, margin: 0, fontWeight: 600 }}>
+                {rich(t("public.land.yearGuide2"), { red: { color: "#e53e3e", fontWeight: 800 } })}
               </p>
             </div>
             {/* Right: year picker */}
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
               {/* Range display */}
-              <div style={{ background: "#fff", border: "2px solid #5ab5f5", borderRadius: 10, padding: "12px 20px", textAlign: "center", fontSize: 22, fontWeight: 800, color: "#1565c0" }}>
-                {landYear} 년 부터 {endYear} 년 까지
+              <div style={{ background: "#fff", border: "2px solid #5ab5f5", borderRadius: 10, padding: "12px 20px", textAlign: "center", fontSize: fs(22), fontWeight: 800, color: "#1565c0" }}>
+                {t("public.land.yearRange", { from: landYear, to: endYear })}
               </div>
               {/* Year list header */}
-              <button style={{ background: "linear-gradient(180deg,#5a5a5a,#383838)", height: 40, borderRadius: 8, border: "1px solid #999", color: "#aaa", fontSize: 16, cursor: "default", opacity: 0.4 }}>↑</button>
+              <button style={{ background: "linear-gradient(180deg,#5a5a5a,#383838)", height: 40, borderRadius: 8, border: "1px solid #999", color: "#aaa", fontSize: fs(16), cursor: "default", opacity: 0.4 }}>↑</button>
               <div style={{ background: "rgba(255,255,255,0.75)", borderRadius: 12, overflow: "hidden", border: "1px solid #bbb" }}>
-                <div style={{ background: "#e0eaff", padding: "10px", textAlign: "center", fontSize: 17, fontWeight: 800, color: "#1565c0", borderBottom: "1px solid #bbb" }}>시작 년도</div>
+                <div style={{ background: "#e0eaff", padding: "10px", textAlign: "center", fontSize: fs(17), fontWeight: 800, color: "#1565c0", borderBottom: "1px solid #bbb" }}>{t("public.land.startYear")}</div>
                 {years.map(y => (
                   <button key={y} onClick={() => setLandYear(y)}
                     style={{
-                      width: "100%", padding: "12px", fontSize: 22, fontWeight: 700,
+                      width: "100%", padding: "12px", fontSize: fs(22), fontWeight: 700,
                       background: landYear === y ? "#5ab5f5" : "#fff",
                       color: landYear === y ? "#fff" : "#1a2a4a",
                       border: "none", borderBottom: "1px solid #dde4ef",
@@ -2046,23 +2272,23 @@ export default function PublicPage() {
                   </button>
                 ))}
               </div>
-              <button style={{ background: "linear-gradient(180deg,#5a5a5a,#383838)", height: 40, borderRadius: 8, border: "1px solid #999", color: "#aaa", fontSize: 16, cursor: "default", opacity: 0.4 }}>↓</button>
+              <button style={{ background: "linear-gradient(180deg,#5a5a5a,#383838)", height: 40, borderRadius: 8, border: "1px solid #999", color: "#aaa", fontSize: fs(16), cursor: "default", opacity: 0.4 }}>↓</button>
             </div>
           </div>
           <div style={{ padding: "8px 32px 12px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={reset} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                <span style={{ fontSize: "20px" }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(64), height: box(64), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+                <span style={{ fontSize: fs(20) }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: fs(11) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("land-jibun")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("land-jibun")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "14px", margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
+              <p style={{ color: "#f5e642", fontSize: fs(14), margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
             </div>
             <button onClick={() => setStep("land-history")}
-              style={{ width: 64, height: 64, borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-              <span style={{ fontSize: "22px", color: "#fff" }}>✓</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>확인</span>
+              style={{ width: box(64), height: box(64), borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+              <span style={{ fontSize: fs(22), color: "#fff" }}>✓</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(11) }}>{t("public.nav.confirm")}</span>
             </button>
           </div>
         </div>
@@ -2072,47 +2298,47 @@ export default function PublicPage() {
 
   // ── LAND HISTORY ──────────────────────────────────────────
   if (step === "land-history" && selectedDoc) {
-    const breadcrumb = `〈지적, 토지, 건축 → ${selectedDoc.name}〉`;
+    const breadcrumb = crumb();
     return (
       <PubPage>
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)" }}>
           <div style={{ background: "linear-gradient(180deg, #1565c0 0%, #1976d2 100%)", padding: "20px 48px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ color: "#fff", fontSize: "28px", fontWeight: 800, margin: 0, textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>토지 연혁 포함 여부를 선택하여 주십시오.</p>
+            <p style={{ color: "#fff", fontSize: fs(28), fontWeight: 800, margin: 0, textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>{t("public.land.historyTitle")}</p>
           </div>
           <div style={{ flex: 1, margin: "20px 40px 16px", background: "rgba(255,255,255,0.75)", borderRadius: 18, padding: "36px 48px", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
             <div style={{ display: "flex", gap: 32 }}>
-              {(["연혁 포함","연혁 미포함"] as const).map(opt => (
+              {(["included","excluded"] as const).map(opt => (
                 <button key={opt}
-                  onClick={() => { setLandHistory(opt === "연혁 포함" ? "포함" : "미포함"); setStep("land-owner-id"); }}
+                  onClick={() => { setLandHistory(opt); setStep("land-owner-id"); }}
                   onMouseDown={e => (e.currentTarget.style.transform = "scale(0.96)")}
                   onMouseUp={e => (e.currentTarget.style.transform = "scale(1)")}
                   onMouseLeave={e => (e.currentTarget.style.transform = "scale(1)")}
                   style={{
                     flex: 1, height: 110, borderRadius: 20,
                     background: "rgba(255,255,255,0.92)", border: "2.5px solid #888", borderBottomWidth: "4px",
-                    fontSize: 34, fontWeight: 900, color: "#1565c0",
+                    fontSize: fs(34), fontWeight: 900, color: "#1565c0",
                     cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.14)",
                     transition: "transform 0.08s",
                   }}>
-                  {opt}
+                  {t(opt === "included" ? "public.land.historyInclude" : "public.land.historyExclude")}
                 </button>
               ))}
             </div>
-            <p style={{ fontSize: 18, color: "#1565c0", fontWeight: 600, margin: 0, lineHeight: 1.8 }}>
-              해당토지의<br/>지목, 면적, 날짜, 원인 등의<br/>세부사항의 변동사항 출력
+            <p style={{ fontSize: fs(18), color: "#1565c0", fontWeight: 600, margin: 0, lineHeight: 1.8 }}>
+              {rich(t("public.land.historyDesc"))}
             </p>
           </div>
           <div style={{ padding: "8px 32px 12px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={reset} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                <span style={{ fontSize: "20px" }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(64), height: box(64), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+                <span style={{ fontSize: fs(20) }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: fs(11) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep(selectedDoc.id === "bldg-reg" ? "land-jibun" : "land-year")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep(selectedDoc.id === "bldg-reg" ? "land-jibun" : "land-year")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "14px", margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
+              <p style={{ color: "#f5e642", fontSize: fs(14), margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
             </div>
-            <div style={{ width: 64 }} />
+            <div style={{ width: box(64), flexShrink: 0 }} />
           </div>
         </div>
       </PubPage>
@@ -2121,26 +2347,24 @@ export default function PublicPage() {
 
   // ── LAND OWNER ID ─────────────────────────────────────────
   if (step === "land-owner-id" && selectedDoc) {
-    const breadcrumb = `〈지적, 토지, 건축 → ${selectedDoc.name}〉`;
+    const breadcrumb = crumb();
     const panels = [
       {
-        key: "입력" as const,
-        label: "주민등록번호 입력",
-        desc1: "소유주 주민등록번호와",
-        desc2: <>일치하는 경우에만 <span style={{ color: "#1565c0", fontWeight: 800 }}>공개</span> 출력</>,
+        key: "entered" as const,
+        label: t("public.land.ownerEnter"),
+        desc: rich(t("public.land.ownerEnterDesc"), { blue: { color: "#1565c0", fontWeight: 800 } }),
       },
       {
-        key: "미입력" as const,
-        label: "미 입 력",
-        desc1: "소유주 주민등록번호를",
-        desc2: <><span style={{ color: "#e53e3e", fontWeight: 800 }}>'*'</span>로 <span style={{ color: "#e53e3e", fontWeight: 800 }}>비공개</span> 출력</>,
+        key: "skipped" as const,
+        label: t("public.land.ownerSkip"),
+        desc: rich(t("public.land.ownerSkipDesc"), { red: { color: "#e53e3e", fontWeight: 800 } }),
       },
     ];
     return (
       <PubPage>
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)" }}>
           <div style={{ background: "linear-gradient(180deg, #1565c0 0%, #1976d2 100%)", padding: "20px 48px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ color: "#fff", fontSize: "26px", fontWeight: 800, margin: 0, textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>소유주 주민등록번호 입력 여부를 선택하여 주십시오.</p>
+            <p style={{ color: "#fff", fontSize: fs(26), fontWeight: 800, margin: 0, textShadow: "0 1px 3px rgba(0,0,0,0.3)", textAlign: "center" }}>{t("public.land.ownerTitle")}</p>
           </div>
           <div style={{ flex: 1, margin: "20px 40px 16px", background: "rgba(255,255,255,0.75)", borderRadius: 18, padding: "36px 48px", display: "flex", gap: 32 }}>
             {panels.map(panel => (
@@ -2153,29 +2377,29 @@ export default function PublicPage() {
                   style={{
                     width: "100%", height: 100, borderRadius: 20,
                     background: "rgba(255,255,255,0.92)", border: "2.5px solid #888", borderBottomWidth: "4px",
-                    fontSize: panel.key === "입력" ? 26 : 30, fontWeight: 900, color: "#1565c0",
+                    fontSize: fs(panel.key === "entered" ? 26 : 30), fontWeight: 900, color: "#1565c0",
                     cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.14)",
                     transition: "transform 0.08s",
                   }}>
                   {panel.label}
                 </button>
-                <p style={{ fontSize: 17, color: "#1a2a4a", lineHeight: 1.8, margin: 0, fontWeight: 600 }}>
-                  {panel.desc1}<br/>{panel.desc2}
+                <p style={{ fontSize: fs(17), color: "#1a2a4a", lineHeight: 1.8, margin: 0, fontWeight: 600 }}>
+                  {panel.desc}
                 </p>
               </div>
             ))}
           </div>
           <div style={{ padding: "8px 32px 12px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={reset} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                <span style={{ fontSize: "20px" }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(64), height: box(64), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+                <span style={{ fontSize: fs(20) }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: fs(11) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("land-history")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("land-history")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "14px", margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
+              <p style={{ color: "#f5e642", fontSize: fs(14), margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
             </div>
-            <div style={{ width: 64 }} />
+            <div style={{ width: box(64), flexShrink: 0 }} />
           </div>
         </div>
       </PubPage>
@@ -2184,36 +2408,36 @@ export default function PublicPage() {
 
   // ── LAND QUANTITY ─────────────────────────────────────────
   if (step === "land-quantity" && selectedDoc) {
-    const breadcrumb = `〈지적, 토지, 건축 → ${selectedDoc.name}〉`;
+    const breadcrumb = crumb();
     const summaryRows: [string, string][] = [
-      ["신청증명서", selectedDoc.name],
-      ["시군구", landSigungu],
-      ["지번", (landJibunType === "산" ? "산 " : "") + landJibun],
-      ["공시지가", `${landYear}년 ~ 2025년`],
-      ["토지 연혁", landHistory ?? "-"],
-      ["소유주번호", landOwnerIdOpt === "입력" ? "입력" : "미입력('*' 처리)"],
+      [t("public.land.quantity.certificate"), flat(docName(selectedDoc))],
+      [t("public.land.quantity.district"), landSigungu ? tx(`public.land.districts.${landSigungu}`) : ""],
+      [t("public.land.quantity.lot"), landJibunType === "mountain" ? t("public.land.mountainValue", { value: landJibun }) : landJibun],
+      [t("public.land.quantity.landPrice"), t("public.land.quantity.priceRange", { from: landYear, to: 2025 })],
+      [t("public.land.quantity.history"), landHistory === "included" ? t("public.land.quantity.historyIncluded") : landHistory === "excluded" ? t("public.land.quantity.historyExcluded") : t("public.summary.none")],
+      [t("public.land.quantity.owner"), landOwnerIdOpt === "entered" ? t("public.land.quantity.ownerEntered") : t("public.land.quantity.ownerSkipped")],
     ];
     return (
       <PubPage>
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%, #6dbf72 100%)" }}>
           <div style={{ background: "linear-gradient(180deg, #1565c0 0%, #1976d2 100%)", padding: "20px 48px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ color: "#fff", fontSize: "28px", fontWeight: 800, margin: 0, textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>발급 부수를 선택하여 주십시오.</p>
+            <p style={{ color: "#fff", fontSize: fs(28), fontWeight: 800, margin: 0, textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>{t("public.taxQuantity.title")}</p>
           </div>
-          <div style={{ flex: 1, margin: "10px 24px 10px", display: "flex", gap: 20, overflow: "hidden" }}>
+          <div style={{ flex: 1, margin: "10px 24px 10px", display: "flex", gap: 20, overflowY: "auto" }}>
             {/* Left summary */}
             <div style={{ flex: 1.3, background: "rgba(255,255,255,0.82)", borderRadius: 18, padding: "24px 28px", display: "flex", flexDirection: "column" }}>
-              <p style={{ fontSize: 18, fontWeight: 800, color: "#1a2a4a", margin: "0 0 12px", borderBottom: "2px solid #1565c0", paddingBottom: 10 }}>신청 내용 확인</p>
-              {summaryRows.map(([label, value]) => (
-                <div key={label} style={{ display: "flex", borderBottom: "1px solid #dde4ef", padding: "10px 0" }}>
-                  <span style={{ width: 120, fontSize: 16, color: "#555", fontWeight: 600, flexShrink: 0 }}>{label}</span>
-                  <span style={{ fontSize: 16, color: "#1a2a4a", fontWeight: 700 }}>{value}</span>
+              <p style={{ fontSize: fs(18), fontWeight: 800, color: "#1a2a4a", margin: "0 0 12px", borderBottom: "2px solid #1565c0", paddingBottom: 10 }}>{t("public.summary.title")}</p>
+              {summaryRows.map(([label, value], i) => (
+                <div key={i} style={{ display: "flex", borderBottom: "1px solid #dde4ef", padding: "10px 0" }}>
+                  <span style={{ width: box(120), fontSize: fs(16), color: "#555", fontWeight: 600, flexShrink: 0 }}>{label}</span>
+                  <span style={{ fontSize: fs(16), color: "#1a2a4a", fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" }}>{value}</span>
                 </div>
               ))}
             </div>
             {/* Right quantity picker */}
             <div style={{ flex: 1, background: "rgba(255,255,255,0.82)", borderRadius: 18, padding: "24px 20px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 24 }}>
-              <p style={{ fontSize: 20, fontWeight: 800, color: "#1a2a4a", margin: 0 }}>발급 부수</p>
-              <div style={{ fontSize: 80, fontWeight: 900, color: "#1565c0", lineHeight: 1 }}>{landQty}</div>
+              <p style={{ fontSize: fs(20), fontWeight: 800, color: "#1a2a4a", margin: 0 }}>{t("public.summary.copiesTitle")}</p>
+              <div style={{ fontSize: fsd(80), fontWeight: 900, color: "#1565c0", lineHeight: 1 }}>{landQty}</div>
               <div style={{ display: "flex", gap: 18 }}>
                 {[1,2,3].map(n => (
                   <button key={n} onClick={() => setLandQty(n)}
@@ -2221,30 +2445,30 @@ export default function PublicPage() {
                       width: 88, height: 88, borderRadius: 20,
                       background: landQty === n ? "linear-gradient(180deg, #1976d2, #1565c0)" : "linear-gradient(180deg, #f0f4f8, #d8e0ea)",
                       border: "2px solid", borderColor: landQty === n ? "#0d47a1" : "#94a3b8", borderBottomWidth: "4px",
-                      fontSize: 36, fontWeight: 900, color: landQty === n ? "#fff" : "#1e3a5f",
+                      fontSize: fs(36), fontWeight: 900, color: landQty === n ? "#fff" : "#1e3a5f",
                       cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.18)",
                     }}>
                     {n}
                   </button>
                 ))}
               </div>
-              <p style={{ fontSize: 14, color: "#666", margin: 0 }}>최대 3부까지 선택 가능합니다.</p>
+              <p style={{ fontSize: fs(14), color: "#666", margin: 0 }}>{t("public.summary.max3")}</p>
             </div>
           </div>
           <div style={{ padding: "8px 32px 12px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={reset} style={{ width: 64, height: 64, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                <span style={{ fontSize: "20px" }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(64), height: box(64), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+                <span style={{ fontSize: fs(20) }}>🏠</span><span style={{ color: "#fff", fontWeight: 700, fontSize: fs(11) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("land-owner-id")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("land-owner-id")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "14px", margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
+              <p style={{ color: "#f5e642", fontSize: fs(14), margin: 0, fontWeight: 600 }}>{breadcrumb}</p>
             </div>
             <button onClick={() => setStep("complete")}
-              style={{ width: 64, height: 64, borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-              <span style={{ fontSize: "22px", color: "#fff" }}>✓</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "11px" }}>확인</span>
+              style={{ width: box(64), height: box(64), borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+              <span style={{ fontSize: fs(22), color: "#fff" }}>✓</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(11) }}>{t("public.nav.confirm")}</span>
             </button>
           </div>
         </div>
@@ -2260,13 +2484,13 @@ export default function PublicPage() {
 
           {/* Header */}
           <div style={{ padding: "24px 48px 18px", display: "flex", justifyContent: "center" }}>
-            <p style={{ fontSize: "30px", fontWeight: 800, color: "#1a3a6a", margin: 0, textAlign: "center" }}>
-              증명서 구분을 선택하여 주십시오.
+            <p style={{ fontSize: fs(30), fontWeight: 800, color: "#1a3a6a", margin: 0, textAlign: "center" }}>
+              {t("public.certType.title")}
             </p>
           </div>
 
           {/* Content box */}
-          <div style={{ flex: 1, margin: "0 36px 16px", background: "rgba(255,255,255,0.82)", borderRadius: 20, padding: "0 56px", display: "flex", flexDirection: "column", justifyContent: "space-evenly", position: "relative", overflow: "hidden" }}>
+          <div style={{ flex: 1, margin: "0 36px 16px", background: "rgba(255,255,255,0.82)", borderRadius: 20, padding: "0 56px", display: "flex", flexDirection: "column", justifyContent: "space-evenly", position: "relative", overflowY: "auto" }}>
             {/* Decorative watermark */}
             <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0.05 }} viewBox="0 0 900 500" preserveAspectRatio="xMidYMid meet">
               {[1,2,3,4,5,6,7,8,9,10].map(i => (
@@ -2276,14 +2500,11 @@ export default function PublicPage() {
 
             {/* Description text */}
             <div style={{ position: "relative" }}>
-              <p style={{ fontSize: "36px", color: "#1a2a4a", lineHeight: 1.8, margin: "0 0 16px", fontWeight: 600, textAlign: "center" }}>
-                개인용(개인/개인사업자) 증명서를 발급하시려면{" "}
-                <span style={{ color: "#1565c0", fontWeight: 800 }}>개인용</span>을<br />
-                법인용 증명서를 발급하시려면{" "}
-                <span style={{ color: "#1565c0", fontWeight: 800 }}>법인용</span>을 선택하여 주십시오.
+              <p style={{ fontSize: fs(fz(36, 30)), color: "#1a2a4a", lineHeight: fz(1.8, 1.6), margin: "0 0 16px", fontWeight: 600, textAlign: "center" }}>
+                {rich(t("public.certType.desc"), { blue: { color: "#1565c0", fontWeight: 800 } })}
               </p>
-              <p style={{ fontSize: "34px", color: "#cc1111", fontWeight: 700, margin: 0, lineHeight: 1.5, textAlign: "center" }}>
-                법인은 법인대표자만 증명서를 발급 받으실 수 있습니다.
+              <p style={{ fontSize: fs(fz(34, 28)), color: "#cc1111", fontWeight: 700, margin: 0, lineHeight: 1.5, textAlign: "center" }}>
+                {t("public.certType.warning")}
               </p>
             </div>
 
@@ -2296,22 +2517,22 @@ export default function PublicPage() {
                 onMouseLeave={e => (e.currentTarget.style.transform = "scale(1)")}
                 style={{
                   flex: 1, background: "rgba(255,255,255,0.92)", border: "2.5px solid #888",
-                  borderRadius: 20, padding: "36px 20px", fontSize: "54px", fontWeight: 900,
+                  borderRadius: 20, padding: "36px 20px", fontSize: fsd(54), fontWeight: 900,
                   color: "#1a2a4a", cursor: "pointer", transition: "transform 0.08s",
                   boxShadow: "0 4px 14px rgba(0,0,0,0.14)",
                 }}
               >
-                개인용
+                {t("public.certType.personal")}
               </button>
               <button
                 disabled
                 style={{
                   flex: 1, background: "rgba(200,200,200,0.6)", border: "2.5px solid #bbb",
-                  borderRadius: 20, padding: "36px 20px", fontSize: "54px", fontWeight: 900,
+                  borderRadius: 20, padding: "36px 20px", fontSize: fsd(54), fontWeight: 900,
                   color: "#999", cursor: "not-allowed", opacity: 0.45, boxShadow: "none",
                 }}
               >
-                법인용
+                {t("public.certType.corporate")}
               </button>
             </div>
           </div>
@@ -2319,15 +2540,15 @@ export default function PublicPage() {
           {/* Bottom bar */}
           <div style={{ padding: "10px 40px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 12 }}>
-              <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "22px" }}>🏠</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+                <span style={{ fontSize: fs(22) }}>🏠</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("sub-doc")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("sub-doc")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈국세증명 → {selectedDoc.name.replace(/\n/g, "")}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
           </div>
@@ -2344,13 +2565,13 @@ export default function PublicPage() {
 
           {/* Header */}
           <div style={{ padding: "24px 48px 18px", display: "flex", justifyContent: "center" }}>
-            <p style={{ fontSize: "30px", fontWeight: 800, color: "#1a3a6a", margin: 0, textAlign: "center" }}>
-              납세자 구분을 선택하여 주십시오.
+            <p style={{ fontSize: fs(30), fontWeight: 800, color: "#1a3a6a", margin: 0, textAlign: "center" }}>
+              {t("public.taxpayer.title")}
             </p>
           </div>
 
           {/* Content box */}
-          <div style={{ flex: 1, margin: "0 36px 16px", background: "rgba(255,255,255,0.82)", borderRadius: 20, padding: "0 56px", display: "flex", flexDirection: "column", justifyContent: "space-evenly", position: "relative", overflow: "hidden" }}>
+          <div style={{ flex: 1, margin: "0 36px 16px", background: "rgba(255,255,255,0.82)", borderRadius: 20, padding: "0 56px", display: "flex", flexDirection: "column", justifyContent: "space-evenly", position: "relative", overflowY: "auto" }}>
             {/* Decorative watermark */}
             <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0.05 }} viewBox="0 0 900 500" preserveAspectRatio="xMidYMid meet">
               {[1,2,3,4,5,6,7,8,9,10].map(i => (
@@ -2359,12 +2580,8 @@ export default function PublicPage() {
             </svg>
 
             {/* Description text */}
-            <p style={{ fontSize: "36px", color: "#1a2a4a", lineHeight: 1.8, margin: 0, fontWeight: 600, textAlign: "center", position: "relative" }}>
-              납세자 구분이 주민등록번호이면{" "}
-              <span style={{ color: "#1565c0", fontWeight: 800 }}>주민등록번호</span>를<br />
-              사업자등록번호이면{" "}
-              <span style={{ color: "#1565c0", fontWeight: 800 }}>사업자등록번호</span>를<br />
-              선택하여 주십시오.
+            <p style={{ fontSize: fs(fz(36, 30)), color: "#1a2a4a", lineHeight: fz(1.8, 1.6), margin: 0, fontWeight: 600, textAlign: "center", position: "relative" }}>
+              {rich(t("public.taxpayer.desc"), { blue: { color: "#1565c0", fontWeight: 800 } })}
             </p>
 
             {/* Two choice buttons */}
@@ -2376,22 +2593,22 @@ export default function PublicPage() {
                 onMouseLeave={e => (e.currentTarget.style.transform = "scale(1)")}
                 style={{
                   flex: 1, background: "rgba(255,255,255,0.92)", border: "2.5px solid #888",
-                  borderRadius: 20, padding: "36px 20px", fontSize: "42px", fontWeight: 900,
+                  borderRadius: 20, padding: "36px 20px", fontSize: fs(42), fontWeight: 900,
                   color: "#1a2a4a", cursor: "pointer", transition: "transform 0.08s",
                   boxShadow: "0 4px 14px rgba(0,0,0,0.14)",
                 }}
               >
-                주민등록번호
+                {t("public.taxpayer.residentNo")}
               </button>
               <button
                 disabled
                 style={{
                   flex: 1, background: "rgba(200,200,200,0.6)", border: "2.5px solid #bbb",
-                  borderRadius: 20, padding: "36px 20px", fontSize: "42px", fontWeight: 900,
+                  borderRadius: 20, padding: "36px 20px", fontSize: fs(42), fontWeight: 900,
                   color: "#999", cursor: "not-allowed", opacity: 0.45, boxShadow: "none",
                 }}
               >
-                사업자등록번호
+                {t("public.taxpayer.bizNo")}
               </button>
             </div>
           </div>
@@ -2399,15 +2616,15 @@ export default function PublicPage() {
           {/* Bottom bar */}
           <div style={{ padding: "10px 40px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 12 }}>
-              <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "22px" }}>🏠</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+                <span style={{ fontSize: fs(22) }}>🏠</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("resident-id")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("resident-id")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈국세증명 → {selectedDoc.name.replace(/\n/g, "")}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
           </div>
@@ -2418,21 +2635,9 @@ export default function PublicPage() {
 
   // ── TAX ITEM ──────────────────────────────────────────────
   if (step === "tax-item" && selectedDoc) {
-    const TAX_ITEMS_ALL = [
-      "전체", "종합소득세", "이자소득세",
-      "배당소득세", "사업소득세", "근로소득세(갑)",
-      "근로소득세(을)", "기타소득세", "연금소득세",
-      "근로장려금", "자녀장려금", "퇴직소득세",
-      "양도소득세", "산림소득세", "법인세",
-      "부가가치세", "개별소비세", "주세",
-      "인지세", "증권거래세", "교육세",
-      "농어촌특별세", "종합부동산세", "상속세",
-      "증여세", "원천징수세액", "가산세",
-      "원천세", "특별소비세", "납부지연가산세",
-    ];
     const TOTAL_PAGES = 5;
     const ITEMS_PER_PAGE = 15;
-    const pageItems = TAX_ITEMS_ALL.slice(taxPage * ITEMS_PER_PAGE, (taxPage + 1) * ITEMS_PER_PAGE);
+    const pageItems = TAX_ITEM_IDS.slice(taxPage * ITEMS_PER_PAGE, (taxPage + 1) * ITEMS_PER_PAGE);
 
     return (
       <PubPage>
@@ -2440,8 +2645,8 @@ export default function PublicPage() {
 
           {/* Header */}
           <div style={{ padding: "16px 40px 12px", display: "flex", justifyContent: "center" }}>
-            <p style={{ fontSize: "28px", fontWeight: 800, color: "#1a3a6a", margin: 0 }}>
-              발급을 원하는 세목을 선택하여 주십시오.
+            <p style={{ fontSize: fs(28), fontWeight: 800, color: "#1a3a6a", margin: 0 }}>
+              {t("public.taxItem.title")}
             </p>
           </div>
 
@@ -2464,7 +2669,7 @@ export default function PublicPage() {
                       background: "rgba(255,255,255,0.92)",
                       border: "1.5px solid #aaa",
                       borderRadius: 12,
-                      fontSize: "22px",
+                      fontSize: fs(fz(22, 20)),
                       fontWeight: 700,
                       color: "#1a1a1a",
                       cursor: "pointer",
@@ -2474,9 +2679,11 @@ export default function PublicPage() {
                       alignItems: "center",
                       justifyContent: "center",
                       padding: "0 10px",
+                      minWidth: 0,
+                      lineHeight: 1.2,
                     }}
                   >
-                    {item}
+                    {tx(`public.taxItem.items.${item}`)}
                   </button>
                 );
               })}
@@ -2488,16 +2695,16 @@ export default function PublicPage() {
                 onClick={() => setTaxPage(p => Math.max(0, p - 1))}
                 style={{ width: 54, height: 54, borderRadius: 14, background: "rgba(255,255,255,0.88)", border: "1.5px solid #aaa", cursor: taxPage > 0 ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", opacity: taxPage > 0 ? 1 : 0.4 }}
               >
-                <span style={{ fontSize: "28px", color: "#1a3a6a" }}>▲</span>
+                <span style={{ fontSize: fs(28), color: "#1a3a6a" }}>▲</span>
               </button>
-              <span style={{ fontSize: "20px", fontWeight: 700, color: "#1a3a6a" }}>
+              <span style={{ fontSize: fs(20), fontWeight: 700, color: "#1a3a6a" }}>
                 {taxPage + 1}/{TOTAL_PAGES}
               </span>
               <button
                 onClick={() => setTaxPage(p => Math.min(TOTAL_PAGES - 1, p + 1))}
                 style={{ width: 54, height: 54, borderRadius: 14, background: "rgba(255,255,255,0.88)", border: "1.5px solid #aaa", cursor: taxPage < TOTAL_PAGES - 1 ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", opacity: taxPage < TOTAL_PAGES - 1 ? 1 : 0.4 }}
               >
-                <span style={{ fontSize: "28px", color: "#1a3a6a" }}>▼</span>
+                <span style={{ fontSize: fs(28), color: "#1a3a6a" }}>▼</span>
               </button>
             </div>
           </div>
@@ -2505,15 +2712,15 @@ export default function PublicPage() {
           {/* Bottom bar */}
           <div style={{ padding: "10px 40px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 12 }}>
-              <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "22px" }}>🏠</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+                <span style={{ fontSize: fs(22) }}>🏠</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("taxpayer-type")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("taxpayer-type")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈국세증명 → {selectedDoc.name.replace(/\n/g, "")}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
           </div>
@@ -2530,9 +2737,9 @@ export default function PublicPage() {
 
         <div className="flex-1 p-4 overflow-y-auto">
           <div className="bg-white rounded-xl p-4 mb-4 shadow-sm">
-            <p className="text-gray-500 text-sm">{selectedDoc?.name}</p>
-            <p className="text-gray-800 font-bold" style={{ fontSize: "18px" }}>
-              본인 인증 방법을 선택하세요
+            <p className="text-gray-500" style={{ fontSize: fs(14) }}>{selectedDoc ? docName(selectedDoc) : ""}</p>
+            <p className="text-gray-800 font-bold" style={{ fontSize: fs(18) }}>
+              {t("public.auth.title")}
             </p>
           </div>
 
@@ -2550,19 +2757,18 @@ export default function PublicPage() {
                   border: "1px solid #222",
                 }}
               >
-                <span style={{ fontSize: "40px" }}>{opt.emoji}</span>
+                <span style={{ fontSize: fs(40) }}>{opt.emoji}</span>
                 <div className="text-left">
-                  <p className="text-white font-bold" style={{ fontSize: "18px" }}>{opt.label}</p>
-                  <p className="text-gray-300 mt-0.5" style={{ fontSize: "13px" }}>{opt.desc}</p>
+                  <p className="text-white font-bold" style={{ fontSize: fs(18) }}>{t(`public.auth.methods.${opt.id}`)}</p>
+                  <p className="text-gray-300 mt-0.5" style={{ fontSize: fs(13) }}>{t(opt.descKey)}</p>
                 </div>
               </button>
             ))}
           </div>
 
           <div className="bg-yellow-50 border-2 border-yellow-300 rounded-xl p-4 mt-4">
-            <p className="text-yellow-800" style={{ fontSize: "14px", lineHeight: "1.6" }}>
-              ⚠️ 본인이 직접 신청하는 경우에만 발급이 가능합니다.<br />
-              타인의 서류를 무단 발급하는 것은 불법입니다.
+            <p className="text-yellow-800" style={{ fontSize: fs(14), lineHeight: "1.6" }}>
+              {rich(t("public.auth.warning"))}
             </p>
           </div>
         </div>
@@ -2574,27 +2780,28 @@ export default function PublicPage() {
 
   // ── AUTH SCAN ─────────────────────────────────────────────
   if (step === "auth-scan") {
-    const authLabel = AUTH_OPTIONS.find((a) => a.id === authMethod)?.label ?? "신분증";
+    const authOption = AUTH_OPTIONS.find((a) => a.id === authMethod);
+    const authLabel = authOption ? t(`public.auth.methods.${authOption.id}`) : t("public.auth.fallbackId");
     return (
       <PubPage>
         <SkyHeader onBack={() => setStep("auth-select")} />
 
         <div className="flex-1 flex flex-col items-center justify-center gap-4 p-4">
           <div className="bg-white rounded-2xl p-6 w-full shadow-md text-center">
-            <p className="text-gray-500 mb-1" style={{ fontSize: "15px" }}>본인 인증 — {authLabel}</p>
-            <p className="text-gray-900 font-bold" style={{ fontSize: "22px" }}>
-              카드를 스캐너에 올려놓으세요
+            <p className="text-gray-500 mb-1" style={{ fontSize: fs(15) }}>{t("public.auth.scanHeader", { method: authLabel })}</p>
+            <p className="text-gray-900 font-bold" style={{ fontSize: fs(22) }}>
+              {t("public.auth.scanTitle")}
             </p>
           </div>
 
           <div className="bg-white border-4 border-dashed border-gray-400 rounded-2xl p-10 w-full text-center shadow-inner">
-            <span style={{ fontSize: "80px" }}>
+            <span style={{ fontSize: fsd(80) }}>
               {authMethod === "license" ? "🚗" : authMethod === "health-card" ? "🏥" : "🪪"}
             </span>
-            <p className="text-gray-600 mt-4 font-semibold" style={{ fontSize: "16px" }}>
-              ↑ 이곳에 카드를 올려놓으세요
+            <p className="text-gray-600 mt-4 font-semibold" style={{ fontSize: fs(16) }}>
+              {t("public.auth.placeHere")}
             </p>
-            <p className="text-gray-400 mt-1" style={{ fontSize: "13px" }}>사진이 위로 향하게 반듯하게 놓으세요</p>
+            <p className="text-gray-400 mt-1" style={{ fontSize: fs(13) }}>{t("public.auth.faceUp")}</p>
           </div>
 
           <button
@@ -2602,14 +2809,14 @@ export default function PublicPage() {
             className="w-full rounded-2xl py-6 shadow-xl active:scale-95 transition-all text-white font-bold"
             style={{
               background: "linear-gradient(180deg, #5a5a5a 0%, #383838 100%)",
-              fontSize: "20px",
+              fontSize: fs(20),
             }}
           >
-            카드 인식 완료 (시뮬레이션)
+            {t("public.auth.scanDone")}
           </button>
         </div>
 
-        <GreenBar navigate={navigate} />
+        <GreenBar />
       </PubPage>
     );
   }
@@ -2622,11 +2829,11 @@ export default function PublicPage() {
 
         <div className="flex-1 flex flex-col p-3 gap-2">
           <div className="bg-white rounded-xl p-3 shadow-sm text-center">
-            <p className="text-gray-500 text-sm mb-1">공인(금융)인증서 인증</p>
-            <p className="text-gray-900 font-bold" style={{ fontSize: "20px" }}>
-              인증서 비밀번호를 입력하세요
+            <p className="text-gray-500 mb-1" style={{ fontSize: fs(14) }}>{t("public.auth.pinHeader")}</p>
+            <p className="text-gray-900 font-bold" style={{ fontSize: fs(20) }}>
+              {t("public.auth.pinTitle")}
             </p>
-            <p className="text-gray-400 text-sm mt-1">6자리 비밀번호</p>
+            <p className="text-gray-400 mt-1" style={{ fontSize: fs(14) }}>{t("public.auth.pinHint")}</p>
           </div>
 
           <div className="flex justify-center gap-4">
@@ -2646,15 +2853,15 @@ export default function PublicPage() {
               <button
                 onClick={() => setStep("options")}
                 className="absolute left-full bottom-0 ml-6 w-72 rounded-xl py-6 shadow-xl active:scale-95 transition-all text-white font-bold"
-                style={{ background: "linear-gradient(180deg, #5a5a5a 0%, #383838 100%)", fontSize: "20px" }}
+                style={{ background: "linear-gradient(180deg, #5a5a5a 0%, #383838 100%)", fontSize: fs(20) }}
               >
-                인증 완료
+                {t("public.auth.pinDone")}
               </button>
             )}
           </div>
         </div>
 
-        <GreenBar navigate={navigate} />
+        <GreenBar />
       </PubPage>
     );
   }
@@ -2663,28 +2870,18 @@ export default function PublicPage() {
   if (step === "options" && selectedDoc) {
     const prevStep = selectedCategory?.id === "resident" ? "notice" : authMethod === "certificate" ? "auth-pin" : "auth-scan";
 
-    const PURPOSES = ["법원(등기소)", "교육기관", "공공기관", "금융기관", "개인확인"];
+    // 항목 이름: "번호. 이름" (3번만 두 줄로 나눈 별도 문구를 쓴다)
+    const rowLabel = (id: string) =>
+      `${id}. ${id === "3" ? t("public.options.row3Label") : tx(`public.options.rows.r${id}`)}`;
+    const choiceLabel = (c: OptChoice) => t(`public.options.choices.${c}`);
 
-    type OptRow = { id: string; label: string; sub?: string; choices?: string[] };
-    const OPT_ROWS: OptRow[] = [
-      { id: "1", label: "1. 개인 인적 사항 변경 내용" },
-      { id: "2", label: "2. 과거의 주소 변동 사항", choices: ["전체포함", "직접입력", "최근5년", "미포함"] },
-      { id: "3", label: "3. 과거의 주소 변동 사항 중\n   세대주의 성명과 세대주와의 관계", sub: "□포함 선택 가능 자: 성년인 본인, 미성년자의 세대주" },
-      { id: "4", label: "4. 주민등록번호 뒷자리" },
-      { id: "5", label: "5. 세대주의 성명과 세대주와의 관계", sub: "□포함 선택 가능 자: 성년인 본인, 미성년자의 세대주" },
-      { id: "6", label: "6. 발생일 / 신고일" },
-      { id: "7", label: "7. 변동 사유" },
-      { id: "8", label: "8. 병역 사항", choices: ["기본(입영/전역일자)", "전체", "미포함"] },
-      { id: "9", label: "9. 국내거소신고번호 / 외국인등록번호" },
-    ];
-
-    const getVal = (id: string) => optionIncludes[id] ?? "미포함";
-    const setVal = (id: string, val: string) =>
+    const getVal = (id: string): OptChoice => optionIncludes[id] ?? "exclude";
+    const setVal = (id: string, val: OptChoice) =>
       setOptionIncludes(prev => ({ ...prev, [id]: val }));
     const setAll = (include: boolean) => {
-      const all: Record<string, string> = {};
+      const all: Record<string, OptChoice> = {};
       OPT_ROWS.forEach(r => {
-        all[r.id] = include ? (r.choices ? r.choices[0] : "포함") : "미포함";
+        all[r.id] = include ? (r.choices ? r.choices[0] : "include") : "exclude";
       });
       setOptionIncludes(all);
     };
@@ -2693,13 +2890,13 @@ export default function PublicPage() {
       display: "flex", alignItems: "center", gap: 3,
       border: "1.5px solid #888", borderRadius: 5,
       padding: "3px 8px", cursor: "pointer", flexShrink: 0,
-      fontSize: "13px", fontWeight: 600, whiteSpace: "nowrap" as const,
+      fontSize: fs(13), fontWeight: 600, whiteSpace: "nowrap" as const,
     };
-    const Radio = ({ id, val, label }: { id: string; val: string; label: string }) => {
+    const Radio = ({ id, val }: { id: string; val: OptChoice }) => {
       const active = getVal(id) === val;
       return (
         <button onClick={() => setVal(id, val)} style={{ ...btnBase, background: active ? "#d8d0c0" : "#ececec", color: active ? "#1a1a1a" : "#444", fontWeight: active ? 800 : 600 }}>
-          <span style={{ fontSize: "9px", marginRight: 2 }}>{active ? "●" : "○"}</span>{label}
+          <span style={{ fontSize: fs(9), marginRight: 2 }}>{active ? "●" : "○"}</span>{choiceLabel(val)}
         </button>
       );
     };
@@ -2710,24 +2907,25 @@ export default function PublicPage() {
 
           {/* Blue header bar */}
           <div style={{ background: "linear-gradient(180deg, #b8d8f0 0%, #d0e8f8 100%)", padding: "12px 24px", borderBottom: "2px solid #90b8d8" }}>
-            <p style={{ fontSize: "17px", fontWeight: 700, color: "#1a2a4a", margin: 0, textAlign: "center" }}>
-              개인정보 보호를 위해 아래의 초본 사항 중 필요한 사항을 선택하신 후 확인 버튼을 누르십시오.
+            <p style={{ fontSize: fs(17), fontWeight: 700, color: "#1a2a4a", margin: 0, textAlign: "center" }}>
+              {t("public.options.header")}
             </p>
           </div>
 
           {/* Content */}
-          <div style={{ flex: 1, margin: "6px 14px 6px", background: "rgba(255,255,255,0.86)", borderRadius: 12, display: "flex", overflow: "hidden" }}>
+          <div style={{ flex: 1, margin: "6px 14px 6px", background: "rgba(255,255,255,0.86)", borderRadius: 12, display: "flex", overflowY: "auto" }}>
 
             {/* Left: purpose buttons */}
             <div style={{ width: 148, display: "flex", flexDirection: "column", gap: 6, padding: "10px 8px 10px 10px", borderRight: "1px solid #ccc" }}>
-              {PURPOSES.map(p => (
+              {OPTION_PURPOSE_IDS.map(p => (
                 <button key={p} onClick={() => setPurpose(p === purpose ? "" : p)} style={{
                   flex: 1, background: purpose === p ? "#d8e8d8" : "#f4f4f4",
                   border: "1.5px solid #999", borderRadius: 8,
-                  fontSize: "15px", fontWeight: purpose === p ? 800 : 600,
+                  fontSize: fs(15), fontWeight: purpose === p ? 800 : 600,
                   cursor: "pointer", color: "#1a1a1a",
+                  minWidth: 0, overflowWrap: "anywhere",
                 }}>
-                  {p}
+                  {tx(`public.options.purposes.${p}`)}
                 </button>
               ))}
             </div>
@@ -2735,7 +2933,7 @@ export default function PublicPage() {
             {/* Green arrow divider */}
             <div style={{ width: 22, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, background: "rgba(255,255,255,0)" }}>
               <div style={{ width: 18, height: "75%", background: "linear-gradient(180deg, #5abf5a, #2a8a2a)", borderRadius: "0 8px 8px 0", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <span style={{ color: "#fff", fontSize: "13px" }}>▶</span>
+                <span style={{ color: "#fff", fontSize: fs(13) }}>▶</span>
               </div>
             </div>
 
@@ -2744,26 +2942,26 @@ export default function PublicPage() {
 
               {/* 전체포함 / 전체미포함 */}
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, marginBottom: 6 }}>
-                <button onClick={() => setAll(true)} style={{ ...btnBase, fontSize: "14px", padding: "5px 16px", background: "#e8e8e8", fontWeight: 700 }}>전체 포함</button>
-                <button onClick={() => setAll(false)} style={{ ...btnBase, fontSize: "14px", padding: "5px 16px", background: "#e8e8e8", fontWeight: 700 }}>전체 미포함</button>
+                <button onClick={() => setAll(true)} style={{ ...btnBase, fontSize: fs(14), padding: "5px 16px", background: "#e8e8e8", fontWeight: 700 }}>{t("public.options.includeAll")}</button>
+                <button onClick={() => setAll(false)} style={{ ...btnBase, fontSize: fs(14), padding: "5px 16px", background: "#e8e8e8", fontWeight: 700 }}>{t("public.options.excludeAll")}</button>
               </div>
 
               {/* Option rows */}
               <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                 {OPT_ROWS.map((row, i) => (
                   <div key={row.id} style={{
-                    flex: row.sub ? 1.5 : 1,
+                    flex: row.hasNote ? 1.5 : 1,
                     display: "flex", alignItems: "center",
                     borderBottom: i < OPT_ROWS.length - 1 ? "1px solid #ddd" : "none",
                     gap: 8, paddingLeft: 4,
                   }}>
                     {/* Label */}
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ fontSize: "13px", fontWeight: 700, color: "#8b1a1a", margin: 0, whiteSpace: "pre-line", lineHeight: 1.35 }}>
-                        {row.label}
+                      <p style={{ fontSize: fs(13), fontWeight: 700, color: "#8b1a1a", margin: 0, whiteSpace: "pre-line", lineHeight: 1.35 }}>
+                        {rowLabel(row.id)}
                       </p>
-                      {row.sub && (
-                        <p style={{ fontSize: "11px", color: "#555", margin: "2px 0 0", fontWeight: 500 }}>{row.sub}</p>
+                      {row.hasNote && (
+                        <p style={{ fontSize: fs(11), color: "#555", margin: "2px 0 0", fontWeight: 500 }}>{t("public.options.householderNote")}</p>
                       )}
                     </div>
 
@@ -2771,47 +2969,47 @@ export default function PublicPage() {
                     <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
                       {!row.choices ? (
                         <>
-                          <Radio id={row.id} val="포함" label="포함" />
-                          <Radio id={row.id} val="미포함" label="미포함" />
+                          <Radio id={row.id} val="include" />
+                          <Radio id={row.id} val="exclude" />
                         </>
                       ) : row.id === "8" ? (
                         <>
-                          <span style={{ fontSize: "12px", fontWeight: 700, color: "#333" }}>포함(</span>
-                          <Radio id={row.id} val="기본(입영/전역일자)" label="기본(입영/전역일자)" />
-                          <span style={{ fontSize: "12px", color: "#333" }}>,</span>
-                          <Radio id={row.id} val="전체" label="전체" />
-                          <span style={{ fontSize: "12px", fontWeight: 700, color: "#333" }}>)</span>
-                          <Radio id={row.id} val="미포함" label="미포함" />
+                          <span style={{ fontSize: fs(12), fontWeight: 700, color: "#333" }}>{t("public.options.militaryOpen")}</span>
+                          <Radio id={row.id} val="basic" />
+                          <span style={{ fontSize: fs(12), color: "#333" }}>,</span>
+                          <Radio id={row.id} val="full" />
+                          <span style={{ fontSize: fs(12), fontWeight: 700, color: "#333" }}>)</span>
+                          <Radio id={row.id} val="exclude" />
                         </>
                       ) : (
-                        row.choices.map(c => <Radio key={c} id={row.id} val={c} label={c} />)
+                        row.choices.map(c => <Radio key={c} id={row.id} val={c} />)
                       )}
                     </div>
                   </div>
                 ))}
               </div>
 
-              <p style={{ fontSize: "12px", color: "#555", margin: "4px 0 0", fontWeight: 500 }}>
-                ※ 선택사항의 변동이 없을 경우 발급을 진행하여 주시기 바랍니다.
+              <p style={{ fontSize: fs(12), color: "#555", margin: "4px 0 0", fontWeight: 500 }}>
+                {t("public.options.footnote")}
               </p>
             </div>
           </div>
 
           {/* Bottom bar */}
           <div style={{ padding: "10px 36px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center", gap: 12 }}>
-            <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-              <span style={{ fontSize: "22px" }}>🏠</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+            <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+              <span style={{ fontSize: fs(22) }}>🏠</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
             </button>
-            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep(prevStep)} />
+            <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep(prevStep)} />
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈주민등록 → {selectedDoc.name}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
-            <button onClick={() => setStep("fee-exemption")} style={{ width: 70, height: 70, borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-              <span style={{ fontSize: "24px", color: "#fff" }}>✓</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "13px" }}>확인</span>
+            <button onClick={() => setStep("fee-exemption")} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+              <span style={{ fontSize: fs(24), color: "#fff" }}>✓</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(13) }}>{t("public.nav.confirm")}</span>
             </button>
           </div>
         </div>
@@ -2834,7 +3032,7 @@ export default function PublicPage() {
         transition: "background 0.15s",
       }}>
         <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: "20px 28px" }}>
-          <p style={{ fontSize: "40px", fontWeight: 900, color: selected ? "#4a2800" : "#1a2a4a", margin: 0, textAlign: "center", lineHeight: 1.45 }}>
+          <p style={{ fontSize: fs(40), fontWeight: 900, color: selected ? "#4a2800" : "#1a2a4a", margin: 0, textAlign: "center", lineHeight: 1.45 }}>
             {label}
           </p>
         </div>
@@ -2844,7 +3042,7 @@ export default function PublicPage() {
             padding: "22px", border: "none", cursor: "pointer",
             background: selected ? goldBtn : grayBtn,
             borderTop: `2px solid ${selected ? "#b89010" : "#aaa"}`,
-            fontSize: "36px", fontWeight: 900,
+            fontSize: fs(36), fontWeight: 900,
             color: selected ? "#4a2800" : "#1a2a4a",
             letterSpacing: "0.55em", transition: "filter 0.1s",
           }}
@@ -2852,7 +3050,7 @@ export default function PublicPage() {
           onMouseUp={e => (e.currentTarget.style.filter = "")}
           onMouseLeave={e => (e.currentTarget.style.filter = "")}
         >
-          선 &nbsp; 택
+          {t("public.feeExemption.select")}
         </button>
       </div>
     );
@@ -2863,33 +3061,33 @@ export default function PublicPage() {
 
           {/* Header */}
           <div style={{ padding: "22px 40px 16px", display: "flex", justifyContent: "center" }}>
-            <p style={{ fontSize: "28px", fontWeight: 800, color: "#1a3a6a", margin: 0, textAlign: "center" }}>
-              수수료 면제 대상 여부를 선택하여 주십시오.
+            <p style={{ fontSize: fs(28), fontWeight: 800, color: "#1a3a6a", margin: 0, textAlign: "center" }}>
+              {t("public.feeExemption.title")}
             </p>
           </div>
 
           {/* Two panels */}
-          <div style={{ flex: 1, display: "flex", margin: "0 48px 14px", borderRadius: 16, overflow: "hidden", border: "2px solid #aaa", boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>
-            <Panel id="exempt" label={"수수료 면제\n대상자"} selected={selectedFeeOption === "exempt"} onSelect={() => setSelectedFeeOption("exempt")} />
-            <Panel id="not-exempt" label={"수수료 면제\n대상자 아님"} selected={selectedFeeOption === "not-exempt"} onSelect={() => setSelectedFeeOption("not-exempt")} />
+          <div style={{ flex: 1, display: "flex", margin: "0 48px 14px", borderRadius: 16, overflowY: "auto", border: "2px solid #aaa", boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>
+            <Panel id="exempt" label={t("public.feeExemption.exempt")}selected={selectedFeeOption === "exempt"} onSelect={() => setSelectedFeeOption("exempt")} />
+            <Panel id="not-exempt" label={t("public.feeExemption.notExempt")}selected={selectedFeeOption === "not-exempt"} onSelect={() => setSelectedFeeOption("not-exempt")} />
           </div>
 
           {/* Bottom bar */}
           <div style={{ padding: "10px 36px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center", gap: 12 }}>
-            <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-              <span style={{ fontSize: "22px" }}>🏠</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+            <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+              <span style={{ fontSize: fs(22) }}>🏠</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
             </button>
-            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("options")} />
+            <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("options")} />
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈주민등록 → {selectedDoc.name}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
             <button
               onClick={() => selectedFeeOption && setStep("quantity")}
               style={{
-                width: 70, height: 70, borderRadius: "50%",
+                width: box(70), height: box(70), borderRadius: "50%",
                 background: selectedFeeOption ? "#3182ce" : "#7a9ab8",
                 border: selectedFeeOption ? "2px solid #1e4e8c" : "2px solid #506070",
                 display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
@@ -2898,8 +3096,8 @@ export default function PublicPage() {
                 boxShadow: selectedFeeOption ? "0 3px 8px rgba(0,0,0,0.3)" : "none",
               }}
             >
-              <span style={{ fontSize: "24px", color: "#fff" }}>✓</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "13px" }}>확인</span>
+              <span style={{ fontSize: fs(24), color: "#fff" }}>✓</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(13) }}>{t("public.nav.confirm")}</span>
             </button>
           </div>
         </div>
@@ -2909,28 +3107,7 @@ export default function PublicPage() {
 
   // ── QUANTITY ──────────────────────────────────────────────
   if (step === "quantity" && selectedDoc) {
-    const OPT_LABELS = [
-      "개인 인적 사항 변경 내용",
-      "과거의 주소 변동 사항",
-      "과거의 주소 변동 사항 중 세대주의 성명과 세대주와의 관계",
-      "주민등록번호 뒷자리",
-      "세대주의 성명과 세대주와의 관계",
-      "발생일 / 신고일",
-      "변동 사유",
-      "병역 사항",
-      "국내거소신고번호 / 외국인등록번호",
-    ];
-
-    const formatOpt = (val: string) => {
-      if (!val || val === "미포함") return "[미포함]";
-      if (val === "포함") return "[포함]";
-      if (val === "전체포함") return "[포함(전체)]";
-      if (val === "최근5년") return "[포함(최근5년)]";
-      if (val === "직접입력") return "[포함(직접입력)]";
-      return `[포함(${val})]`;
-    };
-
-    const feeLabel = selectedFeeOption === "exempt" ? "면제 대상자" : "일반 (면제 아님)";
+    const feeLabel = selectedFeeOption === "exempt" ? t("public.quantity.waiverExempt") : t("public.quantity.waiverGeneral");
 
     return (
       <PubPage>
@@ -2938,8 +3115,8 @@ export default function PublicPage() {
 
           {/* Header */}
           <div style={{ background: "linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 100%)", padding: "18px 40px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ fontSize: "28px", fontWeight: 800, color: "#1a3a6a", margin: 0, textAlign: "center" }}>
-              발급할 부수를 입력한 후 확인을 누르십시오.
+            <p style={{ fontSize: fs(28), fontWeight: 800, color: "#1a3a6a", margin: 0, textAlign: "center" }}>
+              {t("public.quantity.title")}
             </p>
           </div>
 
@@ -2947,26 +3124,26 @@ export default function PublicPage() {
           <div style={{ flex: 1, display: "flex", gap: 20, margin: "10px 24px 10px", minHeight: 0 }}>
 
             {/* Left: summary */}
-            <div style={{ flex: 1.2, background: "rgba(255,255,255,0.88)", borderRadius: 16, padding: "20px 24px", display: "flex", flexDirection: "column", gap: 4, overflow: "hidden" }}>
-              <p style={{ fontSize: "22px", fontWeight: 800, color: "#1a3a6a", margin: 0 }}>
-                신청증명서&nbsp; <span style={{ fontWeight: 700 }}>{selectedDoc.name}</span>
+            <div style={{ flex: 1.2, background: "rgba(255,255,255,0.88)", borderRadius: 16, padding: "20px 24px", display: "flex", flexDirection: "column", gap: 4, overflowY: "auto" }}>
+              <p style={{ fontSize: fs(22), fontWeight: 800, color: "#1a3a6a", margin: 0 }}>
+                {t("public.quantity.docLabel")}&nbsp; <span style={{ fontWeight: 700 }}>{flat(docName(selectedDoc))}</span>
               </p>
-              <p style={{ fontSize: "22px", fontWeight: 800, color: "#1a3a6a", margin: 0 }}>
-                교부대상자&nbsp; <span style={{ fontWeight: 700 }}>홍**</span>
+              <p style={{ fontSize: fs(22), fontWeight: 800, color: "#1a3a6a", margin: 0 }}>
+                {t("public.quantity.recipientLabel")}&nbsp; <span style={{ fontWeight: 700 }}>{t("public.sample.maskedName")}</span>
               </p>
-              <p style={{ fontSize: "22px", fontWeight: 800, color: "#1a3a6a", margin: 0 }}>
-                수수료면제&nbsp; <span style={{ fontWeight: 700 }}>{feeLabel}</span>
+              <p style={{ fontSize: fs(22), fontWeight: 800, color: "#1a3a6a", margin: 0 }}>
+                {t("public.quantity.waiverLabel")}&nbsp; <span style={{ fontWeight: 700 }}>{feeLabel}</span>
               </p>
               {selectedCategory?.id !== "family-reg" && (
                 <>
-                  <p style={{ fontSize: "20px", fontWeight: 800, color: "#1a3a6a", margin: "10px 0 4px" }}>선택항목</p>
-                  <div style={{ flex: 1, overflow: "hidden" }}>
-                    {OPT_LABELS.map((label, i) => {
-                      const val = optionIncludes[String(i + 1)] ?? "미포함";
-                      const tag = formatOpt(val);
+                  <p style={{ fontSize: fs(20), fontWeight: 800, color: "#1a3a6a", margin: "10px 0 4px" }}>{t("public.quantity.selectedItems")}</p>
+                  <div style={{ flex: 1, overflowY: "auto" }}>
+                    {OPT_ROWS.map((row, i) => {
+                      const val: OptChoice = optionIncludes[row.id] ?? "exclude";
+                      const tag = t(`public.quantity.tags.${val}`);
                       return (
-                        <p key={i} style={{ fontSize: "16px", color: "#1a1a1a", margin: "3px 0", lineHeight: 1.5 }}>
-                          {i + 1}.&nbsp;<span style={{ color: "#1a3a6a", fontWeight: 700 }}>{tag}</span>&nbsp;{label}
+                        <p key={row.id} style={{ fontSize: fs(fz(16, 15)), color: "#1a1a1a", margin: "3px 0", lineHeight: fz(1.5, 1.3) }}>
+                          {i + 1}.&nbsp;<span style={{ color: "#1a3a6a", fontWeight: 700 }}>{tag}</span>&nbsp;{tx(`public.options.rows.r${row.id}`)}
                         </p>
                       );
                     })}
@@ -2979,9 +3156,12 @@ export default function PublicPage() {
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 10 }}>
               {/* Quantity display */}
               <div style={{ background: "rgba(255,255,255,0.9)", border: "2.5px solid #4a90d9", borderRadius: 12, padding: "14px 28px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span style={{ fontSize: "24px", fontWeight: 700, color: "#1a3a6a" }}>발급부수</span>
-                <span style={{ fontSize: "52px", fontWeight: 900, color: "#1a3a6a" }}>{quantity}</span>
-                <span style={{ fontSize: "24px", fontWeight: 700, color: "#1a3a6a" }}>부</span>
+                {/* "발급부수 {n} 부"처럼 한 문장으로 번역하고 {n} 자리에 큰 숫자를 넣는다 (영어는 단위 없이 "Copies {n}") */}
+                {slots(
+                  t("public.quantity.copiesLine"),
+                  { n: <span style={{ fontSize: fsd(52), fontWeight: 900, color: "#1a3a6a" }}>{quantity}</span> },
+                  (label) => <span style={{ fontSize: fs(24), fontWeight: 700, color: "#1a3a6a" }}>{label}</span>,
+                )}
               </div>
 
               {/* Dots */}
@@ -2991,8 +3171,8 @@ export default function PublicPage() {
                 ))}
               </div>
 
-              <p style={{ fontSize: "16px", color: "#1a3a6a", textAlign: "center", margin: 0, fontWeight: 600 }}>
-                최대 9부까지 선택 가능합니다.
+              <p style={{ fontSize: fs(16), color: "#1a3a6a", textAlign: "center", margin: 0, fontWeight: 600 }}>
+                {t("public.quantity.max9")}
               </p>
 
               {/* 1–9 numpad */}
@@ -3003,7 +3183,7 @@ export default function PublicPage() {
                     onClick={() => setQuantity(n)}
                     style={{
                       borderRadius: 18,
-                      fontSize: "42px",
+                      fontSize: fs(42),
                       fontWeight: 700,
                       background: quantity === n
                         ? "linear-gradient(180deg, #b8d4f0 0%, #8ab0e0 100%)"
@@ -3031,22 +3211,22 @@ export default function PublicPage() {
 
           {/* Bottom bar */}
           <div style={{ padding: "10px 36px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center", gap: 12 }}>
-            <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-              <span style={{ fontSize: "22px" }}>🏠</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+            <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+              <span style={{ fontSize: fs(22) }}>🏠</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
             </button>
-            <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("fee-exemption")} />
+            <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("fee-exemption")} />
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈주민등록 → {selectedDoc.name}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
             <button
               onClick={() => setStep(selectedDoc.fee === 0 ? "complete" : "payment")}
-              style={{ width: 70, height: 70, borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
+              style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#3182ce", border: "2px solid #1e4e8c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
             >
-              <span style={{ fontSize: "24px", color: "#fff" }}>✓</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "13px" }}>확인</span>
+              <span style={{ fontSize: fs(24), color: "#fff" }}>✓</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(13) }}>{t("public.nav.confirm")}</span>
             </button>
           </div>
         </div>
@@ -3062,8 +3242,8 @@ export default function PublicPage() {
 
           {/* Blue header */}
           <div style={{ background: "linear-gradient(180deg, #1565c0 0%, #1976d2 100%)", padding: "22px 48px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ color: "#fff", fontSize: "30px", fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
-              결제 수단을 선택하여 주십시오.
+            <p style={{ color: "#fff", fontSize: fs(30), fontWeight: 800, margin: 0, textAlign: "center", textShadow: "0 1px 3px rgba(0,0,0,0.3)" }}>
+              {t("public.payment.title")}
             </p>
           </div>
 
@@ -3072,22 +3252,22 @@ export default function PublicPage() {
 
             {/* Left: 발급 내역 */}
             <div style={{ flex: 1, background: "rgba(255,255,255,0.90)", borderRadius: 20, padding: "28px 32px", display: "flex", flexDirection: "column", gap: 16, boxShadow: "0 4px 16px rgba(0,0,0,0.10)" }}>
-              <p style={{ fontSize: "24px", fontWeight: 900, color: "#1a3a6a", margin: 0, borderBottom: "2px solid #d0daea", paddingBottom: 14 }}>
-                발급 내역 확인
+              <p style={{ fontSize: fs(24), fontWeight: 900, color: "#1a3a6a", margin: 0, borderBottom: "2px solid #d0daea", paddingBottom: 14 }}>
+                {t("public.payment.summaryTitle")}
               </p>
               {[
-                { label: "서류명", value: selectedDoc.name.replace(/\n/g, " ") },
-                { label: "발급 매수", value: `${quantity}매` },
-                { label: "1매당 수수료", value: `${selectedDoc.fee.toLocaleString()}원` },
-              ].map(({ label, value }) => (
-                <div key={label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontSize: "22px", color: "#555", fontWeight: 600 }}>{label}</span>
-                  <span style={{ fontSize: "22px", color: "#1a1a1a", fontWeight: 700 }}>{value}</span>
+                { label: t("public.payment.docName"), value: docName(selectedDoc).replace(/\n/g, " ") },
+                { label: t("public.payment.sheets"), value: tn("public.payment.sheetCount", quantity) },
+                { label: t("public.payment.perSheet"), value: won(selectedDoc.fee) },
+              ].map(({ label, value }, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
+                  <span style={{ fontSize: fs(22), color: "#555", fontWeight: 600, flexShrink: 0 }}>{label}</span>
+                  <span style={{ fontSize: fs(22), color: "#1a1a1a", fontWeight: 700, minWidth: 0, textAlign: "right", overflowWrap: "anywhere" }}>{value}</span>
                 </div>
               ))}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "2px solid #d0daea", paddingTop: 16, marginTop: 4 }}>
-                <span style={{ fontSize: "26px", color: "#1a3a6a", fontWeight: 800 }}>합계 수수료</span>
-                <span style={{ fontSize: "32px", color: "#1a3a6a", fontWeight: 900 }}>{totalFee.toLocaleString()}원</span>
+                <span style={{ fontSize: fs(26), color: "#1a3a6a", fontWeight: 800 }}>{t("public.payment.total")}</span>
+                <span style={{ fontSize: fs(32), color: "#1a3a6a", fontWeight: 900 }}>{won(totalFee)}</span>
               </div>
             </div>
 
@@ -3100,8 +3280,8 @@ export default function PublicPage() {
                 onMouseLeave={e => (e.currentTarget.style.transform = "scale(1)")}
                 style={{ flex: 1, background: "linear-gradient(180deg, #1565c0 0%, #0d47a1 100%)", borderRadius: 24, border: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, cursor: "pointer", boxShadow: "0 6px 24px rgba(0,0,0,0.20)", transition: "transform 0.08s" }}
               >
-                <span style={{ fontSize: "64px" }}>💳</span>
-                <span style={{ fontSize: "32px", fontWeight: 900, color: "#fff" }}>카드 결제</span>
+                <span style={{ fontSize: fsd(64) }}>💳</span>
+                <span style={{ fontSize: fs(32), fontWeight: 900, color: "#fff" }}>{t("public.payment.card")}</span>
               </button>
               <button
                 onClick={() => setStep("complete")}
@@ -3110,8 +3290,8 @@ export default function PublicPage() {
                 onMouseLeave={e => (e.currentTarget.style.transform = "scale(1)")}
                 style={{ flex: 1, background: "linear-gradient(180deg, #2e7d32 0%, #1b5e20 100%)", borderRadius: 24, border: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, cursor: "pointer", boxShadow: "0 6px 24px rgba(0,0,0,0.20)", transition: "transform 0.08s" }}
               >
-                <span style={{ fontSize: "64px" }}>💵</span>
-                <span style={{ fontSize: "32px", fontWeight: 900, color: "#fff" }}>현금 결제</span>
+                <span style={{ fontSize: fsd(64) }}>💵</span>
+                <span style={{ fontSize: fs(32), fontWeight: 900, color: "#fff" }}>{t("public.payment.cash")}</span>
               </button>
             </div>
           </div>
@@ -3119,18 +3299,18 @@ export default function PublicPage() {
           {/* Bottom bar */}
           <div style={{ padding: "10px 40px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", gap: 12 }}>
-              <button onClick={reset} style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
-                <span style={{ fontSize: "22px" }}>🏠</span>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+              <button onClick={reset} style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+                <span style={{ fontSize: fs(22) }}>🏠</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
               </button>
-              <BackButton compact boost={1280 / 1080} label="이전 화면" onClick={() => setStep("quantity")} />
+              <BackButton compact boost={1280 / 1080} label={t("public.nav.prev")} onClick={() => setStep("quantity")} />
             </div>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈{selectedCategory?.name ?? ""} → {selectedDoc.name.replace(/\n/g, "")}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
-            <div style={{ width: 70 }} />
+            <div style={{ width: box(70), flexShrink: 0 }} />
           </div>
         </div>
       </PubPage>
@@ -3166,19 +3346,14 @@ export default function PublicPage() {
                 ))}
               </svg>
 
-              <p style={{ fontSize: "54px", fontWeight: 900, color: "#1a3a6a", margin: 0, textAlign: "center", lineHeight: 1.2, position: "relative" }}>
-                증명서 발급이 완료 되었습니다.
+              <p style={{ fontSize: fsd(54), fontWeight: 900, color: "#1a3a6a", margin: 0, textAlign: "center", lineHeight: 1.2, position: "relative" }}>
+                {t("public.complete.title")}
               </p>
-              <p style={{ fontSize: "36px", fontWeight: 700, color: "#00a87a", margin: 0, textAlign: "center", position: "relative" }}>
-                배출구에서 증명서를 수령하십시오.
+              <p style={{ fontSize: fs(36), fontWeight: 700, color: "#00a87a", margin: 0, textAlign: "center", position: "relative" }}>
+                {t("public.complete.collect")}
               </p>
-              <p style={{ fontSize: "22px", color: "#333", margin: 0, textAlign: "center", lineHeight: 1.8, position: "relative" }}>
-                ※ 휴대 전화, 지갑,&nbsp;
-                <span style={{ color: "#cc1111", fontWeight: 700 }}>신용카드</span>&nbsp;
-                등의 귀중품 등을<br />
-                두고 가시는 일이 없도록&nbsp;
-                <span style={{ color: "#cc1111", fontWeight: 700 }}>주의</span>
-                하시기 바랍니다.
+              <p style={{ fontSize: fs(22), color: "#333", margin: 0, textAlign: "center", lineHeight: 1.8, position: "relative" }}>
+                {rich(t("public.complete.caution"), { red: { color: "#cc1111", fontWeight: 700 } })}
               </p>
             </div>
           </div>
@@ -3186,16 +3361,16 @@ export default function PublicPage() {
           {/* Bottom bar */}
           <div style={{ padding: "10px 36px 14px", background: "linear-gradient(180deg, #5ab55a 0%, #2d7d2d 100%)", display: "flex", alignItems: "center" }}>
             <div style={{ flex: 1, textAlign: "center" }}>
-              <p style={{ color: "#f5e642", fontSize: "15px", margin: 0, fontWeight: 600 }}>
-                〈주민등록 → {selectedDoc.name}〉
+              <p style={{ color: "#f5e642", fontSize: fs(15), margin: 0, fontWeight: 600 }}>
+                {crumb()}
               </p>
             </div>
             <button
               onClick={reset}
-              style={{ width: 70, height: 70, borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
+              style={{ width: box(70), height: box(70), borderRadius: "50%", background: "#e53e3e", border: "2px solid #9b2c2c", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}
             >
-              <span style={{ fontSize: "22px" }}>🏠</span>
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: "12px" }}>첫화면</span>
+              <span style={{ fontSize: fs(22) }}>🏠</span>
+              <span style={{ color: "#fff", fontWeight: 700, fontSize: fs(12) }}>{t("public.nav.home")}</span>
             </button>
           </div>
         </div>

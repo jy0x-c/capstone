@@ -67,7 +67,7 @@
 }
 .puzzle-title {
   margin: 0;
-  font-size: 58px;
+  font-size: calc(58px * var(--text-scale-display, 1));
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -79,7 +79,7 @@
 .puzzle-title:focus { outline: none; }
 .puzzle-desc {
   margin: 12px 0 0;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.4;
   color: var(--pz-ink-2);
@@ -87,7 +87,7 @@
 }
 .puzzle-guide {
   margin: 10px 0 0;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.35;
   color: var(--pz-teal-dark);
@@ -100,11 +100,14 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
-  line-height: 1.35;
+  /* 34px × 1.35 (보통 크기의 줄 높이) — 글자가 커져도 한 줄 높이가 같아 아래 퍼즐판이 밀리지 않는다 */
+  line-height: 45.9px;
   word-break: keep-all;
 }
+/* 맞추기 화면 제목도 같은 이유로 줄 높이를 보통 크기 값(58px × 1.2)으로 둔다 */
+.puzzle-page > .puzzle-heading .puzzle-title { line-height: 69.6px; }
 .puzzle-status svg { flex-shrink: 0; }
 .puzzle-status.is-guide { color: var(--pz-teal-dark); }
 .puzzle-status.is-good { color: #1f6b3a; }
@@ -118,7 +121,7 @@
   border-radius: 999px;
   background: var(--pz-teal);
   color: #ffffff;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   white-space: nowrap;
@@ -206,7 +209,7 @@
   gap: 18px;
 }
 .puzzle-scene-name {
-  font-size: 50px;
+  font-size: calc(50px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   word-break: keep-all;
@@ -250,17 +253,17 @@
   background: #fff1d6;
   border: 2px solid #e3a33d;
   color: #7a4a00;
-  font-size: 28px;
+  font-size: calc(28px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.3;
 }
 .puzzle-count-name {
-  font-size: 64px;
+  font-size: calc(64px * var(--text-scale-display, 1));
   font-weight: 800;
   line-height: 1.15;
 }
 .puzzle-count-desc {
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.35;
   color: var(--pz-ink-2);
@@ -344,6 +347,7 @@
   border: 3px solid #ffffff;
   background: var(--pz-amber-dark);
   color: #ffffff;
+  /* 퍼즐판 위 표시라 글자 크기 설정과 무관하게 고정한다 (커지면 칸의 그림을 더 가린다) */
   font-size: 32px;
   font-weight: 800;
   line-height: 1.2;
@@ -376,7 +380,7 @@
   gap: 12px;
   padding: 12px 24px;
   border-radius: 28px;
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   white-space: nowrap;
@@ -397,7 +401,7 @@
   box-shadow: 0 8px 18px -8px rgba(15, 118, 110, 0.6);
 }
 .puzzle-primary:active { transform: scale(0.98); background: var(--pz-teal-dark); }
-.puzzle-tool--small { font-size: 34px; padding: 12px 28px; }
+.puzzle-tool--small { font-size: calc(34px * var(--text-scale, 1)); padding: 12px 28px; }
 
 /* ── 남은 조각 ── */
 .puzzle-tray-head {
@@ -410,7 +414,7 @@
 }
 .puzzle-tray-title {
   margin: 0;
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.3;
 }
@@ -469,6 +473,7 @@
   border: 3px solid #ffffff;
   background: var(--pz-teal);
   color: #ffffff;
+  /* 조각 그림 위 표시라 글자 크기 설정과 무관하게 고정한다 (커지면 조각 그림을 더 가린다) */
   font-size: 28px;
   font-weight: 800;
   line-height: 1.2;
@@ -484,7 +489,7 @@
   border: 3px dashed #cfc6b6;
   background: #f4f1ea;
   color: var(--pz-ink-2);
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 800;
 }
 
@@ -506,7 +511,7 @@
   gap: 16px;
   margin-top: 32px;
 }
-.puzzle-actions button { min-height: 104px; font-size: 38px; }
+.puzzle-actions button { min-height: 104px; font-size: calc(38px * var(--text-scale, 1)); }
 
 /* ── 대화상자 (완성 그림 보기 · 확인) ── */
 .puzzle-dialog-backdrop {
@@ -535,14 +540,14 @@
 }
 .puzzle-dialog-title {
   margin: 0;
-  font-size: 56px;
+  font-size: calc(56px * var(--text-scale-display, 1));
   font-weight: 800;
   line-height: 1.25;
   color: var(--pz-ink);
 }
 .puzzle-dialog-desc {
   margin: 20px 0 0;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.5;
   color: var(--pz-ink-2);
@@ -558,7 +563,7 @@
   margin-top: 32px;
   grid-template-columns: 1fr;
 }
-.puzzle-dialog-actions button { min-height: 112px; padding: 12px 16px; font-size: 36px; }
+.puzzle-dialog-actions button { min-height: 112px; padding: 12px 16px; font-size: calc(36px * var(--text-scale, 1)); }
 .puzzle-preview-frame {
   box-sizing: border-box;
   width: 100%;

@@ -26,12 +26,12 @@
 
 .game-list-header {
   flex-shrink: 0;
-  padding: 40px 40px 32px;
+  padding: 40px 40px 20px; /* 아래 12px은 격자 위쪽 여백으로 옮겼다 (초점 테두리가 스크롤 영역에 잘리지 않게) */
   text-align: center;
 }
 .game-list-title {
   margin: 0;
-  font-size: 72px;
+  font-size: calc(72px * var(--text-scale-display, 1));
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -39,7 +39,7 @@
 }
 .game-list-guide {
   margin: 8px 0 0;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 600;
   line-height: 1.4;
   color: var(--gl-ink-2);
@@ -47,12 +47,15 @@
 
 /* 4칸 격자에서 타일 하나가 2칸씩 차지해 2열×3행이 된다.
    마지막 타일이 혼자 남으면 가운데(2~3번째 칸)에 같은 크기로 놓인다.
-   행 수는 페이지마다 3행으로 고정해 게임이 적은 페이지에서도 타일 크기가 같다. */
+   행 수는 페이지마다 3행으로 고정해 게임이 적은 페이지에서도 타일 크기가 같다.
+   글자를 키워 타일이 칸에 다 들어가지 않으면 격자만 세로로 스크롤되고, 제목과 페이지 버튼은 그대로 보인다. */
 .game-list-grid {
   flex: 1;
   min-height: 0;
   box-sizing: border-box;
-  padding: 0 40px 24px;
+  padding: 12px 40px 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-rows: repeat(3, 1fr);
@@ -110,7 +113,7 @@
 }
 .game-list-tile-name {
   margin-top: 20px;
-  font-size: 48px;
+  font-size: calc(48px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -119,7 +122,7 @@
 }
 .game-list-tile-desc {
   margin-top: 8px;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 600;
   line-height: 1.4;
   color: var(--gl-ink-2);
@@ -135,7 +138,7 @@
   border-radius: 999px;
   background: var(--gl-teal);
   color: #ffffff;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
 }
@@ -163,7 +166,7 @@
   border-radius: 28px;
   box-shadow: var(--gl-shadow);
   font-family: inherit;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   white-space: nowrap;
@@ -189,7 +192,7 @@
 }
 .game-list-pager-status {
   margin: 0;
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   color: var(--gl-ink);

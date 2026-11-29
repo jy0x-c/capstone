@@ -3,11 +3,33 @@ import { useEffect, useState } from "react";
 import { Home, Grid3X3 } from "lucide-react";
 import { KIOSK_PORTRAIT_W, KIOSK_PORTRAIT_H } from "../kioskDimensions";
 import ExitButton from "./ExitButton";
+import { LanguageButton, LanguageScope, useI18n } from "../i18n";
+import { TextSizeButton, fs, useTextSize } from "../settings";
+
+/** 브레인게임은 다국어 적용 대상이 아니므로 게임 경로에서는 화면 전체(공통 상단 바 포함)를 한국어로 고정한다. */
+function isGamePath(pathname: string) {
+  return pathname === "/game" || pathname.startsWith("/game/");
+}
 
 export default function PhoneFrame() {
+  const location = useLocation();
+  // 게임에서 나오면 사용자가 골랐던 언어가 다시 적용된다 (선택 언어는 Provider에 그대로 보존).
+  return (
+    <LanguageScope force={isGamePath(location.pathname) ? "ko" : null}>
+      <PhoneFrameContent />
+    </LanguageScope>
+  );
+}
+
+function PhoneFrameContent() {
   const [scale, setScale] = useState(1);
   const location = useLocation();
   const navigate = useNavigate();
+  const { t, endSession } = useI18n();
+  // 글자를 키우면 버튼이 넓어지므로, 크게 이상에서는 바의 빈 여백·간격만 조금 줄여 가능한 한 한 줄을 유지한다
+  // (글자 크기·버튼 높이는 그대로). 그래도 넘치면 오른쪽 묶음이 아랫줄로 내려간다.
+  const roomy = useTextSize().scale <= 1;
+  const barGap = roomy ? 16 : 10;
 
   const isHome = location.pathname === "/";
 
@@ -51,17 +73,21 @@ export default function PhoneFrame() {
         {!isHome && (
           <div style={{
             width: "100%",
-            height: 100,
+            minHeight: 100,
             background: "#f1f5f9", // 무난한 라이트 그레이 (어떤 테마와도 안 부딪힘)
             borderBottom: "2px solid #cbd5e1",
             display: "flex",
             alignItems: "center",
-            padding: "0 32px",
-            gap: 16, // 버튼 간격
+            // 글자를 키워 한 줄에 다 들어가지 않으면 오른쪽 설정·종료 묶음이 아랫줄(오른쪽 정렬)로 내려간다
+            flexWrap: "wrap",
+            padding: roomy ? "10px 24px" : "10px 12px",
+            columnGap: barGap, // 버튼 간격
+            rowGap: 10,
             boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
             zIndex: 99999,
             flexShrink: 0,
           }}>
+            <div style={{ display: "flex", alignItems: "center", gap: barGap }}>
             {/* 버튼 1: 3x3 전체 메뉴로 이동 */}
             <button
               onClick={() => navigate("/")}
@@ -73,8 +99,8 @@ export default function PhoneFrame() {
                 color: "#ffffff",
                 border: "none",
                 borderRadius: 16,
-                padding: "16px 28px",
-                fontSize: 24,
+                padding: roomy ? "16px 24px" : "16px 18px",
+                fontSize: fs(24),
                 fontWeight: 700,
                 cursor: "pointer",
                 boxShadow: "0 4px 6px rgba(0,0,0,0.1)",
@@ -84,12 +110,14 @@ export default function PhoneFrame() {
               onMouseLeave={(e) => e.currentTarget.style.transform = "scale(1)"}
             >
               <Grid3X3 size={28} strokeWidth={2.5} />
-              <span>전체 메뉴</span>
+              <span>{t("common.frame.allMenu")}</span>
             </button>
 
             {/* 버튼 2: 스플래시 화면으로 완전 복귀 */}
             <button
               onClick={() => {
+                // 새 사용자를 위한 초기화: 언어를 한국어로 되돌리고 시작 화면부터 다시 연다.
+                endSession();
                 window.location.href = window.location.pathname;
               }}
               style={{
@@ -100,8 +128,8 @@ export default function PhoneFrame() {
                 color: "#334155",
                 border: "2px solid #cbd5e1",
                 borderRadius: 16,
-                padding: "14px 24px", // 테두리 두께 고려하여 패딩 미세조정
-                fontSize: 24,
+                padding: roomy ? "14px 20px" : "14px 16px", // 테두리 두께 고려하여 패딩 미세조정
+                fontSize: fs(24),
                 fontWeight: 700,
                 cursor: "pointer",
                 boxShadow: "0 2px 4px rgba(0,0,0,0.02)",
@@ -117,13 +145,19 @@ export default function PhoneFrame() {
               }}
             >
               <Home size={28} strokeWidth={2.5} color="#1d4ed8" />
-              <span>처음 화면으로</span>
+              <span>{t("common.frame.restart")}</span>
             </button>
-            
-            <div style={{ flex: 1 }} />
+            </div>
 
-            {/* 우측: 프로그램 종료 (확인창을 거쳐 현재 앱 창만 닫음) */}
-            <ExitButton />
+            {/* 우측 묶음: 사용자 설정(언어·글자 크기) + 프로그램 종료 */}
+            <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: roomy ? 12 : barGap }}>
+              {/* 언어 선택 (서비스 첫 화면에 직접 선택기가 있거나 브레인게임이면 숨겨진다) */}
+              <LanguageButton placement="frame" variant="stacked" />
+              {/* 글자 크기 (서비스에 고유 글자 크기 버튼이 있으면 숨겨진다) */}
+              <TextSizeButton placement="frame" variant="stacked" />
+              {/* 프로그램 종료 (확인창을 거쳐 현재 앱 창만 닫음) */}
+              <ExitButton />
+            </div>
           </div>
         )}
 

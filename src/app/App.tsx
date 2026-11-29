@@ -2,11 +2,24 @@ import { useState, useEffect } from "react";
 import { RouterProvider } from "react-router";
 import { router } from "./routes";
 import SplashScreen from "./components/SplashScreen";
+import { LanguageProvider } from "./i18n";
+import { TextSizeProvider } from "./settings";
 
 const KIOSK_W = 1080;
 const KIOSK_H = 1920;
 
+/** 언어·글자 크기 설정은 시작 화면과 모든 서비스가 함께 쓰도록 최상위에서 관리한다. */
 export default function App() {
+  return (
+    <LanguageProvider>
+      <TextSizeProvider>
+        <AppContent />
+      </TextSizeProvider>
+    </LanguageProvider>
+  );
+}
+
+function AppContent() {
   const [showSplash, setShowSplash] = useState(true);
   const [scale, setScale] = useState(1);
 

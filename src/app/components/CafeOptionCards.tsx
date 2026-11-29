@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useLang, formatWon } from "./LanguageToggle";
+import { useI18n } from "../i18n";
 import "./CafeOptions.css";
 
 /*
@@ -173,7 +173,7 @@ export function ShotIcon({ shots }: { shots: 0 | 1 | 2 }) {
   );
 }
 
-export function SweetIcon({ kind }: { kind: null | "연유" | "스테비아" }) {
+export function SweetIcon({ kind }: { kind: null | "condensedMilk" | "stevia" }) {
   if (kind === null) {
     return (
       <IconSvg>
@@ -185,7 +185,7 @@ export function SweetIcon({ kind }: { kind: null | "연유" | "스테비아" }) 
     <IconSvg>
       <Cup cx={46} />
       <Badge>
-        {kind === "연유" ? (
+        {kind === "condensedMilk" ? (
           // 연유 한 방울
           <path
             d="M88 19 C 88 19, 101 34, 101 43 A 13 13 0 0 1 75 43 C 75 34, 88 19, 88 19 Z"
@@ -205,8 +205,8 @@ export function SweetIcon({ kind }: { kind: null | "연유" | "스테비아" }) 
   );
 }
 
-export function ToppingIcon({ kind }: { kind: null | "휘핑" | "펄" }) {
-  if (kind === "휘핑") {
+export function ToppingIcon({ kind }: { kind: null | "whip" | "pearl" }) {
+  if (kind === "whip") {
     return (
       <IconSvg>
         <Cup lid={false} bottom={110} />
@@ -218,7 +218,7 @@ export function ToppingIcon({ kind }: { kind: null | "휘핑" | "펄" }) {
       </IconSvg>
     );
   }
-  if (kind === "펄") {
+  if (kind === "pearl") {
     return (
       <IconSvg>
         <Cup
@@ -289,7 +289,7 @@ export function OptionGroup<V extends string | number | null>({
   note?: { id: string; text: string };
 }) {
   const titleId = `${name}-title`;
-  const lang = useLang();
+  const { t, won } = useI18n();
   return (
     <section className="cafe-opt-group">
       <div className="cafe-opt-head">
@@ -298,7 +298,7 @@ export function OptionGroup<V extends string | number | null>({
         {note && <p className="cafe-opt-note" id={note.id}>{note.text}</p>}
       </div>
       <div className="cafe-opt-row">
-        <div className="cafe-opt-badge" aria-hidden="true">{lang === "en" ? "Options" : "선택옵션"}</div>
+        <div className="cafe-opt-badge" aria-hidden="true">{t("cafe.options.badge")}</div>
         <div className="cafe-opt-grid" role="radiogroup" aria-labelledby={titleId} aria-describedby={note?.id}>
           {choices.map((c) => {
             const checked = c.value === selected;
@@ -321,10 +321,10 @@ export function OptionGroup<V extends string | number | null>({
                   <span className={`cafe-opt-name${c.tone ? ` cafe-opt-name--${c.tone}` : ""}`}>{c.label}</span>
                   {showPrice && (
                     <span className={`cafe-opt-price${c.price === 0 ? " cafe-opt-price--free" : ""}`}>
-                      +{formatWon(c.price, lang)}
+                      {t("cafe.options.extraPrice", { price: won(c.price) })}
                     </span>
                   )}
-                  {c.disabled && <span className="cafe-opt-blocked">{lang === "en" ? "Unavailable" : "선택 불가"}</span>}
+                  {c.disabled && <span className="cafe-opt-blocked">{t("cafe.options.unavailable")}</span>}
                 </span>
               </label>
             );

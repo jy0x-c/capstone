@@ -1,3 +1,5 @@
+import { LanguageButton, useI18n } from "../i18n";
+import { TextSizeButton } from "../settings";
 import "./SplashScreen.css";
 
 interface SplashScreenProps {
@@ -5,24 +7,30 @@ interface SplashScreenProps {
 }
 
 export default function SplashScreen({ onStart }: SplashScreenProps) {
+  const { t } = useI18n();
   return (
     <div className="splash-root">
+      {/* 언어·글자 크기 선택: 상단 제목 줄의 오른쪽 (1.35배 확대되는 splash-frame 밖에 두어 다른 화면과 같은 크기로 보인다) */}
+      <div className="splash-lang">
+        <LanguageButton />
+        <TextSizeButton />
+      </div>
       <div className="splash-frame" data-screen-label="00 Splash">
 
-        <span className="splash-eyebrow">키오스크 연습앱</span>
+        <span className="splash-eyebrow">{t("home.splash.eyebrow")}</span>
 
         <div className="splash-title-block">
           <h1 className="splash-app-title">
-            처음이라도<br />
-            괜찮아요.
+            {t("home.splash.titleLine1")}<br />
+            {t("home.splash.titleLine2")}
           </h1>
           <p className="splash-tagline">
-            실제와 똑같이, 차근차근<br />
-            키오스크 사용을 연습해 봐요.
+            {t("home.splash.taglineLine1")}<br />
+            {t("home.splash.taglineLine2")}
           </p>
         </div>
 
-        <div className="splash-hero" aria-label="kiosk illustration">
+        <div className="splash-hero" role="img" aria-label={t("home.splash.heroAlt")}>
           <span className="splash-blob b1" aria-hidden="true"></span>
           <span className="splash-blob b2" aria-hidden="true"></span>
           <span className="splash-blob b3" aria-hidden="true"></span>
@@ -35,8 +43,8 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
               <span className="splash-dot" style={{ background: "#28C840" }}></span>
               <span className="splash-pulse"></span>
             </div>
-            <h2>&nbsp;연습해 봐요</h2>
-            <span className="splash-sub">PLEASE ORDER</span>
+            <h2>&nbsp;{t("home.splash.cardTitle")}</h2>
+            <span className="splash-sub">{t("home.splash.cardSub")}</span>
 
             <div className="splash-menu">
               <div className="splash-menu-item">
@@ -46,7 +54,7 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
                     <path d="M17 10 H20 a3 3 0 0 1 0 6 H17" />
                   </svg>
                 </span>
-                카페
+                {t("home.splash.cardCafe")}
               </div>
               <div className="splash-menu-item splash-active">
                 <span className="splash-chip" style={{ background: "#1F50EE" }} aria-hidden="true">
@@ -56,7 +64,7 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
                     <path d="M10 15 H14" />
                   </svg>
                 </span>
-                은행
+                {t("home.splash.cardBank")}
               </div>
               <div className="splash-menu-item">
                 <span className="splash-chip" style={{ background: "#1F9A45" }} aria-hidden="true">
@@ -67,7 +75,7 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
                     <circle cx="15" cy="19" r="1.5" />
                   </svg>
                 </span>
-                교통수단
+                {t("home.splash.cardTransport")}
               </div>
             </div>
           </div>
@@ -75,7 +83,7 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
 
         <div className="splash-cta-area">
           <button type="button" className="splash-cta-start" onClick={onStart}>
-            시작하기
+            {t("home.splash.start")}
             <span className="splash-arrow-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24">
                 <path d="M5 12 H19 M13 6 L19 12 L13 18" />
@@ -87,7 +95,7 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
             <img
               className="splash-sponsor-logo"
               src="/jb-logo-cropped.png"
-              alt="전북특별자치도 평생교육장학진흥원"
+              alt={t("home.splash.sponsorAlt")}
             />
           </footer>
         </div>

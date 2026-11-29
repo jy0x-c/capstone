@@ -2,6 +2,11 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import BackButton from "./BackButton";
 import GameMenuButton from "./GameMenuButton";
 import GameLevelSelect from "./GameLevelSelect";
+import { fs, fsd } from "../settings";
+
+// 글자 크기 설정: 안내·진행 표시·버튼·결과 문구만 키운다.
+// 문제(그림·분류 이름·초성 글자)와 보기 단어(=답)는 게임판으로 보고 크기를 고정한다.
+// 게임판 사이·위의 한 줄 문구는 줄 높이를 보통 크기 값(px)으로 고정해, 글자가 커져도 문제·보기가 밀리지 않게 한다.
 
 type GameState = "home" | "playing" | "feedback" | "roundSuccess" | "roundFail";
 type Level = 1 | 2 | 3 | 4 | 5;
@@ -254,11 +259,11 @@ export default function ChosungGame() {
   if (gameState === "roundSuccess") {
     return (
       <div style={{ height: "100%", background: THEME.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, fontFamily: '"Pretendard", system-ui' }}>
-        <div style={{ fontSize: 102 }}>🎉</div>
-        <h1 style={{ color: THEME.ink, textAlign: "center", fontWeight: 900, fontSize: 47, margin: 0 }}>완벽해요!</h1>
+        <div style={{ fontSize: fsd(102) }}>🎉</div>
+        <h1 style={{ color: THEME.ink, textAlign: "center", fontWeight: 900, fontSize: fs(47), margin: 0, wordBreak: "keep-all", overflowWrap: "break-word" }}>완벽해요!</h1>
         <div style={{ display: "flex", gap: 12, width: "100%" }}>
-          <button onClick={() => resetRound(level)} style={{ flex: 1, height: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: 30, boxShadow: THEME.shadow }}>다음 라운드 →</button>
-          <button onClick={() => setGameState("home")} style={{ flex: 1, height: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontWeight: 700, fontSize: 30 }}>단계 선택</button>
+          <button onClick={() => resetRound(level)} style={{ flex: 1, minHeight: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: fs(30), boxShadow: THEME.shadow }}>다음 라운드 →</button>
+          <button onClick={() => setGameState("home")} style={{ flex: 1, minHeight: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontWeight: 700, fontSize: fs(30) }}>단계 선택</button>
         </div>
       </div>
     );
@@ -268,10 +273,10 @@ export default function ChosungGame() {
   if (gameState === "roundFail") {
     return (
       <div style={{ height: "100%", background: THEME.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, fontFamily: '"Pretendard", system-ui' }}>
-        <div style={{ fontSize: 102 }}>💪</div>
-        <h1 style={{ color: THEME.ink, textAlign: "center", fontWeight: 900, fontSize: 47, margin: 0 }}>다시 도전해봐요!</h1>
-        <p style={{ color: THEME.sub, textAlign: "center", fontSize: 24, margin: 0 }}>모두 맞춰야 성공이에요!</p>
-        <button onClick={() => resetRound(level)} style={{ width: "100%", height: 76, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: 27, boxShadow: THEME.shadow }}>다시 도전하기!</button>
+        <div style={{ fontSize: fsd(102) }}>💪</div>
+        <h1 style={{ color: THEME.ink, textAlign: "center", fontWeight: 900, fontSize: fs(47), margin: 0, wordBreak: "keep-all", overflowWrap: "break-word" }}>다시 도전해봐요!</h1>
+        <p style={{ color: THEME.sub, textAlign: "center", fontSize: fs(24), margin: 0 }}>모두 맞춰야 성공이에요!</p>
+        <button onClick={() => resetRound(level)} style={{ width: "100%", minHeight: 76, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: fs(27), boxShadow: THEME.shadow }}>다시 도전하기!</button>
         <BackButton onClick={() => setGameState("home")} label="단계 선택으로" />
       </div>
     );
@@ -285,16 +290,16 @@ export default function ChosungGame() {
       <div style={{ padding: "24px 40px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <GameMenuButton />
-          <div style={{ height: 57, padding: "0 28px", borderRadius: 99, display: "flex", alignItems: "center", gap: 6, background: THEME.chipBg, fontSize: 19, fontWeight: 600, color: THEME.accent }}>
+          <div style={{ height: 57, padding: "0 28px", borderRadius: 99, display: "flex", alignItems: "center", gap: 6, background: THEME.chipBg, fontSize: fs(19), fontWeight: 600, whiteSpace: "nowrap", color: THEME.accent }}>
             <div style={{ width: 16, height: 16, borderRadius: 99, background: THEME.accent }} />
             {config.label}
           </div>
-          <div style={{ height: 57, padding: "0 28px", borderRadius: 99, display: "flex", alignItems: "center", gap: 6, background: THEME.chipBg, fontSize: 19, fontWeight: 600, color: timeLeft <= 10 ? "#ef4444" : THEME.ink }}>
+          <div style={{ height: 57, padding: "0 28px", borderRadius: 99, display: "flex", alignItems: "center", gap: 6, background: THEME.chipBg, fontSize: fs(19), fontWeight: 600, whiteSpace: "nowrap", color: timeLeft <= 10 ? "#ef4444" : THEME.ink }}>
             ⏱ {timeLeft}초
           </div>
         </div>
         <button onClick={useHint} disabled={hintUsed || gameState === "feedback"}
-          style={{ height: 57, padding: "0 28px", borderRadius: 99, border: "none", cursor: hintUsed ? "default" : "pointer", background: hintUsed ? THEME.chipBg : THEME.accent, color: hintUsed ? THEME.sub : "white", fontWeight: 700, fontSize: 21, boxShadow: hintUsed ? "none" : THEME.shadow }}>
+          style={{ height: 57, padding: "0 28px", borderRadius: 99, border: "none", cursor: hintUsed ? "default" : "pointer", background: hintUsed ? THEME.chipBg : THEME.accent, color: hintUsed ? THEME.sub : "white", fontWeight: 700, fontSize: fs(21), whiteSpace: "nowrap", boxShadow: hintUsed ? "none" : THEME.shadow }}>
           💡 {hintUsed ? "사용됨" : "힌트"}
         </button>
       </div>
@@ -306,7 +311,7 @@ export default function ChosungGame() {
 
       {/* 라운드 진행 */}
       <div style={{ margin: "8px 20px 0", display: "flex", justifyContent: "space-between" }}>
-        <span style={{ color: THEME.sub, fontSize: 18, fontWeight: 700 }}>
+        <span style={{ color: THEME.sub, fontSize: fs(18), fontWeight: 700, lineHeight: "27px" }}>
           문제: <span style={{ color: THEME.accent }}>{roundIndex + 1}</span> / {config.questionsPerRound}
         </span>
       </div>
@@ -324,7 +329,7 @@ export default function ChosungGame() {
 
         {/* 초성 */}
         <div style={{ background: `linear-gradient(135deg, ${THEME.accent}, ${THEME.accent2})`, borderRadius: 24, padding: "32px 20px", textAlign: "center", boxShadow: THEME.shadow }}>
-          <div style={{ fontSize: 18, fontWeight: 700, color: "rgba(255,255,255,0.75)", letterSpacing: "0.1em", marginBottom: 8 }}>초성을 보고 단어를 맞춰보세요!</div>
+          <div style={{ fontSize: fs(18), fontWeight: 700, color: "rgba(255,255,255,0.75)", letterSpacing: "0.1em", marginBottom: 8, lineHeight: "27px" }}>초성을 보고 단어를 맞춰보세요!</div>
           <div style={{ fontSize: 85, fontWeight: 900, color: "white", letterSpacing: "0.3em", lineHeight: 1 }}>
             {currentQ?.chosung}
           </div>
@@ -353,7 +358,7 @@ export default function ChosungGame() {
 
         {/* 피드백 */}
         {gameState === "feedback" && (
-          <div style={{ textAlign: "center", padding: "12px", borderRadius: 16, background: isCorrect ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)", color: isCorrect ? "#16a34a" : "#dc2626", fontWeight: 700, fontSize: 23 }}>
+          <div style={{ textAlign: "center", padding: "12px", borderRadius: 16, background: isCorrect ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)", color: isCorrect ? "#16a34a" : "#dc2626", fontWeight: 700, fontSize: fs(23), lineHeight: "34.5px", wordBreak: "keep-all" }}>
             {isCorrect ? `✅ 정답! ${feedbackMsg}` : `❌ 정답은 "${currentQ?.word}" 입니다. ${feedbackMsg}`}
           </div>
         )}
@@ -361,10 +366,10 @@ export default function ChosungGame() {
 
       {/* 하단 */}
       <div style={{ padding: "16px 40px 40px", display: "flex", gap: 10 }}>
-        <button onClick={goToLevelSelect} style={{ flex: 1, height: 96, borderRadius: 16, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontSize: 30, fontWeight: 700, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
+        <button onClick={goToLevelSelect} style={{ flex: 1, height: 96, borderRadius: 16, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontSize: fs(30), fontWeight: 700, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
           단계 선택
         </button>
-        <button onClick={() => resetRound(level)} style={{ flex: 1, height: 96, borderRadius: 16, border: "none", cursor: "pointer", background: THEME.ink, color: "#fff", fontSize: 30, fontWeight: 700 }}>
+        <button onClick={() => resetRound(level)} style={{ flex: 1, height: 96, borderRadius: 16, border: "none", cursor: "pointer", background: THEME.ink, color: "#fff", fontSize: fs(30), fontWeight: 700 }}>
           🔄 다시시작
         </button>
       </div>

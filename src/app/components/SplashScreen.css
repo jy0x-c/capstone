@@ -43,7 +43,7 @@
 .splash-eyebrow {
   display: inline-block;
   align-self: flex-start;
-  font-size: 26px;
+  font-size: calc(26px * var(--text-scale, 1));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--tile-blue);
@@ -63,7 +63,7 @@
 
 .splash-app-title {
   margin: 0;
-  font-size: 78px;
+  font-size: calc(78px * var(--text-scale-display, 1));
   font-weight: 900;
   letter-spacing: -0.04em;
   color: var(--ink);
@@ -73,7 +73,7 @@
 
 .splash-tagline {
   margin: 22px 0 0;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 600;
   line-height: 1.5;
   color: var(--ink-soft);
@@ -240,7 +240,7 @@
   border-radius: 42px;
   background: var(--ink);
   color: #fff;
-  font-size: 46px;
+  font-size: calc(46px * var(--text-scale, 1));
   font-weight: 900;
   letter-spacing: -0.02em;
   cursor: pointer;
@@ -275,7 +275,7 @@
   padding-top: 4px;
 }
 .splash-sponsor-label {
-  font-size: 20px;
+  font-size: calc(20px * var(--text-scale, 1));
   font-weight: 700;
   letter-spacing: 0.22em;
   color: var(--ink-mute);
@@ -285,3 +285,20 @@
   height: auto;
   opacity: .9;
 }
+/* ----- 언어 선택 버튼: 상단 '키오스크 연습앱' 줄의 오른쪽 ----- */
+.splash-root { position: relative; }
+.splash-lang {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: absolute;
+  /* 시작 화면 틀의 위쪽 여백(약 96~190px)에 둔다. 글자를 키워 앱 이름 띠가 길어져도 겹치지 않는다. */
+  top: 104px;
+  right: 94px;
+  z-index: 2;
+}
+
+/* 글자를 키우면 제목·안내 문장이 길어지므로, 가운데 장식 그림(키오스크 카드)을 줄여
+   시작 버튼을 가리지 않게 한다. 그림 속 글자는 장식이라 글자 크기 설정을 따르지 않는다. */
+html[data-text-size="large"] .splash-kiosk-card { transform: rotate(-3deg) scale(0.86); }
+html[data-text-size="xlarge"] .splash-kiosk-card { transform: rotate(-3deg) scale(0.7); }
