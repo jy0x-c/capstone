@@ -1,7 +1,6 @@
 import { Outlet, useLocation, useNavigate } from "react-router";
-import { useEffect, useState } from "react";
 import { Home, Grid3X3 } from "lucide-react";
-import { KIOSK_PORTRAIT_W, KIOSK_PORTRAIT_H } from "../kioskDimensions";
+import { KioskStage } from "../KioskStage";
 import ExitButton from "./ExitButton";
 import { LanguageButton, LanguageScope, useI18n } from "../i18n";
 import { TextSizeButton, fs, useTextSize } from "../settings";
@@ -22,7 +21,6 @@ export default function PhoneFrame() {
 }
 
 function PhoneFrameContent() {
-  const [scale, setScale] = useState(1);
   const location = useLocation();
   const navigate = useNavigate();
   const { t, endSession } = useI18n();
@@ -33,42 +31,9 @@ function PhoneFrameContent() {
 
   const isHome = location.pathname === "/";
 
-  useEffect(() => {
-    function updateScale() {
-      const isLandscape = window.innerWidth > window.innerHeight;
-      if (isLandscape) {
-        // 세로는 꽉 차게, 좌우 여백만 생기도록 높이 기준으로만 스케일
-        setScale(window.innerHeight / KIOSK_PORTRAIT_H);
-      } else {
-        setScale(Math.min(window.innerWidth / KIOSK_PORTRAIT_W, window.innerHeight / KIOSK_PORTRAIT_H));
-      }
-    }
-    updateScale();
-    window.addEventListener("resize", updateScale);
-    return () => window.removeEventListener("resize", updateScale);
-  }, []);
-
+  // 화면 맞춤(가용 영역 측정·배율)은 시작 화면과 같은 KioskStage가 맡는다.
   return (
-    <div style={{
-      width: "100vw",
-      height: "100vh",
-      background: "#1f1f24",
-      overflow: "hidden",
-      position: "relative",
-    }}>
-      <div style={{
-        width: KIOSK_PORTRAIT_W,
-        height: KIOSK_PORTRAIT_H,
-        position: "absolute",
-        top: "50%",
-        left: "50%",
-        transform: `translate(-50%, -50%) scale(${scale})`,
-        transformOrigin: "center center",
-        overflow: "hidden",
-        display: "flex",
-        flexDirection: "column",
-        backgroundColor: "#ffffff",
-      }}>
+    <KioskStage style={{ display: "flex", flexDirection: "column", backgroundColor: "#ffffff" }}>
         {/* 모든 키오스크 화면에서 항상 보이는 시스템 상단 바 (겹침 방지, 중립 테마) */}
         {!isHome && (
           <div style={{
@@ -165,8 +130,7 @@ function PhoneFrameContent() {
         <div style={{ flex: 1, position: "relative", overflow: "hidden", width: "100%", backgroundColor: "#ffffff" }}>
           <Outlet />
         </div>
-      </div>
-    </div>
+    </KioskStage>
   );
 }
 

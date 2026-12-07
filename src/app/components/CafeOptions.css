@@ -44,7 +44,7 @@
   font-weight: 600;
   line-height: 1.4;
   color: #3d3d3d;
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 /* 일본어·중국어는 띄어쓰기가 없어 keep-all이면 줄이 바뀌지 않는다 */
 .cafe-opt-note:lang(ja),

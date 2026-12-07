@@ -509,15 +509,18 @@ function OptionsScreen({ item, onCancel, onConfirm }: {
   const [toppings, setToppings] = useState<string[]>([]);
   const [sideId, setSideId] = useState(SET_SIDES[0].id);
   const [drinkId, setDrinkId] = useState(SET_DRINKS[0].id);
-  const [qty, setQty] = useState(1);
+  // 수량은 여기서 묻지 않는다. 항상 1개로 담고, 개수는 장바구니의 ＋/－ 로 바꾼다.
+  const qty = 1;
+  // '담기'를 빠르게 두 번 눌러도 한 번만 담기게 한다
+  const confirmedRef = useRef(false);
   // 같은 토스트 목록에 넣고 그려야 소스 개수 제한 안내가 실제로 보인다
   const { toasts, push: toast } = useToast();
 
   const steps = useMemo(() => {
-    if (!isBurger) return ["qty"];
+    // 옵션이 없는 메뉴는 이 화면을 거치지 않고 메뉴판에서 바로 담긴다 (LotteriaPage의 handlePickMenu)
+    if (!isBurger) return [];
     const base = ["setType", "patty", "sauce", "topping"];
     if (setType === "set") base.push("side", "drink");
-    base.push("qty");
     return base;
   }, [isBurger, setType]);
 
@@ -553,6 +556,8 @@ function OptionsScreen({ item, onCancel, onConfirm }: {
   function goNext() {
     if (!canNext || !item) return;
     if (step + 1 >= total) {
+      if (confirmedRef.current) return;
+      confirmedRef.current = true;
       onConfirm({
         id: `${item.id}-${Date.now()}`,
         item,
@@ -571,9 +576,9 @@ function OptionsScreen({ item, onCancel, onConfirm }: {
     setStep(step - 1);
   }
 
-  if (!item) return null;
+  // 고를 옵션이 없는 메뉴가 이 화면으로 들어와도 빈 단계 화면을 그리지 않는다
+  if (!item || total === 0) return null;
   const itemName = tx(`fastfood.items.${item.id}.name`);
-  const qtyUnit = t("fastfood.options.qty.unit");
 
   return (
     <div className="scr scr-options">
@@ -717,19 +722,6 @@ function OptionsScreen({ item, onCancel, onConfirm }: {
             );
           })()}
 
-          {cur === "qty" && (
-            <div className="step-pad step-pad-center">
-              <header className="step-head">
-                <h2>{t("fastfood.options.qty.title")}</h2>
-                <p>{t("fastfood.options.qty.desc")}</p>
-              </header>
-              <div className="opt-qty">
-                <button className="opt-qty-btn" onClick={() => setQty(Math.max(1, qty - 1))} disabled={qty <= 1}>－</button>
-                <div className="opt-qty-num">{qty}{qtyUnit && <span>{qtyUnit}</span>}</div>
-                <button className="opt-qty-btn" onClick={() => setQty(Math.min(20, qty + 1))}>＋</button>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
@@ -853,13 +845,18 @@ function PayProcessScreen({ method, total, onDone }: {
 }) {
   const { t, won } = useI18n();
   const [phase, setPhase] = useState(0);
+  // 타이머는 이 화면에 들어올 때 한 번만 건다. 완료 콜백은 ref로 읽어, 언어·글자 크기 변경 등으로
+  // 부모가 다시 그려져도(콜백이 새로 만들어져도) 결제 처리가 처음부터 다시 돌지 않는다.
+  // 이 화면을 벗어나면(이전·처음으로·전체 메뉴) 정리되어 뒤늦게 완료되지 않는다.
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
   useEffect(() => {
     const t1 = setTimeout(() => setPhase(1), 2400);
     const t2 = setTimeout(() => setPhase(2), 4200);
     const t3 = setTimeout(() => setPhase(3), 6000);
-    const t4 = setTimeout(onDone, 7400);
+    const t4 = setTimeout(() => onDoneRef.current(), 7400);
     return () => [t1, t2, t3, t4].forEach(clearTimeout);
-  }, [onDone]);
+  }, []);
 
   // 진행 단계 번호만 state로 두고, 안내 문구는 그릴 때 현재 언어로 고른다
   const phases = PAY_PHASES[method ?? "cash"];

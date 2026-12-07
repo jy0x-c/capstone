@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import CafeStartScreen, { getOrderType, type OrderType } from "./CafeStartScreen";
 import { OptionGroup, TempIcon, SizeIcon, ShotIcon, SweetIcon, ToppingIcon } from "./CafeOptionCards";
 import { useI18n } from "../i18n";
 import { useKioskNotice } from "./KioskNotice";
 import { fs, fsd } from "../settings";
+import { PracticeQrCode } from "./PracticeQrCode";
 
 // 카테고리 ID. 화면 이름은 번역 리소스 cafe.tabs.<id>
 type Tab = 'recommended' | 'coffee' | 'beverage' | 'tea' | 'food';
@@ -330,6 +331,33 @@ export default function CafePage() {
     setPopupMenu(null);
   };
 
+  // ── 결제창(QR·카드)의 결과: '닫기(취소)'와 '확인(승인)'은 서로 다른 동작이다 ──
+  //   취소: 창만 닫는다. 아래에 있던 결제수단 선택 화면으로 돌아가며, 주문 내역·금액·고른 결제수단은 그대로다.
+  //   승인: 이용자가 창 안의 확인(승인 요청) 버튼을 직접 눌렀을 때만 '결제 처리됨' 안내로 넘어간다.
+  // 창이 뜬 직후의 누름은 승인으로 치지 않는다. 앞 창(스탬프)의 버튼을 연달아 누른 것이
+  // 같은 자리에 새로 나온 확인 버튼까지 눌러 결제가 되어 버리는 일을 막는다.
+  const PAY_TAP_GUARD_MS = 600;
+  const payPopupOpenedAt = useRef(0);
+  const openPayPopup = () => {
+    payPopupOpenedAt.current = performance.now();
+    if (selectedPayment === 'card') setShowPayPopup(true);
+    else setShowQRPopup(true);
+  };
+  const cancelPayPopup = () => { setShowQRPopup(false); setShowPayPopup(false); };
+  const approvePayPopup = () => {
+    if (!showQRPopup && !showPayPopup) return;
+    if (performance.now() - payPopupOpenedAt.current < PAY_TAP_GUARD_MS) return;
+    setShowQRPopup(false); setShowPayPopup(false);
+    setShowPayConfirm(true);
+  };
+  // QR·카드 결제창이 떠 있는 동안 Esc(Android 뒤로가기 포함)는 취소(닫기)다
+  useEffect(() => {
+    if (!showQRPopup && !showPayPopup) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setShowQRPopup(false); setShowPayPopup(false); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showQRPopup, showPayPopup]);
+
   const removeFromCart = (i: number) => setCart(prev => prev.filter((_, idx) => idx !== i));
 
   const updateQty = (i: number, delta: number) =>
@@ -419,7 +447,7 @@ export default function CafePage() {
       <div style={{ flex: 1, overflowY: 'auto', background: '#eee' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
           {filteredMenus.map(menu => (
-            <button key={menu.id} onClick={() => openPopup(menu)} style={{
+            <button key={menu.id} onClick={() => openPopup(menu)} data-cafe-menu={menu.id} style={{
               background: '#fff', border: 'none', padding: '20px 14px 16px',
               display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: 'pointer',
             }}>
@@ -501,7 +529,7 @@ export default function CafePage() {
             <span>{t('cafe.cart.selectedItems')}</span>
             <strong style={{ color: BK, fontSize: fs(28) }}>{t('cafe.cart.qty', { count: totalQty })}</strong>
           </div>
-          <button onClick={goToCheckout} style={{
+          <button onClick={goToCheckout} data-cafe-checkout="" style={{
             background: '#1a1a1a', color: Y, border: 'none', borderRadius: 14,
             padding: '18px 8px', cursor: 'pointer', fontSize: fs(24), fontWeight: 700,
             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, lineHeight: 1.3,
@@ -601,7 +629,7 @@ export default function CafePage() {
             {/* 하단 버튼 */}
             <div style={{ display: 'flex', borderTop: '1px solid #ddd', flexShrink: 0 }}>
               <button onClick={() => setPopupMenu(null)} style={{ flex: 1, background: '#222', color: '#fff', fontSize: fs(39), fontWeight: 700, padding: '42px 0', border: 'none', cursor: 'pointer' }}>{t('common.cancel')}</button>
-              <button onClick={addToCart} style={{ flex: 1, background: Y, color: '#fff', fontSize: fs(39), fontWeight: 700, padding: '42px 0', border: 'none', cursor: 'pointer' }}>{t('cafe.options.addToOrder')}</button>
+              <button onClick={addToCart} data-cafe-add="" style={{ flex: 1, background: Y, color: '#fff', fontSize: fs(39), fontWeight: 700, padding: '42px 0', border: 'none', cursor: 'pointer' }}>{t('cafe.options.addToOrder')}</button>
             </div>
           </div>
         );
@@ -664,7 +692,7 @@ export default function CafePage() {
                 );
               };
               const smallTile = (key: string, mc: string, mt: string, main: string, sub: string | undefined, selected: boolean, onClick: () => void) => (
-                <button key={key} onClick={onClick} style={{
+                <button key={key} onClick={onClick} data-cafe-tile={key} style={{
                   display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 9,
                   padding: '18px 9px', border: `2px solid ${selected ? Y : '#e0e0e0'}`,
                   borderRadius: 21, background: selected ? '#fffbe6' : '#fff',
@@ -707,7 +735,7 @@ export default function CafePage() {
                         </svg>
                       )},
                     ].map(({ id, icon }) => (
-                      <button key={id} onClick={() => setSelectedPayment(id)} style={{
+                      <button key={id} onClick={() => setSelectedPayment(id)} data-cafe-tile={id} style={{
                         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12,
                         padding: '30px 18px', border: `3px solid ${selectedPayment === id ? Y : '#e0e0e0'}`,
                         borderRadius: 30, background: selectedPayment === id ? '#fffbe6' : '#fff',
@@ -738,7 +766,7 @@ export default function CafePage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 48px' }}>
                   <span style={{ fontSize: fs(36), color: '#666' }}>{t('cafe.payment.orderAmount')} <strong style={{ color: BK }}>{won(totalPrice)}</strong></span>
-                  <span style={{ fontSize: fs(36), color: '#666' }}>{t('cafe.payment.amountDue')} <strong style={{ color: '#FF3300' }}>{won(totalPrice)}</strong></span>
+                  <span style={{ fontSize: fs(36), color: '#666' }}>{t('cafe.payment.amountDue')} <strong data-cafe-amount-due="" style={{ color: '#FF3300' }}>{won(totalPrice)}</strong></span>
                 </div>
               </div>
             ) : (
@@ -749,7 +777,7 @@ export default function CafePage() {
             <div style={{ display: 'flex', gap: 24 }}>
               <button onClick={startNewOrder} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: 'none', background: '#e53e3e', color: '#fff', fontSize: fs(39), fontWeight: 700, cursor: 'pointer' }}>{t('cafe.payment.cancelAll')}</button>
               <button onClick={handleBack} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: `2px solid ${BK}`, background: '#fff', color: BK, fontSize: fs(39), fontWeight: 700, cursor: 'pointer' }}>{t('cafe.payment.back')}</button>
-              <button onClick={handleNext} disabled={nextDisabled} style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: 'none', background: nextDisabled ? '#ccc' : Y, color: nextDisabled ? '#fff' : BK, fontSize: fs(39), fontWeight: 700, cursor: nextDisabled ? 'default' : 'pointer' }}>{t('common.next')}</button>
+              <button onClick={handleNext} disabled={nextDisabled} data-cafe-next="" style={{ flex: 1, padding: '36px 0', borderRadius: 27, border: 'none', background: nextDisabled ? '#ccc' : Y, color: nextDisabled ? '#fff' : BK, fontSize: fs(39), fontWeight: 700, cursor: nextDisabled ? 'default' : 'pointer' }}>{t('common.next')}</button>
             </div>
           </div>
         </div>
@@ -759,8 +787,7 @@ export default function CafePage() {
       {showStampPopup && (() => {
         const goToPay = () => {
           setShowStampPopup(false);
-          if (selectedPayment === 'card') setShowPayPopup(true);
-          else setShowQRPopup(true);
+          openPayPopup();
         };
         const pressKey = (key: string) => {
           if (key === '←') { setStampPhone(p => p.slice(0, -1)); return; }
@@ -770,7 +797,7 @@ export default function CafePage() {
         const displayNum = '010-' + stampPhone.slice(0, 4) + (stampPhone.length > 4 ? '-' + stampPhone.slice(4) : '');
         const keys = ['1','2','3','4','5','6','7','8','9','010','0','←'];
         return (
-          <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 36 }}>
+          <div data-cafe-popup="stamp" style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 36 }}>
             {/* 글자가 커져 화면보다 길어지면 창 안에서 스크롤된다 (위아래가 잘리지 않게) */}
             <div style={{ background: '#fff', borderRadius: 36, overflowX: 'hidden', overflowY: 'auto', width: '100%', maxHeight: '100%' }}>
 
@@ -820,13 +847,13 @@ export default function CafePage() {
 
       {/* ── QR 팝업 ── */}
       {showQRPopup && (
-        <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 72 }}>
+        <div data-cafe-popup="qr" style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 72 }}>
           {/* 머리글과 확인 버튼은 고정하고, 글자가 커져 창이 화면보다 길어지면 가운데 내용만 스크롤된다 */}
           <div style={{ background: '#fff', borderRadius: 48, overflow: 'hidden', width: '100%', maxWidth: 960, maxHeight: '100%', display: 'flex', flexDirection: 'column' }}>
 
             <div style={{ background: Y, padding: '42px 48px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24, flexShrink: 0 }}>
               <h2 style={{ margin: 0, fontSize: fs(48), fontWeight: 800, color: BK, wordBreak }}>{paymentName}</h2>
-              <button onClick={() => { setShowQRPopup(false); setShowPayConfirm(true); }} style={{ flexShrink: 0, background: BK, border: 'none', borderRadius: '50%', width: 84, height: 84, color: '#fff', fontSize: fs(42), fontWeight: 900, cursor: 'pointer' }}>✕</button>
+              <button onClick={cancelPayPopup} aria-label={t('common.close')} data-cafe-qr-close="" style={{ flexShrink: 0, background: BK, border: 'none', borderRadius: '50%', width: 84, height: 84, color: '#fff', fontSize: fs(42), fontWeight: 900, cursor: 'pointer' }}>✕</button>
             </div>
 
             <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
@@ -838,21 +865,7 @@ export default function CafePage() {
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '24px 60px 48px', gap: 36 }}>
               {/* 글자가 커진 만큼 QR 그림은 조금 줄여(보통 480px, 매우 크게 390px) 안내 문구가 한 화면에 들어오게 한다 */}
               <div style={{ width: 'calc(480px - 300px * (var(--text-scale, 1) - 1))', height: 'calc(480px - 300px * (var(--text-scale, 1) - 1))', flexShrink: 0, border: '2px solid #eee', borderRadius: 30, padding: 30, background: '#fff' }}>
-                <svg viewBox="0 0 21 21" width="100%" height="100%" shapeRendering="crispEdges">
-                  {[
-                    '111111101101001111111','100000100010101000001','101110101001001011101',
-                    '101110100110001011101','101110101011101011101','100000100100001000001',
-                    '111111101010111111111','000000001101000000000','101011110100101001010',
-                    '010100000010010110101','110010111001001001010','001001000110100100101',
-                    '100100101000010010010','010010000101001011001','111111100010000100100',
-                    '100000101101011010010','101110100010100101101','101110101001001000110',
-                    '101110100110110110001','100000101000000001100','111111100110101010010',
-                  ].map((row, r) =>
-                    row.split('').map((cell, c) =>
-                      cell === '1' ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill={BK} /> : null
-                    )
-                  )}
-                </svg>
+                <PracticeQrCode color={BK} />
               </div>
               <p style={{ margin: 0, fontSize: fs(42), fontWeight: 700, color: '#222', textAlign: 'center', wordBreak }}>{t('cafe.qr.scan')}</p>
               <p style={{ margin: 0, fontSize: fs(33), color: '#aaa', textAlign: 'center', lineHeight: 1.5, whiteSpace: 'pre-line', wordBreak }}>{t('cafe.qr.help')}</p>
@@ -861,7 +874,7 @@ export default function CafePage() {
             </div>
 
             <div style={{ padding: '0 48px 48px', flexShrink: 0 }}>
-              <button onClick={() => { setShowQRPopup(false); setShowPayConfirm(true); }} style={{ width: '100%', padding: '39px 0', borderRadius: 30, border: 'none', background: Y, color: BK, fontSize: fs(45), fontWeight: 700, cursor: 'pointer' }}>{t('common.confirm')}</button>
+              <button onClick={approvePayPopup} data-cafe-qr-confirm="" style={{ width: '100%', padding: '39px 0', borderRadius: 30, border: 'none', background: Y, color: BK, fontSize: fs(45), fontWeight: 700, cursor: 'pointer' }}>{t('common.confirm')}</button>
             </div>
           </div>
         </div>
@@ -869,11 +882,11 @@ export default function CafePage() {
 
       {/* ── 카드 결제 팝업 ── */}
       {showPayPopup && (
-        <div style={{ position: 'absolute', inset: 0, background: '#fff', zIndex: 200, display: 'flex', flexDirection: 'column' }}>
+        <div data-cafe-popup="card" style={{ position: 'absolute', inset: 0, background: '#fff', zIndex: 200, display: 'flex', flexDirection: 'column' }}>
 
           <div style={{ background: Y, padding: '36px 48px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
             <h1 style={{ margin: 0, fontSize: fs(48), fontWeight: 700, color: BK, lineHeight: 1 }}>{t('cafe.card.title')}</h1>
-            <button onClick={() => { setShowPayPopup(false); }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6 }}>
+            <button onClick={cancelPayPopup} aria-label={t('common.close')} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6 }}>
               <svg viewBox="0 0 24 24" width={60} height={60} stroke={BK} strokeWidth={2.5} fill="none" strokeLinecap="round">
                 <path d="M6 6 L18 18 M18 6 L6 18"/>
               </svg>
@@ -895,8 +908,8 @@ export default function CafePage() {
             </div>
 
             <div style={{ display: 'flex', gap: 30, margin: '42px 0' }}>
-              <button onClick={() => setShowPayPopup(false)} style={{ flex: 1, padding: '36px 0', borderRadius: 24, border: `2px solid ${BK}`, background: '#fff', color: BK, fontSize: fs(42), fontWeight: 700, cursor: 'pointer' }}>{t('common.cancel')}</button>
-              <button onClick={() => { setShowPayPopup(false); setShowPayConfirm(true); }} style={{ flex: 1, padding: '36px 0', borderRadius: 24, border: 'none', background: Y, color: BK, fontSize: fs(42), fontWeight: 700, cursor: 'pointer' }}>{t('cafe.card.requestApproval')}</button>
+              <button onClick={cancelPayPopup} style={{ flex: 1, padding: '36px 0', borderRadius: 24, border: `2px solid ${BK}`, background: '#fff', color: BK, fontSize: fs(42), fontWeight: 700, cursor: 'pointer' }}>{t('common.cancel')}</button>
+              <button onClick={approvePayPopup} data-cafe-card-approve="" style={{ flex: 1, padding: '36px 0', borderRadius: 24, border: 'none', background: Y, color: BK, fontSize: fs(42), fontWeight: 700, cursor: 'pointer' }}>{t('cafe.card.requestApproval')}</button>
             </div>
 
             <div style={{ marginBottom: 42 }}>
@@ -937,7 +950,7 @@ export default function CafePage() {
 
       {/* ── 결제 확인 팝업 ── */}
       {showPayConfirm && (
-        <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 60 }}>
+        <div data-cafe-popup="confirm" style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 60 }}>
           {/* 예/아니오 버튼은 창 아래에 고정하고, 글자가 커져 창이 화면보다 길어지면 위쪽 안내만 스크롤된다 */}
           <div style={{ background: '#fff', borderRadius: 54, padding: '72px 60px', width: '100%', maxWidth: 1020, textAlign: 'center', maxHeight: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', wordBreak }}>
             <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
@@ -961,7 +974,7 @@ export default function CafePage() {
 
       {/* ── 완료 팝업 ── */}
       {showDone && (
-        <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 60 }}>
+        <div data-cafe-popup="done" style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 60 }}>
           {/* 새 주문 버튼은 창 아래에 고정하고, 글자가 커져 창이 화면보다 길어지면 위쪽 안내만 스크롤된다 */}
           <div style={{ background: '#fff', borderRadius: 54, padding: '84px 60px', width: '100%', maxWidth: 1020, textAlign: 'center', maxHeight: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', wordBreak }}>
             <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>

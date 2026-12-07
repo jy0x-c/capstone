@@ -1,20 +1,15 @@
 /* ========================================================================
-   Splash Screen — Kiosk 848×1506
+   Splash Screen — KioskStage의 1080×1920 기준 좌표에 직접 그린다.
+   (예전에는 800×1280 틀을 transform: scale(1.35)로 키워 그렸다. 지금은 같은 크기를 px로 직접 쓰고,
+    화면 맞춤 배율은 KioskStage 한 곳에서만 적용한다.)
+
+   세로 흐름: .splash-main [언어·글자 크기 → 앱 이름 → 제목·안내 → 장식 그림] + .splash-cta-area [시작하기 · 로고]
+   - 시작 버튼 영역은 줄어들지 않는다(flex-shrink: 0).
+   - 남는 높이는 장식 그림(.splash-hero)이 쓰고, 글자가 커져 자리가 모자라면 그림이 먼저 줄어든다.
+   - 그래도 모자라면 위쪽 내용(.splash-main)만 세로로 스크롤되고 시작 버튼은 계속 보인다.
    ======================================================================== */
 
 .splash-root {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #ffffff;
-  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  -webkit-font-smoothing: antialiased;
-  overflow: hidden;
-}
-
-.splash-frame {
   --tile-orange: #E07A11;
   --tile-blue:   #1F50EE;
   --tile-green:  #1F9A45;
@@ -23,33 +18,53 @@
   --ink-soft:    #5C6577;
   --ink-mute:    #8A93A6;
 
-  width: 800px;
-  height: 1280px;
-  flex-shrink: 0;
-  transform: scale(1.35);
-  transform-origin: center center;
   position: relative;
-  overflow: hidden;
-  background: #ffffff;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  padding: 70px 70px 42px;
+  background: #ffffff;
   font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+.splash-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 104px 94px 44px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* ----- 언어·글자 크기 버튼: 맨 윗줄 오른쪽 (폭이 모자라면 아랫줄로 내려간다) ----- */
+.splash-lang {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-bottom: 8px;
 }
 
 /* ----- Eyebrow label ----- */
 .splash-eyebrow {
   display: inline-block;
   align-self: flex-start;
-  font-size: calc(26px * var(--text-scale, 1));
+  max-width: 100%;
+  font-size: calc(35px * var(--text-scale, 1));
   font-weight: 800;
   letter-spacing: 0.08em;
+  line-height: 1.2;
   color: var(--tile-blue);
   background: #EAF0FF;
-  padding: 10px 22px;
+  padding: 14px 30px;
   border-radius: 999px;
-  margin-bottom: 26px;
-  white-space: nowrap;
+  margin-bottom: 35px;
+  overflow-wrap: anywhere;
   flex-shrink: 0;
 }
 
@@ -57,64 +72,79 @@
 .splash-title-block {
   margin-top: 0;
   flex-shrink: 0;
+  min-width: 0;
 }
 
 .splash-app-title {
   margin: 0;
-  font-size: calc(78px * var(--text-scale-display, 1));
+  font-size: calc(105px * var(--text-scale-display, 1));
   font-weight: 900;
   letter-spacing: -0.04em;
   color: var(--ink);
   line-height: 1.05;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .splash-tagline {
-  margin: 22px 0 0;
-  font-size: calc(32px * var(--text-scale, 1));
+  margin: 30px 0 0;
+  font-size: calc(43px * var(--text-scale, 1));
   font-weight: 600;
   line-height: 1.5;
   color: var(--ink-soft);
   letter-spacing: -0.015em;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
-/* ----- Hero ----- */
+/* ----- Hero: 남는 높이를 쓰는 자리. 그림은 이 자리 크기에 맞춰 줄어든다 ----- */
 .splash-hero {
   position: relative;
-  margin: 28px -17px 0;
-  flex: 1;
+  margin: 38px -23px 0;
+  flex: 1 1 0;
   min-height: 0;
+}
+
+/* 장식 그림(색 조각 + 키오스크 카드). 원래 크기 938×640 (SplashScreen.tsx의 ART_W/ART_H와 같다).
+   --splash-art-scale 은 SplashScreen.tsx가 .splash-hero 크기를 재서 넣는다 (1 이하). */
+.splash-art {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 938px;
+  height: 640px;
   display: grid;
   place-items: center;
-  isolation: isolate;
+  transform: translate(-50%, -50%) scale(var(--splash-art-scale, 1));
+  transform-origin: center center;
+  pointer-events: none;
 }
 
 .splash-blob {
   position: absolute;
-  border-radius: 42px;
+  border-radius: 57px;
   z-index: 0;
 }
-.splash-blob.b1 { width: 142px; height: 142px; background: var(--tile-orange);
-  top: 14px;    left: 28px;   transform: rotate(-12deg); }
-.splash-blob.b2 { width: 106px; height: 106px; background: var(--tile-green);
-  bottom: 42px; left: 0px;    transform: rotate(8deg); }
-.splash-blob.b3 { width: 120px; height: 120px; background: var(--tile-purple);
-  top: 28px;   right: 0px;   transform: rotate(14deg); }
-.splash-blob.b4 { width: 148px; height: 148px; background: var(--tile-blue);
-  bottom: 14px; right: 42px; transform: rotate(-8deg); }
+.splash-blob.b1 { width: 192px; height: 192px; background: var(--tile-orange);
+  top: 19px;    left: 38px;   transform: rotate(-12deg); }
+.splash-blob.b2 { width: 143px; height: 143px; background: var(--tile-green);
+  bottom: 57px; left: 0px;    transform: rotate(8deg); }
+.splash-blob.b3 { width: 162px; height: 162px; background: var(--tile-purple);
+  top: 38px;   right: 0px;   transform: rotate(14deg); }
+.splash-blob.b4 { width: 200px; height: 200px; background: var(--tile-blue);
+  bottom: 19px; right: 57px; transform: rotate(-8deg); }
 
-/* ----- Kiosk card ----- */
+/* ----- Kiosk card (그림 속 글자는 장식이라 글자 크기 설정을 따르지 않는다) ----- */
 .splash-kiosk-card {
   position: relative;
-  width: 410px;
+  width: 554px;
   background: #ffffff;
-  border-radius: 42px;
-  box-shadow: 0 28px 70px rgba(20, 30, 60, .18);
-  padding: 32px;
+  border-radius: 57px;
+  box-shadow: 0 30px 70px rgba(20, 30, 60, .18);
+  padding: 43px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 19px;
   z-index: 1;
   transform: rotate(-3deg);
 }
@@ -122,31 +152,31 @@
 .splash-topbar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
+  gap: 14px;
+  margin-bottom: 8px;
 }
 .splash-dot {
-  width: 14px; height: 14px;
+  width: 19px; height: 19px;
   border-radius: 50%;
 }
 .splash-pulse {
   margin-left: auto;
-  width: 17px; height: 17px;
+  width: 23px; height: 23px;
   border-radius: 50%;
   background: var(--tile-green);
-  box-shadow: 0 0 0 7px rgba(31, 154, 69, .2);
+  box-shadow: 0 0 0 9px rgba(31, 154, 69, .2);
 }
 
 .splash-kiosk-card h2 {
   margin: 0;
-  font-size: 32px;
+  font-size: 43px;
   font-weight: 900;
   letter-spacing: -0.03em;
   color: var(--ink);
   line-height: 1.05;
 }
 .splash-sub {
-  font-size: 20px;
+  font-size: 27px;
   font-weight: 700;
   color: var(--ink-mute);
   letter-spacing: 0.04em;
@@ -156,26 +186,26 @@
 .splash-menu {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 6px;
+  gap: 14px;
+  margin-top: 8px;
 }
 .splash-menu-item {
   display: flex;
   align-items: center;
-  gap: 17px;
-  height: 78px;
-  border-radius: 24px;
-  padding: 0 20px;
+  gap: 23px;
+  height: 105px;
+  border-radius: 32px;
+  padding: 0 27px;
   background: #F5F6F9;
   color: var(--ink);
-  font-size: 28px;
+  font-size: 38px;
   font-weight: 800;
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
 .splash-chip {
-  width: 48px; height: 48px;
-  border-radius: 16px;
+  width: 65px; height: 65px;
+  border-radius: 22px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -197,21 +227,21 @@
   position: absolute;
   right: 0;
   top: 50%;
-  width: 17px; height: 17px;
+  width: 23px; height: 23px;
   border-radius: 50%;
   background: var(--tile-orange);
   transform: translate(50%, -50%);
-  box-shadow: 0 0 0 7px rgba(224, 122, 17, .25);
+  box-shadow: 0 0 0 9px rgba(224, 122, 17, .25);
   z-index: 1;
 }
 .splash-menu-item.splash-active::after {
   content: "";
   position: absolute;
-  right: -17px;
+  right: -23px;
   top: 50%;
-  width: 38px; height: 38px;
+  width: 51px; height: 51px;
   border-radius: 50%;
-  border: 5px solid var(--tile-orange);
+  border: 7px solid var(--tile-orange);
   transform: translateY(-50%);
   animation: splash-tap-pulse 1.6s ease-out infinite;
 }
@@ -221,39 +251,45 @@
   100% { transform: translateY(-50%) scale(1.7); opacity: 0; }
 }
 
-/* ----- CTA area ----- */
+/* ----- CTA area: 항상 보이는 자리 (줄어들지 않는다) ----- */
 .splash-cta-area {
   flex-shrink: 0;
-  padding-top: 36px;
+  padding: 6px 94px 96px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 30px;
+  background: #ffffff;
 }
 
 .splash-cta-start {
   appearance: none;
   border: none;
   width: 100%;
-  height: 142px;
-  border-radius: 42px;
+  min-height: 192px;
+  padding: 20px 32px;
+  border-radius: 57px;
   background: var(--ink);
   color: #fff;
-  font-size: calc(46px * var(--text-scale, 1));
+  font-size: calc(62px * var(--text-scale, 1));
   font-weight: 900;
   letter-spacing: -0.02em;
+  line-height: 1.2;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 22px;
+  gap: 30px;
   font-family: inherit;
-  box-shadow: 0 17px 42px rgba(11, 11, 15, .25);
+  box-shadow: 0 23px 57px rgba(11, 11, 15, .25);
 }
 .splash-cta-start:active { transform: translateY(3px); }
 
 .splash-arrow-icon {
-  width: 42px; height: 42px;
+  width: 57px; height: 57px;
   display: inline-flex;
+  flex-shrink: 0;
 }
 .splash-arrow-icon svg {
   width: 100%; height: 100%;
@@ -269,34 +305,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding-top: 4px;
-}
-.splash-sponsor-label {
-  font-size: calc(20px * var(--text-scale, 1));
-  font-weight: 700;
-  letter-spacing: 0.22em;
-  color: var(--ink-mute);
+  gap: 14px;
+  padding-top: 5px;
 }
 .splash-sponsor-logo {
   width: 100%;
   height: auto;
   opacity: .9;
 }
-/* ----- 언어 선택 버튼: 상단 '키오스크 연습앱' 줄의 오른쪽 ----- */
-.splash-root { position: relative; }
-.splash-lang {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  position: absolute;
-  /* 시작 화면 틀의 위쪽 여백(약 96~190px)에 둔다. 글자를 키워 앱 이름 띠가 길어져도 겹치지 않는다. */
-  top: 104px;
-  right: 94px;
-  z-index: 2;
-}
-
-/* 글자를 키우면 제목·안내 문장이 길어지므로, 가운데 장식 그림(키오스크 카드)을 줄여
-   시작 버튼을 가리지 않게 한다. 그림 속 글자는 장식이라 글자 크기 설정을 따르지 않는다. */
-html[data-text-size="large"] .splash-kiosk-card { transform: rotate(-3deg) scale(0.86); }
-html[data-text-size="xlarge"] .splash-kiosk-card { transform: rotate(-3deg) scale(0.7); }

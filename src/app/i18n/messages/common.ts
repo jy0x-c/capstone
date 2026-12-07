@@ -20,6 +20,7 @@ export default defineMessages({
       title: "프로그램을 종료하시겠습니까?",
       desc: "진행 중이던 내용은 저장되지 않습니다.",
       unsupported: "이 화면에서는 프로그램을 자동으로 닫을 수 없습니다. 창을 직접 닫아 주세요.",
+      failed: "프로그램을 종료하지 못했습니다. 다시 시도하거나 계속 사용해 주세요.",
       continue: "계속 사용하기",
     },
     textSize: {
@@ -60,6 +61,7 @@ export default defineMessages({
       title: "Do you want to exit the program?",
       desc: "Anything in progress will not be saved.",
       unsupported: "The program cannot be closed automatically from this screen. Please close the window yourself.",
+      failed: "The program could not be closed. Please try again or keep using it.",
       continue: "Keep Using",
     },
     textSize: {
@@ -100,6 +102,7 @@ export default defineMessages({
       title: "プログラムを終了しますか？",
       desc: "進行中の内容は保存されません。",
       unsupported: "この画面ではプログラムを自動で閉じることができません。ウィンドウを直接閉じてください。",
+      failed: "プログラムを終了できませんでした。もう一度試すか、そのままお使いください。",
       continue: "使い続ける",
     },
     textSize: {
@@ -140,6 +143,7 @@ export default defineMessages({
       title: "确定要退出程序吗？",
       desc: "正在进行的内容不会保存。",
       unsupported: "此画面无法自动关闭程序，请直接关闭窗口。",
+      failed: "无法退出程序。请重试或继续使用。",
       continue: "继续使用",
     },
     textSize: {

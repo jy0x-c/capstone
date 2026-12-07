@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router";
-import { Fragment, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { Check, Plus, Minus, Search } from "lucide-react";
 import BackButton from "./BackButton";
 import { formatDateTime, translate, useI18n } from "../i18n";
@@ -202,6 +202,10 @@ const CATEGORIES: CategoryItem[] = [
   { id: "pension", fee: "free" },
   { id: "traffic", fee: "free" },
 ];
+
+/** 첫 화면 메뉴에서 뺀 분류 (기관 요청). 분류 데이터·번역문은 그대로 두고 첫 화면 목록에서만 뺀다. */
+const MAIN_HIDDEN_IDS = new Set(["employment", "passport", "pension", "traffic"]);
+const MAIN_CATEGORIES = CATEGORIES.filter((c) => !MAIN_HIDDEN_IDS.has(c.id));
 
 /** 본인 인증 수단. 이름은 public.auth.methods.<id> */
 const AUTH_OPTIONS = [
@@ -428,9 +432,36 @@ const GRADIENT_BG ="linear-gradient(180deg, #4dc8f0 0%, #7dd8f5 35%, #a8e8d0 72%
 
 const PUB_SCALE = 1080 / 1280;
 
-function PubPage({ children, bg }: { children: React.ReactNode; bg?: string }) {
+/** 첫 화면(분류 메뉴)의 캔버스 높이 (가로 1280 기준 좌표. 표시 높이는 × 1080/1280 ≈ 1012px). 그 밖의 화면은 기존 800(표시 675px) 그대로다. */
+const PUB_MAIN_H = 1200;
+
+/**
+ * 민원 화면 틀. 가로 1280 좌표를 1080/1280으로 줄여 그린다(가로·세로 같은 비율. 찌그러뜨리지 않는다).
+ *
+ * - 기본(발급 진행 화면·숫자판·화면확대 메뉴): 기존과 같은 1280×800. 글자를 키우면 높이도 같은 비율로 늘어난다.
+ * - tall (첫 화면만): 메뉴 4열 배치는 그대로 두고 높이만 800 → 1200으로 늘려, 맨 아래 행을 뺀 뒤 남은 3행이
+ *   위아래로 넉넉하게 놓이게 한다. 공통 상단 바를 뺀 실제 서비스 영역 높이를 재서 그 안에서만 늘리므로
+ *   화면 밖으로 밀려나거나 아래가 잘리지 않는다.
+ */
+function PubPage({ children, bg, tall = false }: { children: React.ReactNode; bg?: string; tall?: boolean }) {
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [areaH, setAreaH] = useState(0);
+
+  useLayoutEffect(() => {
+    const area = areaRef.current;
+    if (!area) return;
+    const update = () => setAreaH(area.clientHeight);
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(area);
+    return () => ro.disconnect();
+  }, []);
+
+  const minH = "calc(800px * var(--text-scale, 1))";
+  const fullH = Math.floor(areaH / PUB_SCALE);
   return (
-    <div style={{
+    <div ref={areaRef} style={{
       width: "100%",
       height: "100%",
       background: bg ?? GRADIENT_BG,
@@ -439,11 +470,9 @@ function PubPage({ children, bg }: { children: React.ReactNode; bg?: string }) {
       justifyContent: "center",
       overflow: "hidden",
     }}>
-      {/* 가로 1280은 그대로 두고, 글자가 커지면 화면 높이를 같은 비율로 늘린다(보통 800, 매우 크게 1040).
-          세로 공간은 남으므로 1080/1280으로 줄여 그려도 서비스 화면 높이(약 1726px 이상) 안에 들어간다. */}
       <div style={{
         width: "1280px",
-        height: "calc(800px * var(--text-scale, 1))",
+        height: tall && areaH > 0 ? `max(${minH}, min(calc(${PUB_MAIN_H}px * var(--text-scale, 1)), ${fullH}px))` : minH,
         flexShrink: 0,
         position: "relative",
         overflow: "hidden",
@@ -643,6 +672,7 @@ export default function PublicPage() {
       background: ACTIVE_IDS.has(cat.id) ? "#1a1a1a" : "#888",
       borderRadius: 16,
       padding: "16px 18px 12px",
+      minWidth: 0,
       minHeight: 110,
       display: "flex",
       flexDirection: "column",
@@ -655,11 +685,11 @@ export default function PublicPage() {
     });
 
     return (
-      <PubPage bg="#f0f0f0">
+      <PubPage bg="#f0f0f0" tall>
         <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "#f0f0f0" }}>
 
           {/* Header */}
-          <div style={{ padding: "22px 40px 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, background: "#f0f0f0" }}>
+          <div style={{ padding: "30px 40px 14px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, background: "#f0f0f0" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
               <span style={{ fontSize: fsd(44) }}>📢</span>
               <p style={{ fontSize: fs(38), fontWeight: 900, color: "#111", margin: 0 }}>
@@ -672,9 +702,11 @@ export default function PublicPage() {
           </div>
 
           {/* Grid container */}
-          <div style={{ flex: 1, margin: "10px 24px", background: "#ddd", borderRadius: 20, padding: "16px", overflowY: "auto" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
-              {CATEGORIES.map((cat) => (
+          {/* 기존과 같은 4열 배치·같은 순서. 맨 아래 행(4개)만 빠져 4열 × 3행이 된다.
+              늘어난 높이는 세 행이 똑같이 나눠 쓰고(1fr), 글자가 커져 넘치면 이 영역만 세로로 스크롤된다. */}
+          <div style={{ flex: 1, minHeight: 0, margin: "12px 24px", background: "#ddd", borderRadius: 20, padding: "16px", overflowY: "auto" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gridAutoRows: "minmax(min-content, 1fr)", columnGap: 12, rowGap: 18, minHeight: "100%" }}>
+              {MAIN_CATEGORIES.map((cat) => (
                 <button
                   key={cat.id}
                   onClick={() => ACTIVE_IDS.has(cat.id) && handleCategoryTap(cat)}
@@ -683,7 +715,7 @@ export default function PublicPage() {
                   onMouseUp={(e) => ACTIVE_IDS.has(cat.id) && (e.currentTarget.style.transform = "scale(1)")}
                   onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
                 >
-                  <span style={{ fontSize: fs(fz(22, 20)), fontWeight: 800, color: "#fff", whiteSpace: "pre-line", lineHeight: 1.35 }}>
+                  <span style={{ fontSize: fs(fz(22, 20)), fontWeight: 800, color: "#fff", whiteSpace: "pre-line", lineHeight: 1.35, wordBreak: "keep-all", overflowWrap: "anywhere" }}>
                     {catName(cat.id)}
                   </span>
                   <span style={{
@@ -700,7 +732,7 @@ export default function PublicPage() {
           </div>
 
           {/* Bottom bar */}
-          <div style={{ display: "flex", alignItems: "center", padding: "10px 24px 14px", gap: 12, background: "#f0f0f0" }}>
+          <div style={{ display: "flex", alignItems: "center", padding: "14px 24px 24px", gap: 12, background: "#f0f0f0" }}>
             {/* Left: green buttons */}
             {(["location", "hours"] as const).map((id) => (
               <button key={id} style={{ background: "#6abf6a", border: "none", borderRadius: 999, padding: "12px 24px", fontSize: fs(18), fontWeight: 700, color: "#fff", cursor: "pointer", whiteSpace: "nowrap" }}>

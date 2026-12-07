@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Check, Globe, X } from "lucide-react";
 import { useFrameLanguageButtonVisible, useI18n, useRegisterInlineLanguageSelector } from "./LanguageProvider";
 import { LANGS, LANGUAGE_NAMES, type Lang } from "./types";
@@ -26,16 +26,37 @@ interface LanguageButtonProps {
   style?: CSSProperties;
 }
 
-export function LanguageButton({ placement = "standalone", boost = 1, variant = "inline", className, style }: LanguageButtonProps) {
-  const { lang, t, setLang, locked } = useI18n();
-  const frameVisible = useFrameLanguageButtonVisible();
+export interface LanguageDialogControl {
+  open: boolean;
+  /** 선택 창을 닫는다 (포커스는 옮기지 않는다) */
+  dismiss: () => void;
+  /** 선택 창을 여는 <button>에 그대로 펼쳐 넣는 속성 */
+  buttonProps: {
+    ref: RefObject<HTMLButtonElement | null>;
+    "aria-haspopup": "dialog";
+    "aria-expanded": boolean;
+    "aria-label": string;
+    onClick: () => void;
+  };
+  /** 함께 그릴 선택 창 (닫혀 있으면 null) */
+  dialog: ReactNode;
+}
+
+/**
+ * 공통 언어 선택 창(한국어 / English / 日本語 / 简体中文)과 그것을 여는 버튼의 동작 묶음.
+ * 공통 [🌐 현재 언어] 버튼과, 서비스 화면 고유의 언어 버튼(은행 첫 화면)이 함께 쓴다.
+ * 언어 상태는 전역(LanguageProvider) 하나뿐이며 여기서 따로 들고 있지 않는다.
+ *
+ * 선택 창(dialog)은 position: fixed 로 화면 맞춤 프레임 전체를 덮는다. 버튼이 따로 축소(transform)된 캔버스 안에
+ * 있으면 창도 그 캔버스에 갇히므로, 그런 화면에서는 dialog를 캔버스 밖에 그린다 (은행: AtmPage의 overlay).
+ */
+export function useLanguageDialog(): LanguageDialogControl {
+  const { lang, t, setLang } = useI18n();
   const [open, setOpen] = useState(false);
   const openerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const hintId = useId();
-
-  const hidden = locked || (placement === "frame" && !frameVisible);
 
   function close() {
     setOpen(false);
@@ -46,10 +67,6 @@ export function LanguageButton({ placement = "standalone", boost = 1, variant = 
     setLang(next);
     close();
   }
-
-  useEffect(() => {
-    if (hidden && open) setOpen(false);
-  }, [hidden, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -87,71 +104,93 @@ export function LanguageButton({ placement = "standalone", boost = 1, variant = 
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [open]);
 
+  const content = open ? (
+    <div className="kiosk-lang-backdrop" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={hintId}
+        className="kiosk-lang-dialog"
+      >
+        <div className="kiosk-lang-head">
+          <Globe size={56} strokeWidth={2.2} aria-hidden="true" />
+          <h2 id={titleId} className="kiosk-lang-title">{t("common.language.title")}</h2>
+        </div>
+        <p id={hintId} className="kiosk-lang-hint">{t("common.language.hint")}</p>
+
+        <div className="kiosk-lang-list" role="group" aria-labelledby={titleId}>
+          {LANGS.map((code) => {
+            const on = code === lang;
+            return (
+              <button
+                key={code}
+                type="button"
+                lang={code}
+                className={`kiosk-lang-choice${on ? " kiosk-lang-choice--on" : ""}`}
+                aria-pressed={on}
+                onClick={() => choose(code)}
+              >
+                <span className="kiosk-lang-choice-name">{LANGUAGE_NAMES[code]}</span>
+                {on && (
+                  <span className="kiosk-lang-choice-mark">
+                    <Check size={40} strokeWidth={3.5} aria-hidden="true" />
+                    <span lang={lang}>{t("common.language.selected")}</span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <button type="button" className="kiosk-lang-close" onClick={close}>
+          <X size={40} strokeWidth={3} aria-hidden="true" />
+          <span>{t("common.language.close")}</span>
+        </button>
+      </div>
+    </div>
+  ) : null;
+
+  return {
+    open,
+    dismiss: () => setOpen(false),
+    buttonProps: {
+      ref: openerRef,
+      "aria-haspopup": "dialog",
+      "aria-expanded": open,
+      "aria-label": t("common.language.buttonLabel", { current: LANGUAGE_NAMES[lang] }),
+      onClick: () => setOpen(true),
+    },
+    dialog: content,
+  };
+}
+
+export function LanguageButton({ placement = "standalone", boost = 1, variant = "inline", className, style }: LanguageButtonProps) {
+  const { lang, locked } = useI18n();
+  const frameVisible = useFrameLanguageButtonVisible();
+  const { open, dismiss, buttonProps, dialog } = useLanguageDialog();
+
+  const hidden = locked || (placement === "frame" && !frameVisible);
+
+  useEffect(() => {
+    if (hidden && open) dismiss();
+  }, [hidden, open, dismiss]);
+
   if (hidden) return null;
 
   return (
     <>
       <button
-        ref={openerRef}
+        {...buttonProps}
         type="button"
         className={`kiosk-lang-btn${variant === "stacked" ? " kiosk-lang-btn--stacked" : ""}${className ? ` ${className}` : ""}`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={t("common.language.buttonLabel", { current: LANGUAGE_NAMES[lang] })}
-        onClick={() => setOpen(true)}
         style={boost === 1 ? style : ({ "--klb-k": boost, ...style } as CSSProperties)}
       >
         <Globe size={Math.round((variant === "stacked" ? 32 : 34) * boost)} strokeWidth={2.4} aria-hidden="true" />
         <span lang={lang} aria-hidden="true">{LANGUAGE_NAMES[lang]}</span>
       </button>
-
-      {open && (
-        <div className="kiosk-lang-backdrop" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-          <div
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
-            aria-describedby={hintId}
-            className="kiosk-lang-dialog"
-          >
-            <div className="kiosk-lang-head">
-              <Globe size={56} strokeWidth={2.2} aria-hidden="true" />
-              <h2 id={titleId} className="kiosk-lang-title">{t("common.language.title")}</h2>
-            </div>
-            <p id={hintId} className="kiosk-lang-hint">{t("common.language.hint")}</p>
-
-            <div className="kiosk-lang-list" role="group" aria-labelledby={titleId}>
-              {LANGS.map((code) => {
-                const on = code === lang;
-                return (
-                  <button
-                    key={code}
-                    type="button"
-                    lang={code}
-                    className={`kiosk-lang-choice${on ? " kiosk-lang-choice--on" : ""}`}
-                    aria-pressed={on}
-                    onClick={() => choose(code)}
-                  >
-                    <span className="kiosk-lang-choice-name">{LANGUAGE_NAMES[code]}</span>
-                    {on && (
-                      <span className="kiosk-lang-choice-mark">
-                        <Check size={40} strokeWidth={3.5} aria-hidden="true" />
-                        <span lang={lang}>{t("common.language.selected")}</span>
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button type="button" className="kiosk-lang-close" onClick={close}>
-              <X size={40} strokeWidth={3} aria-hidden="true" />
-              <span>{t("common.language.close")}</span>
-            </button>
-          </div>
-        </div>
-      )}
+      {dialog}
     </>
   );
 }

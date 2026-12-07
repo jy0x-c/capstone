@@ -1,6 +1,13 @@
 import { defineMessages } from "../types";
 
-/** 시작(스플래시) 화면과 홈의 서비스 선택 화면 */
+/**
+ * 시작(스플래시) 화면과 홈의 서비스 선택 화면
+ *
+ * services.*: 홈 타일 이름. 타일 폭보다 길어지면(큰 글씨) 줄을 바꿀 자리를 번역문에 표시해 둔다.
+ *   \n      항상 줄을 나눈다
+ *   \u200b  (보이지 않는 줄바꿈 위치) 폭이 모자랄 때만 이 자리에서 나눈다 — 의미 단위
+ *   \u00ad  (소프트 하이픈) 폭이 모자랄 때만 이 자리에서 나누고 줄 끝에 '-'를 보인다 — 영어 긴 단어
+ */
 export default defineMessages({
   ko: {
     splash: {
@@ -25,10 +32,10 @@ export default defineMessages({
       bus: "버스 예매",
       ktx: "기차 예매",
       public: "무인민원\n발급기",
-      lotteria: "패스트푸드",
+      lotteria: "패스트\u200b푸드",
       "table-order": "식당 주문",
       hospital: "병원",
-      game: "브레인게임",
+      game: "브레인\u200b게임",
     },
   },
   en: {
@@ -53,10 +60,10 @@ export default defineMessages({
       bank: "Bank",
       bus: "Bus\nTickets",
       ktx: "Train\nTickets",
-      public: "Document\nKiosk",
+      public: "Docu\u00adment\nKiosk",
       lotteria: "Fast Food",
-      "table-order": "Restaurant",
-      hospital: "Hospital",
+      "table-order": "Restau\u00adrant",
+      hospital: "Hos\u00adpi\u00adtal",
       game: "Brain\nGames",
     },
   },
@@ -80,11 +87,11 @@ export default defineMessages({
     services: {
       cafe: "カフェ",
       bank: "銀行",
-      bus: "バス予約",
-      ktx: "列車予約",
-      public: "無人証明書\n発行機",
+      bus: "バス\u200b予約",
+      ktx: "列車\u200b予約",
+      public: "無人​証明書\n発行機",
       lotteria: "ファスト\nフード",
-      "table-order": "食堂の注文",
+      "table-order": "食堂の\u200b注文",
       hospital: "病院",
       game: "脳トレ\nゲーム",
     },
@@ -109,13 +116,13 @@ export default defineMessages({
     services: {
       cafe: "咖啡店",
       bank: "银行",
-      bus: "巴士订票",
-      ktx: "火车订票",
+      bus: "巴士\u200b订票",
+      ktx: "火车\u200b订票",
       public: "自助证明\n发放机",
       lotteria: "快餐",
-      "table-order": "餐厅点餐",
+      "table-order": "餐厅\u200b点餐",
       hospital: "医院",
-      game: "益智游戏",
+      game: "益智\u200b游戏",
     },
   },
 });

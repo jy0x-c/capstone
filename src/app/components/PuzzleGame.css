@@ -1,6 +1,7 @@
 /* 조각 퍼즐 (기준 해상도 1080×1920, 공통 상단 바 100px 아래 1820px 영역)
    모든 선택자는 puzzle- 접두사로 이 게임에만 적용한다.
    색·테두리·그림자 값은 게임 목록·색칠 공부와 같다.
+   조각은 끌어서 놓는다(Pointer Events). touch-action: none 은 끌 수 있는 조각에만 준다.
    맞추기 화면 높이: 머리글 120 + 제목·안내 136 + 퍼즐판 656 + 보기·힌트 116 + 남은 조각 줄 120 + 조각 556 + 여백 32 ≈ 1736px */
 .puzzle-root {
   --pz-bg: #faf6ef;          /* 옅은 아이보리 */
@@ -316,7 +317,7 @@
   border-radius: 12px;
   pointer-events: none;
 }
-/* 조각을 고른 동안: 놓을 수 있는 빈칸을 청록 점선으로 */
+/* 조각을 끌거나 고른 동안: 놓을 수 있는 빈칸을 청록 점선으로 */
 .puzzle-board.is-picking .puzzle-slot:not(.is-filled)::after {
   border-color: var(--pz-teal);
   background: rgba(15, 118, 110, 0.08);
@@ -327,6 +328,12 @@
   inset: 6px;
   border: 8px dashed var(--pz-amber);
   background: rgba(245, 158, 11, 0.16);
+}
+/* 지금 놓으면 들어갈 칸: 굵은 실선 테두리 + 진한 바탕 (점선 → 실선으로 모양도 바뀐다) */
+.puzzle-board.is-picking .puzzle-slot.is-over:not(.is-filled)::after {
+  inset: 4px;
+  border: 10px solid var(--pz-teal);
+  background: rgba(15, 118, 110, 0.22);
 }
 .puzzle-slot.is-filled { cursor: default; }
 .puzzle-slot.is-filled::after { display: none; }
@@ -448,7 +455,37 @@
   box-shadow: 0 0 0 2px var(--pz-line), var(--pz-shadow);
   cursor: pointer;
 }
+/* 끌 수 있는 조각에서만 브라우저의 스크롤·확대 제스처를 끈다 (화면 전체에는 적용하지 않는다) */
+.puzzle-root .puzzle-piece {
+  touch-action: none;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.puzzle-piece svg,
+.puzzle-piece-badge { pointer-events: none; }
 .puzzle-piece:active { filter: brightness(0.94); }
+/* 끌려 나간 조각의 원래 자리: 흐리게 남겨 돌아올 곳을 보여 준다 */
+.puzzle-piece.is-lifted { opacity: 0.28; filter: none; }
+.puzzle-root.is-dragging,
+.puzzle-root.is-dragging .puzzle-piece { cursor: grabbing; }
+.puzzle-root.is-dragging {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* 손가락을 따라다니는 조각 (위치는 transform 으로 옮긴다) */
+.puzzle-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 15;
+  pointer-events: none;
+  background: var(--pz-surface);
+  box-shadow: 0 0 0 6px var(--pz-teal), 0 22px 40px -10px rgba(27, 42, 58, 0.55);
+  opacity: 0.94;
+  will-change: transform;
+}
 .puzzle-piece.is-selected {
   box-shadow: 0 0 0 7px var(--pz-teal), var(--pz-shadow);
 }
@@ -494,6 +531,17 @@
 }
 
 /* ── 완성 ── */
+.puzzle-title.puzzle-done-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  font-size: calc(92px * var(--text-scale-display, 1));
+  font-weight: 900;
+  line-height: 1.15;
+  color: #1f6b3a;
+}
+.puzzle-done-title svg { flex-shrink: 0; }
 .puzzle-done-frame {
   box-sizing: border-box;
   width: 100%;

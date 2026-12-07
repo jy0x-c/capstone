@@ -3,10 +3,11 @@ import BackButton from "./BackButton";
 import GameMenuButton from "./GameMenuButton";
 import GameLevelSelect from "./GameLevelSelect";
 import { fs, fsd } from "../settings";
+import { GameFeedback, FEEDBACK_MS, FEEDBACK_CORRECT_SUB, answerRevealText } from "./GameFeedback";
 
-// 글자 크기 설정: 안내·진행 표시·버튼·결과 문구만 키운다.
-// 문제(그림·분류 이름·초성 글자)와 보기 단어(=답)는 게임판으로 보고 크기를 고정한다.
-// 게임판 사이·위의 한 줄 문구는 줄 높이를 보통 크기 값(px)으로 고정해, 글자가 커져도 문제·보기가 밀리지 않게 한다.
+// 글자 크기 설정: 안내·진행 표시·버튼·결과 문구와 함께 보기 단어, 분류 이름, 초성 글자도 키운다.
+// 그림(이모지)은 글자 배율로 키우지 않는다. 그림 카드가 남는 높이를 쓰므로 글자가 커진 만큼 카드가 줄어든다.
+// 정답·오답 피드백은 본문 한가운데에 겹쳐 띄운다(GameFeedback) — 문제·보기 배치를 밀지 않는다.
 
 type GameState = "home" | "playing" | "feedback" | "roundSuccess" | "roundFail";
 type Level = 1 | 2 | 3 | 4 | 5;
@@ -100,9 +101,6 @@ const THEME = {
   shadow: "0 10px 24px -12px rgba(99,102,241,0.45)",
 };
 
-const SUCCESS_MESSAGES = ["최고예요! 🏆", "두뇌가 10년 젊어졌어요! ✨", "정말 대단해요! 🎊", "두뇌가 건강해졌어요! 💪"];
-const WRONG_MESSAGES = ["아쉬워요! 다시 도전해봐요 💪", "괜찮아요, 다음엔 맞출 수 있어요! 😊", "익숙해지면 잘 할거에요! 🔥"];
-
 function generateChoices(correctWord: string, level: Level): string[] {
   const allWords: string[] = [];
   ([1, 2, 3, 4, 5] as Level[]).forEach(l => {
@@ -124,12 +122,18 @@ export default function ChosungGame() {
   const [isCorrect, setIsCorrect] = useState(false);
   const [hintUsed, setHintUsed] = useState(false);
   const [eliminatedChoice, setEliminatedChoice] = useState<string | null>(null);
-  const [feedbackMsg, setFeedbackMsg] = useState("");
   const [shownWords, setShownWords] = useState<string[]>([]);
   const [roundIndex, setRoundIndex] = useState(0);
   const [roundErrors, setRoundErrors] = useState(0);
   // 정답 피드백 후 다음 문제로 넘기는 타이머. 레벨 선택으로 나갈 때 취소해야 게임 화면으로 되돌아가지 않음
   const nextQuestionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 한 문제에 답이 한 번만 들어가게 막는다 (피드백 중 중복 입력 방지). 새 문제를 불러올 때 푼다.
+  const answerLock = useRef(false);
+  const clearNextTimer = () => {
+    if (nextQuestionTimer.current) clearTimeout(nextQuestionTimer.current);
+    nextQuestionTimer.current = null;
+  };
 
   useEffect(() => () => {
     if (nextQuestionTimer.current) clearTimeout(nextQuestionTimer.current);
@@ -150,6 +154,7 @@ export default function ChosungGame() {
     }
     const q = pool[Math.floor(Math.random() * pool.length)];
     const c = generateChoices(q.word, lvl);
+    answerLock.current = false;
     setCurrentQ(q);
     setChoices(c);
     setSelected(null);
@@ -170,12 +175,12 @@ export default function ChosungGame() {
   };
 
   const goToLevelSelect = () => {
-    if (nextQuestionTimer.current) clearTimeout(nextQuestionTimer.current);
-    nextQuestionTimer.current = null;
+    clearNextTimer();
     setGameState("home");
   };
 
   const resetRound = (lvl: Level) => {
+    clearNextTimer(); // 피드백 중 다시 시작해도 이전 문제의 타이머가 새 라운드를 건드리지 않게
     setShownWords([]);
     setRoundIndex(0);
     setRoundErrors(0);
@@ -194,7 +199,8 @@ export default function ChosungGame() {
   }, [timeLeft, gameState]);
 
   const handleAnswer = (answer: string | null) => {
-    if (gameState !== "playing" || selected !== null) return;
+    if (gameState !== "playing" || selected !== null || answerLock.current) return;
+    answerLock.current = true;
     const correct = answer === currentQ?.word;
     setSelected(answer ?? "");
     setIsCorrect(correct);
@@ -204,12 +210,7 @@ export default function ChosungGame() {
     const newIndex = roundIndex + 1;
     const isRoundDone = newIndex >= LEVEL_CONFIG[level].questionsPerRound;
 
-    if (correct) {
-      setFeedbackMsg(SUCCESS_MESSAGES[Math.floor(Math.random() * SUCCESS_MESSAGES.length)]);
-    } else {
-      setRoundErrors(newErrors);
-      setFeedbackMsg(WRONG_MESSAGES[Math.floor(Math.random() * WRONG_MESSAGES.length)]);
-    }
+    if (!correct) setRoundErrors(newErrors);
 
     nextQuestionTimer.current = setTimeout(() => {
       nextQuestionTimer.current = null;
@@ -226,7 +227,7 @@ export default function ChosungGame() {
         loadQuestion(level, shownWords);
         setGameState("playing");
       }
-    }, 1500);
+    }, FEEDBACK_MS[correct ? "correct" : "wrong"]);
   };
 
   const useHint = () => {
@@ -317,26 +318,27 @@ export default function ChosungGame() {
       </div>
 
       {/* 문제 카드 */}
-      <div style={{ flex: 1, padding: "12px 20px", display: "flex", flexDirection: "column", gap: 20 }}>
+      <div style={{ flex: 1, minHeight: 0, position: "relative", padding: "12px 20px", display: "flex", flexDirection: "column", gap: 20 }}>
 
         {/* 카테고리 + 이모지 */}
-        <div style={{ background: "white", borderRadius: 24, padding: "20px", textAlign: "center", flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 32, boxShadow: "0 6px 20px rgba(99,102,241,0.12)" }}>
+        <div style={{ background: "white", borderRadius: 24, padding: "20px", textAlign: "center", flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 32, boxShadow: "0 6px 20px rgba(99,102,241,0.12)" }}>
           <div style={{ fontSize: 420, lineHeight: 1 }}>{currentQ?.emoji}</div>
-          <div style={{ fontSize: 56, fontWeight: 800, color: THEME.ink, background: "rgba(99,102,241,0.12)", padding: "12px 44px", borderRadius: 99 }}>
+          <div style={{ fontSize: fsd(56), fontWeight: 800, color: THEME.ink, background: "rgba(99,102,241,0.12)", padding: "12px 44px", borderRadius: 99 }}>
             {currentQ?.category}
           </div>
         </div>
 
         {/* 초성 */}
         <div style={{ background: `linear-gradient(135deg, ${THEME.accent}, ${THEME.accent2})`, borderRadius: 24, padding: "32px 20px", textAlign: "center", boxShadow: THEME.shadow }}>
-          <div style={{ fontSize: fs(18), fontWeight: 700, color: "rgba(255,255,255,0.75)", letterSpacing: "0.1em", marginBottom: 8, lineHeight: "27px" }}>초성을 보고 단어를 맞춰보세요!</div>
-          <div style={{ fontSize: 85, fontWeight: 900, color: "white", letterSpacing: "0.3em", lineHeight: 1 }}>
+          <div style={{ fontSize: fs(18), fontWeight: 700, color: "rgba(255,255,255,0.75)", letterSpacing: "0.1em", marginBottom: 8, lineHeight: 1.5, wordBreak: "keep-all" }}>초성을 보고 단어를 맞춰보세요!</div>
+          {/* 초성 글자: 글자 크기 설정을 따른다. 자간(0.3em)만큼 오른쪽에 생기는 빈칸은 왼쪽 여백으로 맞춰 가운데에 둔다. */}
+          <div style={{ fontSize: fsd(85), fontWeight: 900, color: "white", letterSpacing: "0.3em", paddingLeft: "0.3em", lineHeight: 1.1, wordBreak: "keep-all" }}>
             {currentQ?.chosung}
           </div>
         </div>
 
         {/* 보기 4개 */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 20 }}>
           {choices.map((choice, i) => {
             const isEliminated = choice === eliminatedChoice;
             const isSelected = selected === choice;
@@ -349,19 +351,17 @@ export default function ChosungGame() {
             return (
               <button key={i} onClick={() => !isEliminated && handleAnswer(choice)}
                 disabled={isEliminated || gameState === "feedback"}
-                style={{ height: 113, borderRadius: 18, background: bg, color, fontWeight: 800, fontSize: 27, border, boxShadow: "0 4px 12px rgba(0,0,0,0.06)", cursor: isEliminated ? "default" : "pointer", opacity, transition: "all 0.2s" }}>
+                style={{ minWidth: 0, minHeight: "calc(128px * var(--text-scale, 1))", padding: "12px 16px", borderRadius: 18, background: bg, color, fontWeight: 800, fontSize: fs(40), lineHeight: 1.25, wordBreak: "keep-all", overflowWrap: "anywhere", border, boxShadow: "0 4px 12px rgba(0,0,0,0.06)", cursor: isEliminated ? "default" : "pointer", opacity, transition: "background 0.2s, color 0.2s, opacity 0.2s" }}>
                 {choice}
               </button>
             );
           })}
         </div>
 
-        {/* 피드백 */}
-        {gameState === "feedback" && (
-          <div style={{ textAlign: "center", padding: "12px", borderRadius: 16, background: isCorrect ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)", color: isCorrect ? "#16a34a" : "#dc2626", fontWeight: 700, fontSize: fs(23), lineHeight: "34.5px", wordBreak: "keep-all" }}>
-            {isCorrect ? `✅ 정답! ${feedbackMsg}` : `❌ 정답은 "${currentQ?.word}" 입니다. ${feedbackMsg}`}
-          </div>
-        )}
+        {/* 정답·오답 피드백: 본문 한가운데에 겹쳐 띄운다. 오답이면 정답을 알려 주고 다음 문제로 넘어간다. */}
+        <GameFeedback feedback={gameState === "feedback"
+          ? { result: isCorrect ? "correct" : "wrong", sub: isCorrect ? FEEDBACK_CORRECT_SUB : answerRevealText(currentQ?.word ?? "") }
+          : null} />
       </div>
 
       {/* 하단 */}

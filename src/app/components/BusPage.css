@@ -124,7 +124,7 @@
   font-weight: 800;
   line-height: 1.25;
   letter-spacing: -0.01em;
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-title-sub {
@@ -231,7 +231,7 @@
   font-weight: 700;
   line-height: 1.4;
   text-align: center;
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-small {
@@ -240,7 +240,7 @@
   font-weight: 700;
   line-height: 1.4;
   color: var(--bus-ink-2);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-small--center {
@@ -380,7 +380,7 @@
   line-height: 1.4;
   text-align: center;
   color: var(--bus-red);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 /* ── 사진 2. 출발일 · 도착지 ── */
@@ -586,7 +586,7 @@
   font-weight: 700;
   line-height: 1.45;
   color: var(--bus-ink);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-date-notice strong {
@@ -702,7 +702,7 @@
   font-size: calc(32px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-region-btn[aria-pressed="true"] {
@@ -923,7 +923,7 @@
   font-weight: 900;
   line-height: 1.25;
   color: var(--bus-ink);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-trips-arrow {
@@ -985,20 +985,21 @@
 }
 
 /* 열 제목과 각 줄이 같은 칸 너비를 쓴다. 출발시간·등급·잔여석 칸은 글자 크기에 맞춰 넓히고,
-   회사/소요/요금 칸(남는 너비)은 글이 길면 줄을 바꾼다. */
+   운수회사 칸(남는 너비)은 글이 길면 줄을 바꾼다. 칸 사이는 16px 띄워 정보가 붙어 보이지 않게 한다. */
 .bus-trip-head,
 .bus-trip-row {
   display: grid;
-  grid-template-columns: 40px calc(150px * var(--text-scale, 1)) minmax(0, 1fr) calc(100px * var(--text-scale, 1)) calc(124px * var(--text-scale, 1)) 36px;
+  grid-template-columns: 40px calc(164px * var(--text-scale, 1)) minmax(0, 1fr) calc(146px * var(--text-scale, 1)) calc(124px * var(--text-scale, 1)) 36px;
   align-items: center;
-  column-gap: 6px;
+  column-gap: 16px;
 }
 
 .bus-trip-head {
   flex-shrink: 0;
   min-height: 64px;
-  padding: 0 19px;
-  /* 목록 안쪽 여백 8 + 줄 테두리 3 + 줄 안쪽 여백 8 */
+  padding: 8px 27px;
+  /* 목록 안쪽 여백 10 + 줄 테두리 3 + 줄 안쪽 여백 14 */
+  line-height: 1.2;
   background: var(--bus-navy-tint);
   border-bottom: 2px solid var(--bus-line);
   color: var(--bus-navy);
@@ -1012,15 +1013,15 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px;
+  gap: 12px;
+  padding: 10px;
   overflow-y: auto;
 }
 
 .bus-trip-row {
   width: 100%;
   min-height: 116px;
-  padding: 0 8px;
+  padding: 14px;
   border-radius: 12px;
   border: 3px solid #dde2ea;
   background: var(--bus-surface);
@@ -1038,41 +1039,34 @@
   color: var(--bus-teal);
 }
 
+/* 출발시간: 한 줄에서 가장 크게 */
 .bus-trip-time {
-  font-size: calc(46px * var(--text-scale, 1));
+  font-size: calc(50px * var(--text-scale, 1));
   font-weight: 900;
   font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
+/* 운수회사: 보조 정보. 출발시간과 세로 선으로 구분하고 한 단계 옅은 글씨로 쓴다 */
 .bus-trip-co {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding-left: 10px;
-  text-align: left;
-  line-height: 1.15;
-}
-
-.bus-trip-co-name {
-  font-size: calc(30px * var(--text-scale, 1));
-  font-weight: 800;
-}
-
-.bus-trip-co-time {
+  min-width: 0;
+  padding-left: 16px;
+  border-left: 2px solid #cfd6e2;
   font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
   color: var(--bus-ink-2);
-}
-
-.bus-trip-co-fare {
-  font-size: calc(30px * var(--text-scale, 1));
-  font-weight: 800;
-  color: var(--bus-navy);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .bus-trip-grade {
   font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
+  line-height: 1.2;
+  word-break: keep-all; overflow-wrap: break-word;
   color: #c2410c;
   /* 사진처럼 등급은 주황·빨강 글씨 */
 }
@@ -1080,6 +1074,7 @@
 .bus-trip-seats {
   font-size: calc(36px * var(--text-scale, 1));
   font-weight: 800;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1103,7 +1098,7 @@
 }
 
 .bus-trip-row:disabled .bus-trip-grade,
-.bus-trip-row:disabled .bus-trip-co-time {
+.bus-trip-row:disabled .bus-trip-co {
   color: #4b5563;
 }
 
@@ -1130,7 +1125,7 @@
   font-weight: 900;
   line-height: 1.3;
   color: var(--bus-navy);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-trip-empty-desc {
@@ -1138,7 +1133,7 @@
   font-weight: 700;
   line-height: 1.4;
   color: var(--bus-ink-2);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-next-day-btn {
@@ -1273,7 +1268,7 @@
   flex: 1 1 auto;
   min-width: 0;
   text-align: center;
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-seatmap-time {
@@ -1466,7 +1461,7 @@
   font-weight: 700;
   line-height: 1.4;
   color: #232323;
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 /* 오른쪽: 노선 / 범례 / 안내·구매 내역 / 총 결제 금액 (위에서 아래로) */
@@ -1493,7 +1488,7 @@
   font-size: calc(40px * var(--text-scale-display, 1));
   font-weight: 800;
   line-height: 1.3;
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-nowrap {
@@ -1527,7 +1522,7 @@
   font-weight: 800;
   line-height: 1.2;
   text-align: center;
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-seatinfo-sel {
@@ -1614,7 +1609,7 @@
   font-weight: 800;
   line-height: 1.35;
   color: var(--bus-ink);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-seatinfo-label {
@@ -1631,7 +1626,7 @@
   line-height: 1.4;
   text-align: center;
   color: var(--bus-ink);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-seatinfo-label+.bus-seatinfo-limit {
@@ -1782,7 +1777,7 @@
   font-size: calc(38px * var(--text-scale, 1));
   font-weight: 900;
   line-height: 1.2;
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 /* 출발과 도착을 잇는 세로선 위에 소요시간 */
@@ -1819,7 +1814,7 @@
   font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.3;
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-pay-amount {
@@ -2100,7 +2095,7 @@
   font-weight: 700;
   line-height: 1.35;
   color: var(--bus-ink-2);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-pay-alert {
@@ -2110,7 +2105,7 @@
   font-size: calc(30px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--bus-red);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 /* ── 사진 9. 승차권 발권 ── */
@@ -2369,7 +2364,7 @@
   font-weight: 900;
   line-height: 1.3;
   color: var(--bus-ink);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-done-sub {
@@ -2420,7 +2415,7 @@
   font-weight: 900;
   line-height: 1.25;
   color: var(--bus-navy);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-ticket-info {
@@ -2449,7 +2444,7 @@
   font-weight: 800;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 /* ── 확인 팝업 ── 버스 화면만 덮는다(공통 상단 바는 그대로) */
@@ -2489,7 +2484,7 @@
   font-weight: 900;
   line-height: 1.3;
   color: var(--bus-ink);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-dialog-desc {
@@ -2497,7 +2492,7 @@
   font-weight: 700;
   line-height: 1.45;
   color: var(--bus-ink-2);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-dialog-actions {
@@ -2675,7 +2670,7 @@
   font-weight: 700;
   line-height: 1.35;
   color: var(--bus-ink-2);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 .bus-calendar-close {
@@ -2808,14 +2803,14 @@
 
 /* 출발시간 표: 등급(Excellent · プレミアム)과 잔여석(Sold out) 칸을 넓힌다 */
 .bus-page:is(.is-lang-en, .is-lang-ja) :is(.bus-trip-head, .bus-trip-row) {
-  grid-template-columns: 40px calc(136px * var(--text-scale, 1)) minmax(0, 1fr) calc(132px * var(--text-scale, 1)) calc(150px * var(--text-scale, 1)) 36px;
+  grid-template-columns: 40px calc(150px * var(--text-scale, 1)) minmax(0, 1fr) calc(136px * var(--text-scale, 1)) calc(150px * var(--text-scale, 1)) 36px;
 }
 
 .bus-page.is-lang-en .bus-trip-head {
   font-size: calc(26px * var(--text-scale, 1));
 }
 
-.bus-page.is-lang-en :is(.bus-trip-co-name, .bus-trip-co-time, .bus-trip-co-fare) {
+.bus-page.is-lang-en .bus-trip-co {
   font-size: calc(28px * var(--text-scale, 1));
 }
 
@@ -2925,15 +2920,15 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* 출발시간 표: 한 운행을 두 줄로 — 위: 출발시간·등급·잔여석 / 아래: 회사·소요시간·어른 요금.
-   좁은 가운데 칸에 글을 가두지 않는다. 열 제목에서는 '회사/소요/요금'을 빼고 같은 칸 너비를 쓴다. */
+/* 출발시간 표: 한 운행을 두 줄로 — 위: 출발시간·등급·잔여석 / 아래(점선 아래 별도 줄): 운수회사.
+   좁은 가운데 칸에 글을 가두지 않는다. 열 제목에서는 '운수회사'를 빼고 같은 칸 너비를 쓴다. */
 :root:is([data-text-size="large"], [data-text-size="xlarge"]) :is(.bus-trip-head, .bus-trip-row) {
   /* 등급 칸: '프리미엄'이 한 줄에 들어가게 (출발시간 칸이 넓어져 여유가 있다) */
   grid-template-columns: 40px minmax(0, 1fr) calc(150px * var(--text-scale, 1)) calc(124px * var(--text-scale, 1)) 36px;
 }
 
 :root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-page:is(.is-lang-en, .is-lang-ja) :is(.bus-trip-head, .bus-trip-row) {
-  grid-template-columns: 40px minmax(0, 1fr) calc(132px * var(--text-scale, 1)) calc(150px * var(--text-scale, 1)) 36px;
+  grid-template-columns: 40px minmax(0, 1fr) calc(150px * var(--text-scale, 1)) calc(150px * var(--text-scale, 1)) 36px;
 }
 
 :root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-head > span:nth-child(3) {
@@ -2942,9 +2937,9 @@
 
 :root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-row {
   grid-template-rows: auto auto;
-  row-gap: 2px;
-  padding-top: 8px;
-  padding-bottom: 10px;
+  row-gap: 12px;
+  padding-top: 16px;
+  padding-bottom: 14px;
 }
 
 :root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-mark {
@@ -2976,12 +2971,9 @@
 :root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-co {
   grid-column: 2 / span 3;
   grid-row: 2;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 22px;
-  row-gap: 2px;
-  padding-left: 12px;
+  padding: 10px 0 0;
+  border-left: none;
+  border-top: 2px dashed #cfd6e2;
 }
 
 :root:is([data-text-size="large"], [data-text-size="xlarge"]) .bus-trip-head > span {

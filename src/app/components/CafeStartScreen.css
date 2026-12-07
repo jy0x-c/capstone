@@ -39,7 +39,7 @@
   font-weight: 700;
   line-height: 1.4;
   color: var(--cs-ink-2);
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 
 /* 포스터는 남는 높이만 차지하고, 비율을 유지한 채 그 안에 들어가도록 줄어든다.
@@ -155,7 +155,7 @@
   font-weight: 700;
   line-height: 1.3;
   color: #2f3337;
-  word-break: keep-all;
+  word-break: keep-all; overflow-wrap: break-word;
 }
 /* 일본어·중국어는 띄어쓰기가 없어 keep-all이면 줄이 바뀌지 않는다 */
 .cafe-start:lang(ja) .cafe-start-btn-sub,

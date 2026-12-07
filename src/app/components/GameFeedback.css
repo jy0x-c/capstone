@@ -1,0 +1,102 @@
+/* 두뇌게임 공용 정답·오답 피드백 (기준 해상도 1080×1920)
+   게임 본문 위에 겹쳐 그린다. 본문 배치는 바뀌지 않는다. */
+.game-fb-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.game-fb {
+  --fb-color: #15803d;
+  --fb-tint: #ecfdf3;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  /* 뒤 화면을 살짝만 가려 문구 대비를 확보한다 (정답 표시된 보기는 계속 보인다) */
+  background: rgba(255, 255, 255, 0.45);
+  animation: game-fb-fade 0.18s ease-out both;
+}
+.game-fb.is-wrong {
+  /* 부담스럽지 않은 따뜻한 갈색 계열 (빨강 경고색을 쓰지 않는다) */
+  --fb-color: #9a4a06;
+  --fb-tint: #fff6e6;
+}
+.game-fb-panel {
+  box-sizing: border-box;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 44px 48px 40px;
+  border-radius: 40px;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06), 0 24px 60px rgba(0, 0, 0, 0.22);
+}
+/* 주 문구: 살짝 기울인 도장 */
+.game-fb-stamp {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 40px 22px 30px;
+  border: 8px solid var(--fb-color);
+  border-radius: 28px;
+  background: var(--fb-tint);
+  color: var(--fb-color);
+  transform: rotate(-5deg);
+  animation: game-fb-stamp 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+.game-fb-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+  border-radius: 999px;
+  background: var(--fb-color);
+  color: #ffffff;
+}
+.game-fb-main {
+  font-size: calc(92px * var(--text-scale-display, 1));
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+/* 보조 문구: 기울이지 않고 수평으로 */
+.game-fb-sub {
+  max-width: 100%;
+  font-size: calc(44px * var(--text-scale, 1));
+  font-weight: 800;
+  line-height: 1.3;
+  color: #1f2937;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+@keyframes game-fb-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes game-fb-stamp {
+  from { opacity: 0; transform: rotate(-5deg) scale(1.3); }
+  to { opacity: 1; transform: rotate(-5deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-fb,
+  .game-fb-stamp { animation: none; }
+}

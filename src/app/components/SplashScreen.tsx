@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { LanguageButton, useI18n } from "../i18n";
 import { TextSizeButton } from "../settings";
 import "./SplashScreen.css";
@@ -6,16 +7,49 @@ interface SplashScreenProps {
   onStart: () => void;
 }
 
+/** 가운데 장식 그림(.splash-art)의 원래 크기. SplashScreen.css의 값과 같아야 한다. */
+const ART_W = 938;
+const ART_H = 640;
+/** 이보다 작게 줄여야 하면 그림을 아예 숨긴다 (알아볼 수 없는 크기로 남기지 않는다) */
+const ART_MIN_SCALE = 0.3;
+
+/*
+ * 시작 화면 (KioskStage의 1080×1920 기준 좌표에 직접 그린다. 안쪽에 별도 확대 transform을 두지 않는다).
+ *
+ * 위에서부터 [언어·글자 크기] → [앱 이름] → [제목·안내] → [장식 그림] → [시작하기·로고] 순서의 일반 문서 흐름이다.
+ * 글자가 커지거나 줄이 늘어나면 남는 높이를 쓰는 장식 그림이 먼저 줄어들고, 시작 버튼은 항상 자기 자리를 지킨다.
+ */
 export default function SplashScreen({ onStart }: SplashScreenProps) {
   const { t } = useI18n();
+  const heroRef = useRef<HTMLDivElement>(null);
+  const artRef = useRef<HTMLDivElement>(null);
+
+  // 장식 그림을 남은 자리(.splash-hero)에 맞춰 줄인다. 그림이 시작 버튼 영역을 침범하지 않는다.
+  useLayoutEffect(() => {
+    const hero = heroRef.current;
+    const art = artRef.current;
+    if (!hero || !art) return;
+    function fitArt() {
+      if (!hero || !art) return;
+      const k = Math.min(1, hero.clientWidth / ART_W, hero.clientHeight / ART_H);
+      art.style.setProperty("--splash-art-scale", String(Math.max(0, k)));
+      art.style.visibility = k < ART_MIN_SCALE ? "hidden" : "visible";
+    }
+    fitArt();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(fitArt);
+    ro.observe(hero);
+    return () => ro.disconnect();
+  }, []);
+
   return (
-    <div className="splash-root">
-      {/* 언어·글자 크기 선택: 상단 제목 줄의 오른쪽 (1.35배 확대되는 splash-frame 밖에 두어 다른 화면과 같은 크기로 보인다) */}
-      <div className="splash-lang">
-        <LanguageButton />
-        <TextSizeButton />
-      </div>
-      <div className="splash-frame" data-screen-label="00 Splash">
+    <div className="splash-root" data-screen-label="00 Splash">
+      <div className="splash-main">
+        {/* 언어·글자 크기 선택: 맨 윗줄 오른쪽. 제목과 같은 문서 흐름에 있어 글자를 키워도 겹치지 않는다. */}
+        <div className="splash-lang">
+          <LanguageButton />
+          <TextSizeButton />
+        </div>
 
         <span className="splash-eyebrow">{t("home.splash.eyebrow")}</span>
 
@@ -30,7 +64,8 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
           </p>
         </div>
 
-        <div className="splash-hero" role="img" aria-label={t("home.splash.heroAlt")}>
+        <div className="splash-hero" ref={heroRef} role="img" aria-label={t("home.splash.heroAlt")}>
+          <div className="splash-art" ref={artRef}>
           <span className="splash-blob b1" aria-hidden="true"></span>
           <span className="splash-blob b2" aria-hidden="true"></span>
           <span className="splash-blob b3" aria-hidden="true"></span>
@@ -79,7 +114,9 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
               </div>
             </div>
           </div>
+          </div>
         </div>
+      </div>
 
         <div className="splash-cta-area">
           <button type="button" className="splash-cta-start" onClick={onStart}>
@@ -95,12 +132,12 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
             <img
               className="splash-sponsor-logo"
               src="/jb-logo-cropped.png"
+              width={1357}
+              height={302}
               alt={t("home.splash.sponsorAlt")}
             />
           </footer>
         </div>
-
-      </div>
     </div>
   );
 }

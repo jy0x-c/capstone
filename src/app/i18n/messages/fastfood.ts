@@ -98,7 +98,7 @@ export default defineMessages({
     options: {
       stepLabels: {
         setType: "주문 종류", patty: "패티 수량", sauce: "소스 선택", topping: "토핑 추가",
-        side: "사이드 선택", drink: "음료 선택", qty: "수량",
+        side: "사이드 선택", drink: "음료 선택",
       },
       setType: {
         title: "어떻게 드시겠어요?",
@@ -126,11 +126,6 @@ export default defineMessages({
       side: { title: "사이드를 골라 주세요" },
       drink: { title: "음료를 골라 주세요" },
       chooseOne: "1가지를 선택해 주세요",
-      qty: {
-        title: "몇 개 드릴까요?",
-        desc: "＋ 또는 － 버튼을 눌러 수량을 정해 주세요",
-        unit: "개",
-      },
       free: "무료",
       addToCart: "장바구니에 담기",
       next: "다음으로 →",
@@ -272,7 +267,7 @@ export default defineMessages({
     options: {
       stepLabels: {
         setType: "Order Type", patty: "Patties", sauce: "Sauce", topping: "Toppings",
-        side: "Side", drink: "Drink", qty: "Quantity",
+        side: "Side", drink: "Drink",
       },
       setType: {
         title: "How would you like it?",
@@ -300,11 +295,6 @@ export default defineMessages({
       side: { title: "Choose a side" },
       drink: { title: "Choose a drink" },
       chooseOne: "Please choose one",
-      qty: {
-        title: "How many would you like?",
-        desc: "Tap ＋ or － to set the quantity",
-        unit: "",
-      },
       free: "Free",
       addToCart: "Add to Cart",
       next: "Next →",
@@ -445,7 +435,7 @@ export default defineMessages({
     options: {
       stepLabels: {
         setType: "注文の種類", patty: "パティの枚数", sauce: "ソース選択", topping: "トッピング追加",
-        side: "サイド選択", drink: "ドリンク選択", qty: "数量",
+        side: "サイド選択", drink: "ドリンク選択",
       },
       setType: {
         title: "どのようにご注文しますか？",
@@ -473,11 +463,6 @@ export default defineMessages({
       side: { title: "サイドをお選びください" },
       drink: { title: "ドリンクをお選びください" },
       chooseOne: "1つお選びください",
-      qty: {
-        title: "いくつにしますか？",
-        desc: "＋ または － ボタンで数量を決めてください",
-        unit: "個",
-      },
       free: "無料",
       addToCart: "カートに入れる",
       next: "次へ →",
@@ -618,7 +603,7 @@ export default defineMessages({
     options: {
       stepLabels: {
         setType: "点餐类型", patty: "肉饼数量", sauce: "选择酱料", topping: "添加配料",
-        side: "选择小食", drink: "选择饮料", qty: "数量",
+        side: "选择小食", drink: "选择饮料",
       },
       setType: {
         title: "您想怎么点？",
@@ -646,11 +631,6 @@ export default defineMessages({
       side: { title: "请选择小食" },
       drink: { title: "请选择饮料" },
       chooseOne: "请选择1种",
-      qty: {
-        title: "需要几份？",
-        desc: "请点击 ＋ 或 － 按钮选择数量",
-        unit: "份",
-      },
       free: "免费",
       addToCart: "加入购物车",
       next: "下一步 →",

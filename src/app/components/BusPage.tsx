@@ -939,10 +939,7 @@ export default function BusPage() {
                     const grade = tx(`bus.grade.${tr.grade}`);
                     const label = soldOut
                       ? t("bus.trips.rowSoldOutAria", { time: tr.time, company: companyName, grade })
-                      : t("bus.trips.rowAria", {
-                        time: tr.time, company: companyName, duration, grade,
-                        seats: tr.seatsLeft, fare: won(tr.fare.adult),
-                      });
+                      : t("bus.trips.rowAria", { time: tr.time, company: companyName, grade, seats: tr.seatsLeft });
                     return (
                       <li key={tr.key}>
                         <button type="button" className={selected ? "bus-trip-row is-selected" : "bus-trip-row"}
@@ -952,11 +949,8 @@ export default function BusPage() {
                             {selected && <Check size={36} strokeWidth={3.5} aria-hidden="true" />}
                           </span>
                           <span className="bus-trip-time">{tr.time}</span>
-                          <span className="bus-trip-co">
-                            <span className="bus-trip-co-name">{companyName}</span>
-                            <span className="bus-trip-co-time">{t("bus.trips.avgDuration", { duration })}</span>
-                            <span className="bus-trip-co-fare">{t("bus.trips.adultFare", { fare: won(tr.fare.adult) })}</span>
-                          </span>
+                          {/* 소요시간·요금은 이 목록에 싣지 않는다 (요금은 좌석 선택·결제 단계에서 보여 준다) */}
+                          <span className="bus-trip-co">{companyName}</span>
                           <span className="bus-trip-grade">{grade}</span>
                           <span className="bus-trip-seats">
                             {soldOut

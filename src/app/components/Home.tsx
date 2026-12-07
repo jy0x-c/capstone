@@ -62,8 +62,20 @@ export default function Home() {
         </h1>
       </div>
 
-      <div className="flex-1 min-h-0 px-8 pb-8">
-        <div className="grid grid-cols-3 grid-rows-3 gap-6 h-full">
+      {/* 3×3 메뉴. 열은 minmax(0, 1fr)이라 긴 이름이 열을 넓히지 못하고, 이름은 타일 안쪽 폭에서 줄바꿈된다.
+          행은 남는 높이를 3등분하되(1fr) 이름이 여러 줄이면 그만큼 높아지고, 넘치면 이 영역만 세로로 스크롤된다. */}
+      <div className="flex-1 min-h-0 px-6 pb-8" style={{ overflowY: "auto" }}>
+        <div
+          className="grid"
+          style={{
+            // 타일 폭을 넓게 잡는다: 가장 큰 글자에서도 'Restaurant' 같은 긴 단어가 한 줄에 들어가게
+            columnGap: 16,
+            rowGap: 24,
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            gridAutoRows: "minmax(min-content, 1fr)",
+            minHeight: "100%",
+          }}
+        >
           {menuItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -71,9 +83,16 @@ export default function Home() {
                 key={item.id}
                 onClick={() => navigate(item.path)}
                 className={`${item.color} text-white rounded-3xl flex flex-col items-center justify-center gap-5 shadow-lg active:scale-95 transition-all duration-200`}
+                style={{ minWidth: 0, padding: "24px 6px" }}
               >
-                <Icon size={120} strokeWidth={2} />
-                <span style={{ fontSize: fs(48), fontWeight: "700", textAlign: "center", wordBreak: "keep-all", lineHeight: 1.3, whiteSpace: "pre-line" }}>
+                <Icon size={112} strokeWidth={2} style={{ flexShrink: 0 }} />
+                {/* 줄바꿈: 번역문의 줄 나눔·보이지 않는 줄바꿈 위치(의미 단위)를 먼저 쓰고,
+                    그래도 타일 폭을 넘는 긴 단어만 글자 단위로 나눈다. 글자를 줄이거나 자르지 않는다. */}
+                <span style={{
+                  width: "100%", minWidth: 0,
+                  fontSize: fs(48), fontWeight: "700", textAlign: "center", lineHeight: 1.25,
+                  whiteSpace: "pre-line", wordBreak: "keep-all", overflowWrap: "anywhere",
+                }}>
                   {t(item.titleKey)}
                 </span>
               </button>

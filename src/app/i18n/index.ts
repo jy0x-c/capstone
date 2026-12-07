@@ -9,8 +9,9 @@ export {
   useLang,
   useEndSession,
   useOnEndSession,
+  useRegisterInlineLanguageSelector,
   type UseI18n,
 } from "./LanguageProvider";
-export { LanguageButton, LanguageToggle } from "./LanguageSelector";
+export { LanguageButton, LanguageToggle, useLanguageDialog, type LanguageDialogControl } from "./LanguageSelector";
 export { formatWon, formatNumber, formatDate, formatDateTime, formatWeekday, formatClock, formatTime12 } from "./format";
 export { normalizeQuery, matchesAnyName } from "./search";

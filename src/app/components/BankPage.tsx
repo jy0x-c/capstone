@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router";
-import { Fragment, useState, type ReactNode } from "react";
-import { useI18n } from "../i18n";
+import { Globe } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { useI18n, useLanguageDialog, useRegisterInlineLanguageSelector, type LanguageDialogControl } from "../i18n";
 import { useKioskNotice } from "./KioskNotice";
 import { fs, fsd, useTextSize } from "../settings";
 import "./BankMain.css";
@@ -37,12 +38,21 @@ function rich(text: string, mark?: (inner: string) => ReactNode): ReactNode {
 }
 const accent = (inner: string) => <span className="accent">{inner}</span>;
 
+/*
+ * 은행 화면의 글자 크기 (BankMain.css의 --bank-fs-k 와 같은 규칙).
+ * 22px보다 큰 글자는 22px를 넘는 부분만 --bank-fs-k(0.72) 비율로 줄인 뒤 사용자 글자 배율을 곱한다.
+ * 화면확대(저시력) 모드의 큰 버튼 글자는 일부러 크게 두므로 이 도우미를 쓰지 않는다(fs 그대로).
+ */
+const bankPx = (px: number) => (px <= 22 ? `${px}px` : `(22px + ${px - 22}px * var(--bank-fs-k, 0.72))`);
+const bfs = (px: number) => `calc(${bankPx(px)} * var(--text-scale, 1))`;
+const bfsd = (px: number) => `calc(${bankPx(px)} * var(--text-scale-display, 1))`;
+
 // ─── Shared ATM outer wrapper ────────────────────────────────────────────────
 // ATM canvas: 1280×800 → scale(1080/1280) → 1080×675 visually, centered in the service area
 // screenClassName: 일반 첫 화면만 "atm-screen--home"을 붙여 캔버스 높이를 1164px로 쓴다 (BankMain.css)
 // 글자 크기 설정: 글자는 fs()/fsd()로 키우고(축소 배율과 별개), 캔버스 높이는 BankMain.css에서
 // 글자 배율만큼 늘려 커진 글자가 들어갈 자리를 만든다 (보통 크기에서는 기존과 같다).
-function AtmPage({ children, onHome, screenClassName }: { children: React.ReactNode; onHome?: () => void; screenClassName?: string }) {
+function AtmPage({ children, onHome, screenClassName, overlay }: { children: React.ReactNode; onHome?: () => void; screenClassName?: string; overlay?: ReactNode }) {
   const atmScale = 1080 / 1280;
   const { t, lang } = useI18n();
 
@@ -69,7 +79,8 @@ function AtmPage({ children, onHome, screenClassName }: { children: React.ReactN
         </header>
         {children}
       </div>
-
+      {/* 화면 전체를 덮는 창(언어 선택): 축소된 캔버스 밖에 그려야 프레임 전체를 덮는다 */}
+      {overlay}
     </div>
   );
 }
@@ -99,6 +110,24 @@ const insertBody: React.CSSProperties = {
   justifyContent: "center", alignItems: "center", gap: 28,
 };
 
+/**
+ * 첫 화면 오른쪽 아래의 언어 선택 버튼 (🌐 언어 선택 / Language).
+ * - 누르면 공통 언어 선택 창이 열린다. 언어 상태는 전역 하나를 그대로 쓴다.
+ * - 이 버튼이 화면에 있는 동안에는 공통 상단 바의 언어 버튼이 숨겨진다(중복 방지).
+ *   첫 화면을 벗어나 이 버튼이 사라지면 등록이 풀려 상단 바 버튼이 다시 보인다.
+ * - 선택 창 자체는 축소된 ATM 캔버스 밖(AtmPage의 overlay)에 그려 화면 전체를 덮는다.
+ */
+function BankLanguageButton({ buttonProps }: { buttonProps: LanguageDialogControl["buttonProps"] }) {
+  const { t } = useI18n();
+  useRegisterInlineLanguageSelector();
+  return (
+    <button {...buttonProps} type="button" className="btn green two-line bank-lang-btn">
+      <Globe size={44} strokeWidth={2.4} aria-hidden="true" />
+      <span className="bank-lang-btn-text" aria-hidden="true">{rich(t("bank.home.languages"))}</span>
+    </button>
+  );
+}
+
 function AtmNumpad({ onInput }: { onInput: (d: string) => void }) {
   const { t } = useI18n();
   const keys = ["1","2","3","4","5","6","7","8","9","clear","0","delete"];
@@ -115,7 +144,7 @@ function AtmNumpad({ onInput }: { onInput: (d: string) => void }) {
             key === "delete" ? "linear-gradient(to bottom, #fde68a, #f59e0b)" :
             "linear-gradient(to bottom, #f9fafb, #e2e8f0)",
           color: key === "clear" || key === "delete" ? "#fff" : "#111827",
-          fontSize: fs(40), fontWeight: 700,
+          fontSize: bfs(40), fontWeight: 700,
           cursor: "pointer", fontFamily: "inherit",
           boxShadow: "0 2px 4px rgba(0,0,0,0.15), 0 1px 0 rgba(255,255,255,0.7) inset",
         }}>
@@ -147,7 +176,7 @@ function AtmCancelBar({
             minHeight: 104, paddingInline: 44, borderRadius: 999,
             border: "3px solid #9ca3af",
             background: "linear-gradient(to bottom, #ffffff, #e5e7eb)",
-            color: "#111827", fontSize: fs(36), fontWeight: 800,
+            color: "#111827", fontSize: bfs(36), fontWeight: 800,
             cursor: "pointer", fontFamily: "inherit",
           }}>{t("bank.back")}</button>
         )}
@@ -158,7 +187,7 @@ function AtmCancelBar({
             minHeight: 104, paddingInline: 44, borderRadius: 999,
             border: "2px solid rgba(255,255,255,0.35)",
             background: "linear-gradient(to bottom, #4ade80, #16a34a, #166534)",
-            color: "#fff", fontSize: fs(36), fontWeight: 700,
+            color: "#fff", fontSize: bfs(36), fontWeight: 700,
             cursor: "pointer", fontFamily: "inherit",
           }}>{onConfirm.label}</button>
         )}
@@ -166,7 +195,7 @@ function AtmCancelBar({
           minHeight: 104, paddingInline: 44, borderRadius: 999,
           border: "2px solid rgba(255,255,255,0.35)",
           background: "linear-gradient(to bottom, #fca5a5, #ef4444, #991b1b)",
-          color: "#fff", fontSize: fs(36), fontWeight: 700,
+          color: "#fff", fontSize: bfs(36), fontWeight: 700,
           cursor: "pointer", fontFamily: "inherit",
         }}>{t("bank.cancelReturn")}</button>
       </div>
@@ -188,6 +217,14 @@ export default function BankPage() {
   const [transferAccount, setTransferAccount] = useState("");
   const [transferAmount, setTransferAmount] = useState(0);
   const [zoomed, setZoomed] = useState(false);
+  // 첫 화면의 다국어 버튼이 여는 공통 언어 선택 창
+  const languageDialog = useLanguageDialog();
+
+  // 비밀번호 4자리를 다 누른 뒤 다음 화면으로 넘어가기 전의 짧은 대기. 화면을 떠나면 정리한다.
+  const pinTimerRef = useRef<number | null>(null);
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  useEffect(() => () => { if (pinTimerRef.current !== null) window.clearTimeout(pinTimerRef.current); }, []);
 
   const reset = () => {
     setStep("main"); setService(null); setPin("");
@@ -206,7 +243,11 @@ export default function BankPage() {
     const next = pin + d;
     setPin(next);
     if (next.length === 4) {
-      setTimeout(() => {
+      if (pinTimerRef.current !== null) window.clearTimeout(pinTimerRef.current);
+      pinTimerRef.current = window.setTimeout(() => {
+        pinTimerRef.current = null;
+        // 그 사이 취소·이전으로 비밀번호 화면을 떠났으면 넘어가지 않는다
+        if (stepRef.current !== "pin") return;
         if (service === "withdrawal") setStep("withdrawal-amount");
         else if (service === "balance") setStep("balance-result");
         else if (service === "transfer") setStep("transfer-bank");
@@ -296,7 +337,7 @@ export default function BankPage() {
   if (step === "main") {
     // (준비 중 안내는 화면확대 모드의 비활성 버튼에서만 쓴다. 일반 첫 화면의 비활성 메뉴는 눌리지 않는다.)
     return (
-      <AtmPage onHome={() => navigate("/")} screenClassName="atm-screen--home">
+      <AtmPage onHome={() => navigate("/")} screenClassName="atm-screen--home" overlay={languageDialog.dialog}>
         <div className="atm-body">
           <div className="side-col left-col">
             {/* 활성 메뉴는 Tab·Enter로도 고를 수 있도록 button (모양은 .btn 그대로) */}
@@ -333,7 +374,7 @@ export default function BankPage() {
             <button type="button" className="btn" onClick={() => selectService("passbook")}>{rich(t("bank.home.passbook"))}</button>
             <div className="btn smaller-text two-line disabled">{rich(t("bank.home.utility"))}</div>
             <div className="btn disabled">{rich(t("bank.home.noCard"))}</div>
-            <div className="btn green two-line disabled">{rich(t("bank.home.languages"))}</div>
+            <BankLanguageButton buttonProps={languageDialog.buttonProps} />
           </div>
         </div>
       </AtmPage>
@@ -481,8 +522,8 @@ export default function BankPage() {
     return (
       <AtmPage>
         <div style={pinBody}>
-          <p style={{ margin: 0, marginBottom: 8, lineHeight: 1.2, fontSize: fsd(52), fontWeight: 800, color: "#1a2a4a" }}>{t("bank.pin.title")}</p>
-          <p style={{ margin: 0, marginBottom: 14, lineHeight: 1.2, fontSize: fs(34), color: "#6b7280" }}>{t("bank.pin.hint")}</p>
+          <p style={{ margin: 0, marginBottom: 8, lineHeight: 1.2, fontSize: bfsd(52), fontWeight: 800, color: "#1a2a4a" }}>{t("bank.pin.title")}</p>
+          <p style={{ margin: 0, marginBottom: 14, lineHeight: 1.2, fontSize: bfs(34), color: "#6b7280" }}>{t("bank.pin.hint")}</p>
           <div style={{ display: "flex", gap: 24, marginBottom: 18 }}>
             {[0,1,2,3].map(i => (
               <div key={i} style={{
@@ -505,8 +546,8 @@ export default function BankPage() {
     return (
       <AtmPage>
         <div style={body}>
-          <p style={{ fontSize: fsd(52), fontWeight: 800, color: "#1a2a4a", marginBottom: 10, alignSelf: "flex-start" }}>{t("bank.withdrawal.title")}</p>
-          <p style={{ fontSize: fs(34), color: "#374151", marginBottom: 18, alignSelf: "flex-start" }}>
+          <p style={{ fontSize: bfsd(52), fontWeight: 800, color: "#1a2a4a", marginBottom: 10, alignSelf: "flex-start" }}>{t("bank.withdrawal.title")}</p>
+          <p style={{ fontSize: bfs(34), color: "#374151", marginBottom: 18, alignSelf: "flex-start" }}>
             {rich(t("bank.withdrawal.balance", { amount: won(MOCK_BALANCE) }), inner => <strong style={{ color: "#166534" }}>{inner}</strong>)}
           </p>
           {/* 일본어·중국어 금액("200,000韓元")은 글자를 키우면 3열 버튼에 들어가지 않아 2열로 놓는다 */}
@@ -518,7 +559,7 @@ export default function BankPage() {
                   border: "3px solid #d1d5db",
                   background: "linear-gradient(to bottom, #f9fafb, #e5e7eb)",
                   // 일본어 표기("700,000ウォン")는 폭이 넓어 버튼(약 338px)에 맞게 조금 줄인다
-                  fontSize: fs(lang === "ja" ? 34 : 40), lineHeight: 1.15, padding: "4px 10px", fontWeight: 700, color: "#111827",
+                  fontSize: bfs(lang === "ja" ? 34 : 40), lineHeight: 1.15, padding: "4px 10px", fontWeight: 700, color: "#111827",
                   boxShadow: "0 2px 6px rgba(0,0,0,0.12), 0 1px 0 rgba(255,255,255,0.8) inset",
                   fontFamily: "inherit",
                 }}>
@@ -529,7 +570,7 @@ export default function BankPage() {
           <div style={{
             width: "100%", padding: "14px 24px",
             background: "#eff6ff", border: "2px solid #bfdbfe",
-            borderRadius: 12, fontSize: fs(28), color: "#1d4ed8", fontWeight: 600,
+            borderRadius: 12, fontSize: bfs(28), color: "#1d4ed8", fontWeight: 600,
           }}>
             💡 {t("bank.withdrawal.otherAmount")}
           </div>
@@ -544,22 +585,22 @@ export default function BankPage() {
     return (
       <AtmPage onHome={() => navigate("/")}>
         <div style={{ ...bodyNoCancelBar, justifyContent: "center", alignItems: "center", gap: 28 }}>
-          <p style={{ fontSize: fsd(52), fontWeight: 800, color: "#1a2a4a" }}>{t("bank.balance.title")}</p>
+          <p style={{ fontSize: bfsd(52), fontWeight: 800, color: "#1a2a4a" }}>{t("bank.balance.title")}</p>
           <div style={{
             minWidth: 700, maxWidth: "100%", padding: "36px 60px",
             background: "linear-gradient(to bottom, #f0fdf4, #dcfce7)",
             border: "3px solid #86efac", borderRadius: 20, textAlign: "center",
           }}>
-            <p style={{ fontSize: fs(30), color: "#6b7280", marginBottom: 8 }}>{t("bank.balance.account", { bank: tx(`bank.banks.${MY_BANK}`), account: MY_ACCOUNT_MASKED })}</p>
-            <p style={{ fontSize: fs(30), color: "#6b7280", marginBottom: 12 }}>{t("bank.balance.label")}</p>
+            <p style={{ fontSize: bfs(30), color: "#6b7280", marginBottom: 8 }}>{t("bank.balance.account", { bank: tx(`bank.banks.${MY_BANK}`), account: MY_ACCOUNT_MASKED })}</p>
+            <p style={{ fontSize: bfs(30), color: "#6b7280", marginBottom: 12 }}>{t("bank.balance.label")}</p>
             {/* 일본어 표기("1,245,300ウォン")는 폭이 넓어 상자(안쪽 580px)에 맞게 줄인다 */}
-            <p style={{ fontSize: fsd(lang === "ja" ? 58 : 72), fontWeight: 800, color: "#166534" }}>{won(MOCK_BALANCE)}</p>
+            <p style={{ fontSize: bfsd(lang === "ja" ? 58 : 72), fontWeight: 800, color: "#166534" }}>{won(MOCK_BALANCE)}</p>
           </div>
           <button onClick={reset} style={{
             minWidth: 500, minHeight: 88, padding: "0 40px", borderRadius: 999,
             background: "linear-gradient(to bottom, #4ade80, #16a34a, #166534)",
             border: "2px solid rgba(255,255,255,0.4)",
-            color: "#fff", fontSize: fs(48), fontWeight: 700,
+            color: "#fff", fontSize: bfs(48), fontWeight: 700,
             cursor: "pointer", fontFamily: "inherit",
             display: "flex", alignItems: "center", justifyContent: "center", gap: 12,
           }}>{t("bank.startOver")}</button>
@@ -573,7 +614,7 @@ export default function BankPage() {
     return (
       <AtmPage>
         <div style={body}>
-          <p style={{ fontSize: fsd(52), fontWeight: 800, color: "#1a2a4a", marginBottom: 20, alignSelf: "flex-start" }}>{t("bank.transfer.bankTitle")}</p>
+          <p style={{ fontSize: bfsd(52), fontWeight: 800, color: "#1a2a4a", marginBottom: 20, alignSelf: "flex-start" }}>{t("bank.transfer.bankTitle")}</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, width: "100%" }}>
             {BANKS.map(bank => (
               <button key={bank} onClick={() => { setTransferBank(bank); setStep("transfer-account"); }}
@@ -584,7 +625,7 @@ export default function BankPage() {
                     ? "linear-gradient(to bottom, #bbf7d0, #4ade80)"
                     : "linear-gradient(to bottom, #f9fafb, #e5e7eb)",
                   // 영어 은행명은 길어 버튼(약 338px) 안에 들어가도록 줄이고 두 줄까지 허용한다
-                  fontSize: fs(lang === "en" ? 28 : 34), fontWeight: 700,
+                  fontSize: bfs(lang === "en" ? 28 : 34), fontWeight: 700,
                   ...(lang === "ko" ? {} : { lineHeight: 1.15, padding: "0 10px", overflowWrap: "anywhere" as const }),
                   color: transferBank === bank ? "#166534" : "#111827",
                   boxShadow: "0 2px 6px rgba(0,0,0,0.12), 0 1px 0 rgba(255,255,255,0.8) inset",
@@ -605,14 +646,14 @@ export default function BankPage() {
     return (
       <AtmPage>
         <div style={body}>
-          <p style={{ margin: 0, lineHeight: 1.2, fontSize: fsd(48), fontWeight: 800, color: "#1a2a4a", marginBottom: 8, alignSelf: "flex-start" }}>{t("bank.transfer.accountTitle")}</p>
-          <p style={{ margin: 0, lineHeight: 1.2, fontSize: fs(30), color: "#166534", fontWeight: 700, marginBottom: 12, alignSelf: "flex-start" }}>{t("bank.transfer.selectedBank", { bank: transferBank ? tx(`bank.banks.${transferBank}`) : "" })}</p>
+          <p style={{ margin: 0, lineHeight: 1.2, fontSize: bfsd(48), fontWeight: 800, color: "#1a2a4a", marginBottom: 8, alignSelf: "flex-start" }}>{t("bank.transfer.accountTitle")}</p>
+          <p style={{ margin: 0, lineHeight: 1.2, fontSize: bfs(30), color: "#166534", fontWeight: 700, marginBottom: 12, alignSelf: "flex-start" }}>{t("bank.transfer.selectedBank", { bank: transferBank ? tx(`bank.banks.${transferBank}`) : "" })}</p>
           <div style={{
             // 보통 크기에서는 기존처럼 84px(세로 공간이 모자라 조금 줄어든다), 글자를 키우면 상자도 함께 높아진다
             width: "100%", height: `calc(84px * var(--text-scale, 1))`, marginBottom: 14,
             background: "#f1f5f9", border: "3px solid #cbd5e1", borderRadius: 12,
             display: "flex", alignItems: "center", justifyContent: "center", overflowWrap: "anywhere",
-            fontSize: fs(46), fontWeight: 700, color: "#111827", letterSpacing: "0.08em",
+            fontSize: bfs(46), fontWeight: 700, color: "#111827", letterSpacing: "0.08em",
           }}>
             {transferAccount || "─ ─ ─ ─ ─ ─ ─ ─"}
           </div>
@@ -634,13 +675,13 @@ export default function BankPage() {
     return (
       <AtmPage>
         <div style={body}>
-          <p style={{ fontSize: fsd(48), fontWeight: 800, color: "#1a2a4a", marginBottom: 14, alignSelf: "flex-start" }}>{t("bank.transfer.amountTitle")}</p>
+          <p style={{ fontSize: bfsd(48), fontWeight: 800, color: "#1a2a4a", marginBottom: 14, alignSelf: "flex-start" }}>{t("bank.transfer.amountTitle")}</p>
           <div style={{
             width: "100%", minHeight: 84, marginBottom: 14,
             background: "#f1f5f9", border: "3px solid #cbd5e1", borderRadius: 12,
             display: "flex", alignItems: "center", justifyContent: "flex-end",
             padding: "0 32px",
-            fontSize: fs(50), fontWeight: 700, color: "#111827",
+            fontSize: bfs(50), fontWeight: 700, color: "#111827",
           }}>
             {won(transferAmount)}
           </div>
@@ -653,7 +694,7 @@ export default function BankPage() {
                   background: transferAmount === amt
                     ? "linear-gradient(to bottom, #bbf7d0, #4ade80)"
                     : "linear-gradient(to bottom, #f9fafb, #e5e7eb)",
-                  fontSize: fs(36), fontWeight: 700,
+                  fontSize: bfs(36), fontWeight: 700,
                   color: transferAmount === amt ? "#166534" : "#111827",
                   fontFamily: "inherit",
                 }}>
@@ -667,7 +708,7 @@ export default function BankPage() {
               width: "100%", minHeight: 76, borderRadius: 999,
               background: "linear-gradient(to bottom, #4ade80, #16a34a, #166534)",
               border: "2px solid rgba(255,255,255,0.4)",
-              color: "#fff", fontSize: fs(38), fontWeight: 700,
+              color: "#fff", fontSize: bfs(38), fontWeight: 700,
               cursor: "pointer", fontFamily: "inherit",
             }}>{t("bank.next")}</button>
           )}
@@ -688,14 +729,14 @@ export default function BankPage() {
             display: "flex", alignItems: "center", justifyContent: "center",
             fontSize: 90, boxShadow: "0 8px 24px rgba(0,0,0,0.2)",
           }}>💵</div>
-          <p style={{ fontSize: fs(52), fontWeight: 700, color: "#1a2a4a", textAlign: "center", lineHeight: 1.6 }}>
+          <p style={{ fontSize: bfs(52), fontWeight: 700, color: "#1a2a4a", textAlign: "center", lineHeight: 1.6 }}>
             {rich(t("bank.depositInsert.prompt"))}
           </p>
           <button onClick={() => setStep("complete")} style={{
             minHeight: 90, paddingInline: 80, borderRadius: 999,
             background: "linear-gradient(to bottom, #fdba74, #f97316, #c2410c)",
             border: "2px solid rgba(255,255,255,0.4)",
-            color: "#fff", fontSize: fs(42), fontWeight: 700,
+            color: "#fff", fontSize: bfs(42), fontWeight: 700,
             cursor: "pointer", fontFamily: "inherit",
           }}>{t("bank.depositInsert.done")}</button>
         </div>
@@ -715,14 +756,14 @@ export default function BankPage() {
             display: "flex", alignItems: "center", justifyContent: "center",
             fontSize: 90, boxShadow: "0 8px 24px rgba(0,0,0,0.2)",
           }}>📔</div>
-          <p style={{ fontSize: fs(52), fontWeight: 700, color: "#1a2a4a", textAlign: "center", lineHeight: 1.6 }}>
+          <p style={{ fontSize: bfs(52), fontWeight: 700, color: "#1a2a4a", textAlign: "center", lineHeight: 1.6 }}>
             {rich(t("bank.passbookInsert.prompt"))}
           </p>
           <button onClick={() => setStep("complete")} style={{
             minHeight: 90, paddingInline: 80, borderRadius: 999,
             background: "linear-gradient(to bottom, #5eead4, #0d9488, #115e59)",
             border: "2px solid rgba(255,255,255,0.4)",
-            color: "#fff", fontSize: fs(42), fontWeight: 700,
+            color: "#fff", fontSize: bfs(42), fontWeight: 700,
             cursor: "pointer", fontFamily: "inherit",
           }}>{t("bank.passbookInsert.done")}</button>
         </div>
@@ -736,7 +777,7 @@ export default function BankPage() {
     return (
       <AtmPage>
         <div style={body}>
-          <p style={{ fontSize: fsd(52), fontWeight: 800, color: "#1a2a4a", marginBottom: 18, alignSelf: "flex-start" }}>{t("bank.confirm.title")}</p>
+          <p style={{ fontSize: bfsd(52), fontWeight: 800, color: "#1a2a4a", marginBottom: 18, alignSelf: "flex-start" }}>{t("bank.confirm.title")}</p>
           <div style={{
             width: "100%", padding: "22px 40px", marginBottom: 18,
             background: "#f8fafc", border: "3px solid #e2e8f0", borderRadius: 16,
@@ -745,31 +786,31 @@ export default function BankPage() {
               display: "flex", justifyContent: "space-between", gap: 24,
               paddingBottom: 14, borderBottom: "2px solid #e2e8f0", marginBottom: 14,
             }}>
-              <span style={{ fontSize: fs(34), color: "#6b7280" }}>{t("bank.confirm.serviceType")}</span>
-              <span style={{ fontSize: fs(34), fontWeight: 700, textAlign: "right", overflowWrap: "anywhere", minWidth: 0, color: "#111827" }}>{service && service !== "balance" ? tx(`bank.service.${service}`) : ""}</span>
+              <span style={{ fontSize: bfs(34), color: "#6b7280" }}>{t("bank.confirm.serviceType")}</span>
+              <span style={{ fontSize: bfs(34), fontWeight: 700, textAlign: "right", overflowWrap: "anywhere", minWidth: 0, color: "#111827" }}>{service && service !== "balance" ? tx(`bank.service.${service}`) : ""}</span>
             </div>
             {service === "withdrawal" && (
               <div style={{ display: "flex", justifyContent: "space-between", gap: 24 }}>
-                <span style={{ fontSize: fs(34), color: "#6b7280" }}>{t("bank.confirm.withdrawAmount")}</span>
-                <span style={{ fontSize: fs(42), fontWeight: 800, textAlign: "right", overflowWrap: "anywhere", minWidth: 0, color: "#166534" }}>{won(withdrawalAmount)}</span>
+                <span style={{ fontSize: bfs(34), color: "#6b7280" }}>{t("bank.confirm.withdrawAmount")}</span>
+                <span style={{ fontSize: bfs(42), fontWeight: 800, textAlign: "right", overflowWrap: "anywhere", minWidth: 0, color: "#166534" }}>{won(withdrawalAmount)}</span>
               </div>
             )}
             {service === "transfer" && (<>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 24, marginBottom: 10 }}>
-                <span style={{ fontSize: fs(34), color: "#6b7280" }}>{t("bank.confirm.toBank")}</span>
-                <span style={{ fontSize: fs(34), fontWeight: 700, textAlign: "right", overflowWrap: "anywhere", minWidth: 0 }}>{transferBank ? tx(`bank.banks.${transferBank}`) : ""}</span>
+                <span style={{ fontSize: bfs(34), color: "#6b7280" }}>{t("bank.confirm.toBank")}</span>
+                <span style={{ fontSize: bfs(34), fontWeight: 700, textAlign: "right", overflowWrap: "anywhere", minWidth: 0 }}>{transferBank ? tx(`bank.banks.${transferBank}`) : ""}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 24, marginBottom: 10 }}>
-                <span style={{ fontSize: fs(34), color: "#6b7280" }}>{t("bank.confirm.accountNo")}</span>
-                <span style={{ fontSize: fs(34), fontWeight: 700, textAlign: "right", overflowWrap: "anywhere", minWidth: 0 }}>{transferAccount}</span>
+                <span style={{ fontSize: bfs(34), color: "#6b7280" }}>{t("bank.confirm.accountNo")}</span>
+                <span style={{ fontSize: bfs(34), fontWeight: 700, textAlign: "right", overflowWrap: "anywhere", minWidth: 0 }}>{transferAccount}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 24 }}>
-                <span style={{ fontSize: fs(34), color: "#6b7280" }}>{t("bank.confirm.transferAmount")}</span>
-                <span style={{ fontSize: fs(42), fontWeight: 800, textAlign: "right", overflowWrap: "anywhere", minWidth: 0, color: "#166534" }}>{won(transferAmount)}</span>
+                <span style={{ fontSize: bfs(34), color: "#6b7280" }}>{t("bank.confirm.transferAmount")}</span>
+                <span style={{ fontSize: bfs(42), fontWeight: 800, textAlign: "right", overflowWrap: "anywhere", minWidth: 0, color: "#166534" }}>{won(transferAmount)}</span>
               </div>
             </>)}
             {service === "utility" && (
-              <p style={{ fontSize: fs(34), color: "#6b7280", textAlign: "center" }}>{t("bank.confirm.utilityHint")}</p>
+              <p style={{ fontSize: bfs(34), color: "#6b7280", textAlign: "center" }}>{t("bank.confirm.utilityHint")}</p>
             )}
           </div>
           <div style={{ display: "flex", gap: 14, width: "100%" }}>
@@ -781,14 +822,14 @@ export default function BankPage() {
               flex: 1, minHeight: 104, borderRadius: 999,
               background: "linear-gradient(to bottom, #6b7280, #4b5563)",
               border: "3px solid #374151",
-              color: "#fff", fontSize: fs(36), fontWeight: 800,
+              color: "#fff", fontSize: bfs(36), fontWeight: 800,
               cursor: "pointer", fontFamily: "inherit",
             }}>{t("bank.back")}</button>
             <button onClick={() => setStep("complete")} style={{
               flex: 2, minHeight: 104, borderRadius: 999,
               background: "linear-gradient(to bottom, #4ade80, #16a34a, #166534)",
               border: "2px solid rgba(255,255,255,0.4)",
-              color: "#fff", fontSize: fs(38), fontWeight: 700,
+              color: "#fff", fontSize: bfs(38), fontWeight: 700,
               cursor: "pointer", fontFamily: "inherit",
             }}>{t("bank.confirm.proceed")}</button>
           </div>
@@ -809,16 +850,16 @@ export default function BankPage() {
             display: "flex", alignItems: "center", justifyContent: "center",
             fontSize: 80, boxShadow: "0 8px 24px rgba(0,0,0,0.15)",
           }}>✓</div>
-          <p style={{ fontSize: fsd(58), fontWeight: 800, color: "#166534", textAlign: "center" }}>{t("bank.complete.title")}</p>
-          {service === "withdrawal" && <p style={{ fontSize: fs(38), color: "#374151" }}>{t("bank.complete.withdrawal", { amount: won(withdrawalAmount) })}</p>}
-          {service === "transfer" && <p style={{ fontSize: fs(38), color: "#374151" }}>{t("bank.complete.transfer", { amount: won(transferAmount) })}</p>}
-          {service === "deposit" && <p style={{ fontSize: fs(38), color: "#374151" }}>{t("bank.complete.deposit")}</p>}
-          {service === "passbook" && <p style={{ fontSize: fs(38), color: "#374151" }}>{t("bank.complete.passbook")}</p>}
+          <p style={{ fontSize: bfsd(58), fontWeight: 800, color: "#166534", textAlign: "center" }}>{t("bank.complete.title")}</p>
+          {service === "withdrawal" && <p style={{ fontSize: bfs(38), color: "#374151" }}>{t("bank.complete.withdrawal", { amount: won(withdrawalAmount) })}</p>}
+          {service === "transfer" && <p style={{ fontSize: bfs(38), color: "#374151" }}>{t("bank.complete.transfer", { amount: won(transferAmount) })}</p>}
+          {service === "deposit" && <p style={{ fontSize: bfs(38), color: "#374151" }}>{t("bank.complete.deposit")}</p>}
+          {service === "passbook" && <p style={{ fontSize: bfs(38), color: "#374151" }}>{t("bank.complete.passbook")}</p>}
           <div style={{
             // 보통 크기에서는 80% 폭 그대로, 글자가 커지면 한 줄에 들어가도록 100%까지 넓어진다
             minWidth: "80%", maxWidth: "100%", padding: "14px 28px",
             background: "#fefce8", border: "3px solid #fde68a",
-            borderRadius: 14, fontSize: fs(34), color: "#854d0e", fontWeight: 600, textAlign: "center",
+            borderRadius: 14, fontSize: bfs(34), color: "#854d0e", fontWeight: 600, textAlign: "center",
           }}>
             {service === "withdrawal" ? `💵 ${t("bank.complete.takeCash")}` :
               service === "passbook" ? `📔 ${t("bank.complete.takePassbook")}` :
@@ -828,7 +869,7 @@ export default function BankPage() {
             minWidth: 500, minHeight: 86, padding: "0 40px", borderRadius: 999,
             background: "linear-gradient(to bottom, #4ade80, #16a34a, #166534)",
             border: "2px solid rgba(255,255,255,0.4)",
-            color: "#fff", fontSize: fs(46), fontWeight: 700,
+            color: "#fff", fontSize: bfs(46), fontWeight: 700,
             cursor: "pointer", fontFamily: "inherit",
             display: "flex", alignItems: "center", justifyContent: "center", gap: 12,
           }}>{t("bank.startOver")}</button>
