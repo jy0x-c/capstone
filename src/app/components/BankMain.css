@@ -45,7 +45,16 @@
 /* ---- The screen itself --------------------------------------------------- */
 .atm-screen {
   width: var(--screen-w);
-  height: var(--screen-h);
+  /* 은행 화면의 기본 글자 크기 조정값. 22px보다 큰 글자는 22px를 넘는 부분만 이 비율로 줄인다:
+       글자 크기 = (22px + (원래 크기 − 22px) × --bank-fs-k) × 사용자 글자 배율(--text-scale)
+     예) 42 → 36.4px, 34 → 30.6px, 26 → 24.9px. 22px 이하의 작은 글자는 그대로 둔다(더 작아지지 않게).
+     큰 글자일수록 더 많이 줄지만 크기 순서(제목 > 본문 > 보조 설명)는 그대로 유지된다.
+     화면 축소 배율·버튼 크기와는 무관하고, 보통 → 크게 → 매우 크게의 확대 비율도 그대로다.
+     BankPage.tsx의 bfs()/bfsd()가 같은 값을 쓴다. 1로 두면 조정 전 크기다. */
+  --bank-fs-k: 0.72;
+  /* 글자 크기 설정: 글자 배율만큼 캔버스 높이를 늘린다 (보통 800 / 크게 950 / 매우 크게 1100px, 표시 675 / 802 / 928px).
+     가로 폭·축소 배율(1080/1280)은 그대로다. 남은 화면 높이(매우 크게 약 1726px) 안에 들어간다. */
+  height: calc(var(--screen-h) + (var(--text-scale, 1) - 1) * 1000px);
   position: relative;
   overflow: hidden;
   background:
@@ -142,7 +151,7 @@
     );
   color: var(--tx);
   font-weight: 800;
-  font-size: 26px;
+  font-size: calc((22px + 4px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1));
   letter-spacing: -0.02em;
   line-height: 1.05;
   text-align: center;
@@ -177,9 +186,9 @@
   pointer-events: none;
 }
 
-.btn.small-text  { font-size: 21px; }
+.btn.small-text  { font-size: calc(21px * var(--text-scale, 1)); }
 .btn.smaller-text {
-  font-size: 17px;
+  font-size: calc(17px * var(--text-scale, 1));
   line-height: 1.1;
   letter-spacing: -0.03em;
   text-wrap: balance;
@@ -200,7 +209,7 @@
   --c3: var(--btn-green-2);
   --c4: var(--btn-green-3);
   --tx: var(--btn-green-text);
-  font-size: 22px;
+  font-size: calc(22px * var(--text-scale, 1));
 }
 .btn.deep {
   --c1: #b8d4f0;
@@ -249,7 +258,7 @@
   width: 100%;
   max-width: 460px;
   color: var(--info-text);
-  font-size: 22px;
+  font-size: calc(22px * var(--text-scale, 1));
   font-weight: 700;
   letter-spacing: -0.01em;
   padding: 4px 6px 0;
@@ -270,7 +279,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 22px;
+  font-size: calc(22px * var(--text-scale, 1));
   font-weight: 700;
   text-align: center;
 }
@@ -283,7 +292,7 @@
   height: 108px;
   border-radius: 22px;
   color: #fff;
-  font-size: 38px;
+  font-size: calc((22px + 16px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1));
   font-weight: 800;
   letter-spacing: -0.02em;
   border: 1.5px solid rgba(255,255,255,.9);
@@ -327,7 +336,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 26px;
+  font-size: calc((22px + 4px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1));
   font-weight: 900;
   position: relative;
   box-shadow: 0 1px 0 rgba(0,0,0,.25);
@@ -351,7 +360,7 @@
   line-height: 1.05;
 }
 .btn-zoom .label-sub {
-  font-size: 22px;
+  font-size: calc(22px * var(--text-scale, 1));
   font-weight: 700;
   opacity: .95;
   margin-top: 4px;
@@ -361,28 +370,41 @@
    가로 1280px·축소율(1080/1280 = 0.84375)은 그대로 두고 높이만 800 → 1164px (표시 1080×982).
    아래 수치는 원본 좌표 기준이고, 주석의 '표시'는 0.84375를 곱한 1080×1920 화면 크기.
    거래 단계·화면확대 모드는 이 클래스가 없어 기존 1280×800 좌표를 그대로 쓴다. */
-.atm-screen.atm-screen--home { height: 1164px; }
+.atm-screen.atm-screen--home { height: calc(1164px + (var(--text-scale, 1) - 1) * 1100px); }   /* 크게 1329 / 매우 크게 1494px (표시 1121 / 1261px) */
 
 /* 좌우 메뉴 열 290 → 330px (긴 메뉴명이 큰 글씨로 한 줄에 들어가도록) */
 .atm-screen--home .atm-body {
-  grid-template-columns: 330px 1fr 330px;
+  /* 글자 크기를 키우면 메뉴 열도 조금 넓힌다 (보통 330 / 크게 345 / 매우 크게 360px). 가운데 포스터 열이 그만큼 좁아진다 */
+  grid-template-columns: calc(330px + (var(--text-scale, 1) - 1) * 100px) 1fr calc(330px + (var(--text-scale, 1) - 1) * 100px);
   padding-top: 16px;
   padding-bottom: 48px;
 }
 
-/* 메뉴 5개씩: 버튼 166px(표시 140px), 간격 38px(표시 32px) — 110 + 16 + 8 + 982 + 48 = 1164 */
+/* 메뉴 5개씩: 버튼 166px(표시 140px), 간격 38px(표시 32px) — 110 + 16 + 8 + 982 + 48 = 1164
+   글자 크기를 키우면 캔버스가 높아진 만큼 버튼이 함께 높아진다(flex: 1, 최소 166px). 모서리 반지름을 고정해
+   높아진 버튼이 원에 가까워지며 윗줄·아랫줄 글자가 둥근 테두리 밖으로 나가지 않게 한다. */
 .atm-screen--home .side-col { gap: 38px; }
 .atm-screen--home .btn {
-  height: 166px;
-  padding: 0 18px;
-  font-size: 42px;          /* 활성 한 줄: 표시 약 35px */
+  height: auto;
+  min-height: 166px;
+  flex: 1 1 0;
+  border-radius: 83px;
+  /* 좌우 여백: 보통 18px, 매우 크게 9px (긴 메뉴명이 한 줄에 더 들어가게) */
+  padding: 0 calc(18px - (var(--text-scale, 1) - 1) * 30px);
+  font-size: calc((22px + 20px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1));          /* 활성 한 줄: 표시 약 35px */
   line-height: 1.1;
 }
-.atm-screen--home .btn.small-text { font-size: 38px; }   /* 송금 두 줄: 표시 약 32px */
+.atm-screen--home .btn.small-text { font-size: calc((22px + 16px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); }   /* 송금 두 줄: 표시 약 32px */
 .atm-screen--home .btn.two-line { line-height: 1.12; }
-.atm-screen--home .btn.disabled { font-size: 34px; }     /* 비활성: 표시 약 29px */
+.atm-screen--home .btn.disabled { font-size: calc((22px + 12px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); }     /* 비활성: 표시 약 29px */
+/* 다국어 버튼(오른쪽 아래): 누르면 공통 언어 선택 창이 열린다. 글자 크기는 비활성 메뉴였을 때와 같게 둔다 */
+.atm-screen--home .btn.bank-lang-btn { gap: 12px; }
+.atm-screen--home .bank-lang-btn svg { flex-shrink: 0; }
+.atm-screen--home .bank-lang-btn-text { min-width: 0; text-align: center; overflow-wrap: anywhere; }
+.atm-screen--home .btn.green { font-size: calc((22px + 12px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); }
+.atm-screen--home button.btn { cursor: pointer; }
 /* 버튼이 높아져도 윗부분 광택이 글자를 덮지 않고 둥근 모서리 밖으로 나오지 않도록 */
-.atm-screen--home .btn::before { top: 8px; left: 52px; right: 52px; height: 20%; }
+.atm-screen--home .btn::before { top: 8px; left: 52px; right: 52px; height: 33.2px; }   /* 166px의 20%. 버튼이 높아져도 광택은 그대로 */
 .atm-screen--home .btn:focus-visible,
 .atm-screen--home .btn-zoom:focus-visible {
   outline: 5px solid #0b1f3a;
@@ -406,13 +428,56 @@
   aspect-ratio: 540 / 353;
 }
 /* 기번·운영시간·권종: 보조 정보 (22 → 26px, 표시 약 22px) */
-.atm-screen--home .info-block { font-size: 26px; padding: 0 8px; }
-.atm-screen--home .info-row { grid-template-columns: 130px 18px 1fr; }
-.atm-screen--home .info-notes { margin-top: 10px; font-size: 26px; }
+.atm-screen--home .info-block { font-size: calc((22px + 4px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); padding: 0 8px; }
+.atm-screen--home .info-row { grid-template-columns: minmax(130px, auto) 18px 1fr; }
+.atm-screen--home .info-notes { margin-top: 10px; font-size: calc((22px + 4px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); }
 /* 화면확대 버튼 (108 → 140px, 글자 38 → 44px) */
-.atm-screen--home .btn-zoom { margin-top: 0; height: 140px; font-size: 44px; }
-.atm-screen--home .btn-zoom .label-sub { font-size: 26px; }
-.atm-screen--home .btn-zoom .zoom-icon { width: 54px; height: 54px; font-size: 30px; }
+.atm-screen--home .btn-zoom { margin-top: 0; height: auto; min-height: 140px; padding: 8px 16px; text-align: center; font-size: calc((22px + 22px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); }
+.atm-screen--home .btn-zoom .label-sub { font-size: calc((22px + 4px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); }
+.atm-screen--home .btn-zoom .zoom-icon { width: 54px; height: 54px; font-size: calc((22px + 8px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); }
+
+/* ---- 다국어 보정 (한국어 화면에는 적용되지 않는다) --------------------------
+   .atm-screen의 lang 속성(BankPage.tsx)이 현재 표시 언어다.
+   영어·일본어·중국어는 메뉴명이 길어 글자를 조금 줄이고 두 줄로 나눠 쓴다. */
+.atm-screen--home:not(:lang(ko)) .btn {
+  font-size: calc((22px + 10px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1));
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.atm-screen--home:not(:lang(ko)) .btn.small-text { font-size: calc((22px + 6px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); }
+.atm-screen--home:not(:lang(ko)) .btn.disabled { font-size: calc((22px + 4px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); }
+/* 언어 선택 버튼(언어 선택 / Language)은 한국어 화면과 같은 크기 */
+.atm-screen--home:not(:lang(ko)) .btn.green { font-size: calc((22px + 12px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); line-height: 1.12; }
+.atm-screen--home:not(:lang(ko)) .info-notes { font-size: calc(22px * var(--text-scale, 1)); }
+.atm-screen--home:not(:lang(ko)) .btn-zoom { font-size: calc((22px + 18px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); }
+.atm-screen--home:not(:lang(ko)) .btn-zoom .label-sub { font-size: calc((22px + 2px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); }
+
+/* 보이스피싱 포스터(이미지 속 글이 한국어)의 내용을 글로 옮긴 안내 — 비한국어 화면에서만 그려진다 */
+.poster-caption {
+  width: 100%;
+  margin: -14px 0 0;
+  padding: 0 8px;
+  color: var(--info-text);
+  font-size: calc(21px * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* 취소/확인 버튼: 한국어 두 글자용 넓은 자간(0.4em)을 긴 단어에서는 줄인다 */
+.atm-screen:not(:lang(ko)) .action-btn {
+  font-size: calc((22px + 14px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1));
+  letter-spacing: 0.03em;
+  text-indent: 0;
+  padding: 0 16px;
+  line-height: 1.1;
+}
+
+/* 유의사항 본문: 줄 수가 늘어도 투입구 그림이 패널 밖으로 밀리지 않게 줄 간격을 줄인다 */
+.atm-screen:not(:lang(ko)) .warning-title { font-size: calc((22px + 18px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1)); }
+.atm-screen:not(:lang(ko)) .warning-body { line-height: 1.4; }
 
 /* ========================================================================
    Phone-ratio wrapper — landscape ATM (1280×800) letterboxed into 9:19.5
@@ -503,7 +568,7 @@
 .warning-title {
   margin: 4px 0 18px;
   text-align: center;
-  font-size: 44px;
+  font-size: calc((22px + 22px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1));
   font-weight: 900;
   letter-spacing: -0.02em;
   color: #1c1c1c;
@@ -513,7 +578,7 @@
 }
 
 .warning-body {
-  font-size: 24px;
+  font-size: calc((22px + 2px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1));
   font-weight: 600;
   line-height: 1.6;
   color: #1c1c1c;
@@ -584,7 +649,7 @@
   grid-template-columns: 1fr 1fr auto;
   align-items: center;
   gap: 8px;
-  font-size: 20px;
+  font-size: calc(20px * var(--text-scale, 1));
   font-weight: 700;
   color: #222;
 }
@@ -597,8 +662,8 @@
 .slot-label .col + .col {
   border-left: 1px solid #c2cad6;
 }
-.slot-label .ko { font-size: 20px; font-weight: 800; }
-.slot-label .en { font-size: 13px; font-weight: 600; color: #6a7689; letter-spacing: .02em; }
+.slot-label .ko { font-size: calc(20px * var(--text-scale, 1)); font-weight: 800; }
+.slot-label .en { font-size: calc(13px * var(--text-scale, 1)); font-weight: 600; color: #6a7689; letter-spacing: .02em; }
 .slot-label .icon {
   width: 38px;
   height: 30px;
@@ -635,11 +700,12 @@
   gap: 24px;
 }
 .action-btn {
-  width: 320px;
-  height: 92px;
+  min-width: 320px;
+  min-height: 92px;
+  padding: 0 20px;
   border-radius: 999px;
   border: 1.5px solid rgba(255,255,255,.9);
-  font-size: 40px;
+  font-size: calc((22px + 18px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1));
   font-weight: 900;
   letter-spacing: 0.4em;
   text-indent: 0.4em;
@@ -727,7 +793,7 @@
 
 .insert-titlebar {
   position: relative;
-  height: 88px;
+  min-height: 88px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -743,7 +809,7 @@
 }
 .insert-titlebar h1 {
   margin: 0;
-  font-size: 46px;
+  font-size: calc((22px + 24px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1));
   font-weight: 900;
   letter-spacing: -0.02em;
   color: #1c1c1c;
@@ -753,7 +819,7 @@
 .insert-prompt {
   margin: 40px 0 0;
   text-align: center;
-  font-size: 32px;
+  font-size: calc((22px + 10px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1));
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #1c1c1c;
@@ -832,8 +898,8 @@
   border-radius: 3px;
   z-index: 1;
 }
-.passbook .slot-bar .label .ko { font-size: 14px; font-weight: 800; color: #222; letter-spacing: -0.02em; }
-.passbook .slot-bar .label .en { font-size: 10px; font-weight: 700; color: #6a7689; }
+.passbook .slot-bar .label .ko { font-size: calc(14px * var(--text-scale, 1)); font-weight: 800; color: #222; letter-spacing: -0.02em; }
+.passbook .slot-bar .label .en { font-size: calc(10px * var(--text-scale, 1)); font-weight: 700; color: #6a7689; }
 .passbook .slot-bar .label .ic { width: 16px; height: 12px; border: 1.5px solid #2a3a55; border-radius: 2px; position: relative; }
 .passbook .slot-bar .label .ic::before { content: ""; position: absolute; inset: 2px 2px auto 2px; height: 2px; background: #2a3a55; }
 
@@ -949,8 +1015,8 @@
     );
   pointer-events: none;
 }
-.cardslot .card-front .ko { position: relative; font-size: 17px; font-weight: 800; color: #1c4a7a; letter-spacing: -0.02em; }
-.cardslot .card-front .en { position: relative; font-size: 10px; font-weight: 700; color: #34618a; }
+.cardslot .card-front .ko { position: relative; font-size: calc(17px * var(--text-scale, 1)); font-weight: 800; color: #1c4a7a; letter-spacing: -0.02em; }
+.cardslot .card-front .en { position: relative; font-size: calc(10px * var(--text-scale, 1)); font-weight: 700; color: #34618a; }
 .cardslot .card-front .ic { position: relative; margin-left: auto; width: 22px; height: 16px; border: 1.5px solid #1c4a7a; border-radius: 2px; background: #fff; }
 
 .atm-illus {
@@ -985,7 +1051,7 @@
 .atm-illus .brand-tag {
   position: absolute;
   top: 4px; right: 8px;
-  font-size: 9px;
+  font-size: calc(9px * var(--text-scale, 1));
   font-weight: 800;
   letter-spacing: 0.1em;
   color: rgba(80, 110, 150, .55);
@@ -1055,9 +1121,22 @@
   justify-content: flex-start;
 }
 .action-row.single .action-btn.cancel {
-  width: 260px;
-  height: 78px;
-  font-size: 36px;
+  min-width: 260px;
+  min-height: 78px;
+  font-size: calc((22px + 14px * var(--bank-fs-k, 0.72)) * var(--text-scale, 1));
   letter-spacing: 0.3em;
   text-indent: 0.3em;
+}
+
+/* ---- 글자 크기 설정(크게·매우 크게)에서만 ----------------------------------
+   한국어 메뉴명·안내문이 커져 줄이 바뀔 때 낱말 중간(예: "출" / "금")이 아니라 낱말·괄호 경계에서 나뉘게 한다.
+   보통 크기에서는 줄바꿈이 생기지 않는 문구라 적용하지 않는다(기존 화면 그대로). */
+:root[data-text-size="large"] .atm-screen:lang(ko) .btn,
+:root[data-text-size="xlarge"] .atm-screen:lang(ko) .btn,
+:root[data-text-size="large"] .atm-screen:lang(ko) .warning-body,
+:root[data-text-size="xlarge"] .atm-screen:lang(ko) .warning-body,
+:root[data-text-size="large"] .atm-screen:lang(ko) .info-notes,
+:root[data-text-size="xlarge"] .atm-screen:lang(ko) .info-notes {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }

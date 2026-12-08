@@ -26,9 +26,10 @@
         user-select: none;
         touch-action: manipulation;
       }
+      /* 화면 크기는 100vh 대신 문서 높이(100%)를 따른다. 실제 화면 맞춤은 KioskStage가 가용 영역을 재서 한다. */
       #root {
-        width: 100vw;
-        height: 100vh;
+        width: 100%;
+        height: 100%;
         overflow: hidden;
       }
     </style>

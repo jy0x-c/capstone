@@ -4,10 +4,15 @@
 
 import { firstInitial } from "./busHangul";
 
-export const DEPARTURE = "전주";
-export type BusGrade = "우등" | "프리미엄";
-/** 체험 사이트 운행 목록에 쓰인 회사명. 시간표·요금·잔여석은 이 회사의 실제 정보가 아니라 연습용 값이다. */
-export const BUS_COMPANY = "금호고속";
+// 화면에 보이는 이름은 모두 번역 리소스(i18n/messages/bus.ts)에 있다. 여기 값은 언어와 무관한 ID다.
+//   터미널 bus.terminal.<id> · 지역 bus.region.<id> · 회사 bus.company.<id> · 등급 bus.grade.<id> · 승객 bus.passenger.<id>
+
+/** 출발 터미널(전주) ID */
+export const DEPARTURE_ID = "jeonju";
+/** 버스 등급 ID (excellent = 우등, premium = 프리미엄) */
+export type BusGrade = "excellent" | "premium";
+/** 체험 사이트 운행 목록에 쓰인 회사(금호고속)의 ID. 시간표·요금·잔여석은 이 회사의 실제 정보가 아니라 연습용 값이다. */
+export const BUS_COMPANY_ID = "kumho";
 /** 승차권 1회 최대 발권 매수 (참고 화면의 안내 문구: 10매) */
 export const MAX_SEATS = 10;
 /** 오늘부터 며칠 뒤까지 날짜를 고를 수 있는지 (연습용 범위) */
@@ -21,22 +26,31 @@ export const TIME_BANDS = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22];
 
 export type PassengerType = "adult" | "child";
 export const PASSENGER_TYPES: PassengerType[] = ["adult", "child"];
-export const PASSENGER_LABEL: Record<PassengerType, string> = { adult: "어른", child: "어린이/초등" };
 
-export const REGIONS = ["전체", "서울", "인천/경기", "대전/세종", "광주/전남", "대구/경북", "부산/경남"] as const;
+/** 지역 탭 ID (all = 전체) */
+export const REGIONS = [
+  "all", "seoul", "incheonGyeonggi", "daejeonSejong", "gwangjuJeonnam", "daeguGyeongbuk", "busanGyeongnam",
+] as const;
 export type Region = (typeof REGIONS)[number];
 
-/** 도착지 목록 옆 첫 글자(초성) 단추 */
+/** 도착지 목록 옆 첫 글자(초성) 단추 — 한국어 화면 */
 export const INITIALS = ["ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ", "ㅅ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
+/** 같은 자리의 알파벳 첫 글자 단추 — 한국어가 아닌 화면. 두 글자씩 묶어 초성 단추와 비슷한 개수(13개)로 둔다. */
+export const LATIN_INITIALS = ["AB", "CD", "EF", "GH", "IJ", "KL", "MN", "OP", "QR", "ST", "UV", "WX", "YZ"];
 
 export interface Destination {
   id: string;
+  /** 한국어 이름. 한국어 초성·자모 검색에만 쓴다(표시는 번역 키 bus.terminal.<id>). */
   name: string;
-  region: Exclude<Region, "전체">;
+  /** 로마자 별칭(소문자). 첫 번째가 대표 표기이며 알파벳 첫 글자 단추의 기준이다. 한국어가 아닌 화면의 검색에 쓴다. */
+  romanized: string[];
+  region: Exclude<Region, "all">;
   /** 이름 첫 글자의 초성 */
   initial: string;
-  /** 평균 소요시간 (연습용) */
-  duration: string;
+  /** 대표 로마자 표기의 첫 글자 (대문자) */
+  latinInitial: string;
+  /** 평균 소요시간, 분 (연습용) */
+  durationMin: number;
   /** 1명 요금 (연습용) */
   fare: Record<PassengerType, number>;
   /** 프리미엄 1명 요금 (실제 운임이 아닌 연습용 값) */
@@ -45,48 +59,55 @@ export interface Destination {
   times: string[];
 }
 
-type DestinationInput = Omit<Destination, "initial">;
+type DestinationInput = Omit<Destination, "initial" | "latinInitial">;
 
 /** 연습용 목적지. 가나다순으로 둔다. */
 const DESTINATION_LIST: DestinationInput[] = [
   {
-    id: "gwangju", name: "광주(유·스퀘어)", region: "광주/전남", duration: "1시간 30분",
+    id: "gwangju", name: "광주(유·스퀘어)", region: "gwangjuJeonnam", durationMin: 90,
+    romanized: ["gwangju", "kwangju", "u-square", "usquare", "kwanju", "guangzhou"],
     fare: { adult: 10000, child: 5000 },
     premiumFare: { adult: 15000, child: 7500 },
     times: ["06:30", "07:40", "09:00", "10:20", "11:40", "13:00", "14:20", "15:40", "16:20", "17:30", "18:30", "19:50", "21:00"],
   },
   {
-    id: "daejeon", name: "대전복합", region: "대전/세종", duration: "1시간 30분",
+    id: "daejeon", name: "대전복합", region: "daejeonSejong", durationMin: 90,
+    romanized: ["daejeon", "taejon", "tejon", "datian"],
     fare: { adult: 9000, child: 4500 },
     premiumFare: { adult: 14000, child: 7000 },
     times: ["07:00", "09:00", "11:00", "13:00", "15:00", "17:00", "19:00"],
   },
   {
-    id: "dongdaegu", name: "동대구", region: "대구/경북", duration: "2시간 50분",
+    id: "dongdaegu", name: "동대구", region: "daeguGyeongbuk", durationMin: 170,
+    romanized: ["dongdaegu", "east daegu", "taegu", "tondegu", "dongdaqiu"],
     fare: { adult: 17000, child: 8500 },
     premiumFare: { adult: 24000, child: 12000 },
     times: ["08:00", "12:00", "16:00", "19:30"],
   },
   {
-    id: "dongseoul", name: "동서울", region: "서울", duration: "3시간 10분",
+    id: "dongseoul", name: "동서울", region: "seoul", durationMin: 190,
+    romanized: ["dongseoul", "east seoul", "higashi souru", "dongshouer"],
     fare: { adult: 20000, child: 10000 },
     premiumFare: { adult: 28000, child: 14000 },
     times: ["07:10", "09:40", "12:10", "14:40", "17:10", "19:40"],
   },
   {
-    id: "busan", name: "부산", region: "부산/경남", duration: "3시간 40분",
+    id: "busan", name: "부산", region: "busanGyeongnam", durationMin: 220,
+    romanized: ["busan", "pusan", "fushan"],
     fare: { adult: 25000, child: 12500 },
     premiumFare: { adult: 35000, child: 17500 },
     times: ["08:30", "13:30", "17:30"],
   },
   {
-    id: "seongnam", name: "성남", region: "인천/경기", duration: "2시간 50분",
+    id: "seongnam", name: "성남", region: "incheonGyeonggi", durationMin: 170,
+    romanized: ["seongnam", "songnam", "sonnamu", "chengnan"],
     fare: { adult: 19000, child: 9500 },
     premiumFare: { adult: 27000, child: 13500 },
     times: ["06:50", "10:50", "14:50", "18:50"],
   },
   {
-    id: "central", name: "센트럴시티(서울)", region: "서울", duration: "2시간 50분",
+    id: "central", name: "센트럴시티(서울)", region: "seoul", durationMin: 170,
+    romanized: ["central city", "seoul", "gangnam", "souru", "shouer", "zhongyangcheng"],
     fare: { adult: 18000, child: 9000 },
     premiumFare: { adult: 26000, child: 13000 },
     times: [
@@ -95,14 +116,19 @@ const DESTINATION_LIST: DestinationInput[] = [
     ],
   },
   {
-    id: "incheon", name: "인천", region: "인천/경기", duration: "3시간",
+    id: "incheon", name: "인천", region: "incheonGyeonggi", durationMin: 180,
+    romanized: ["incheon", "inchon", "renchuan"],
     fare: { adult: 20000, child: 10000 },
     premiumFare: { adult: 29000, child: 14500 },
     times: ["07:20", "10:20", "13:20", "16:20", "19:20"],
   },
 ];
 
-export const DESTINATIONS: Destination[] = DESTINATION_LIST.map(d => ({ ...d, initial: firstInitial(d.name) }));
+export const DESTINATIONS: Destination[] = DESTINATION_LIST.map(d => ({
+  ...d,
+  initial: firstInitial(d.name),
+  latinInitial: d.romanized[0].charAt(0).toUpperCase(),
+}));
 
 // ═══════════════════════════════════════════════════
 // 우등: 최신 참고 이미지의 31석. 프리미엄: 별도의 21석 연습용 배치.
@@ -116,8 +142,8 @@ export const SEAT_LAYOUTS: Record<BusGrade, {
   backRow: number[];
   numbers: number[];
 }> = {
-  우등: { rows: SEAT_ROWS, backRow: BACK_ROW, numbers: [...SEAT_ROWS.flat(), ...BACK_ROW] },
-  프리미엄: { rows: PREMIUM_ROWS, backRow: [], numbers: PREMIUM_ROWS.flat() },
+  excellent: { rows: SEAT_ROWS, backRow: BACK_ROW, numbers: [...SEAT_ROWS.flat(), ...BACK_ROW] },
+  premium: { rows: PREMIUM_ROWS, backRow: [], numbers: PREMIUM_ROWS.flat() },
 };
 
 // ═══════════════════════════════════════════════════
@@ -166,8 +192,8 @@ export function buildTrips(dest: Destination, date: string): Trip[] {
   const soldOutIndex = soldOutCandidates[hash(`${dest.id}|${date}|soldout`) % soldOutCandidates.length];
   return dest.times.map((time, i) => {
     const key = `${dest.id}|${date}|${time}`;
-    const grade: BusGrade = i % 3 === 1 ? "프리미엄" : "우등";
-    const fare = grade === "프리미엄" ? dest.premiumFare : dest.fare;
+    const grade: BusGrade = i % 3 === 1 ? "premium" : "excellent";
+    const fare = grade === "premium" ? dest.premiumFare : dest.fare;
     const numbers = SEAT_LAYOUTS[grade].numbers;
     const totalSeats = numbers.length;
     let occupied: Set<number>;
@@ -190,8 +216,7 @@ export function buildTrips(dest: Destination, date: string): Trip[] {
 // ═══════════════════════════════════════════════════
 // 날짜 (기기 로컬 날짜 기준. toISOString()은 UTC라서 쓰지 않는다)
 // ═══════════════════════════════════════════════════
-const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
-
+// 요일·금액·날짜 문구는 언어마다 다르므로 화면(BusPage)에서 i18n 도우미로 만든다.
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
@@ -201,7 +226,7 @@ export function toLocalISO(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-function parseISO(iso: string): Date {
+export function parseISO(iso: string): Date {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
 }
@@ -210,16 +235,6 @@ export function addDays(iso: string, days: number): string {
   const d = parseISO(iso);
   d.setDate(d.getDate() + days);
   return toLocalISO(d);
-}
-
-/** "2026-11-05 (목)" — 발권기 화면과 같은 꼴 */
-export function formatKioskDate(iso: string): string {
-  return `${iso} (${WEEKDAYS[parseISO(iso).getDay()]})`;
-}
-
-/** "목요일" */
-export function weekdayLong(iso: string): string {
-  return `${WEEKDAYS[parseISO(iso).getDay()]}요일`;
 }
 
 /** "14:05" */
@@ -237,8 +252,4 @@ export function isPastCutoff(date: string, time: string, now: Date): boolean {
   const [hh, mm] = time.split(":").map(Number);
   const departure = new Date(y, m - 1, d, hh, mm).getTime();
   return departure - now.getTime() <= SALE_CUTOFF_MS;
-}
-
-export function formatWon(n: number): string {
-  return `${n.toLocaleString("ko-KR")}원`;
 }

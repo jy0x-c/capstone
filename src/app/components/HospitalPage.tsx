@@ -4,6 +4,9 @@ import {
   ArrowDown, Check, ClipboardCheck, CreditCard, Delete, Hospital, House, Info, LoaderCircle, Pencil,
 } from "lucide-react";
 import BackButton from "./BackButton";
+import { formatNumber, useI18n } from "../i18n";
+import type { MessageKey } from "../i18n";
+import { fs } from "../settings";
 import "./BackButton.css";
 import "./HospitalPage.css";
 
@@ -33,21 +36,35 @@ type Edit = { field: "phone" | "clinic"; prev: string } | null;
 // ═══════════════════════════════════════════════════
 // CONSTANTS
 // ═══════════════════════════════════════════════════
+/** 진료실 이름·의사 표기는 번역 리소스(hospital.clinics.<id>)에 있다. no는 카드 왼쪽에 크게 보이는 번호. */
 const CLINICS = [
-  { id: "1", name: "1진료실", doctor: "김나* 원장" },
-  { id: "2", name: "2진료실", doctor: "이영* 원장" },
-  { id: "3", name: "3진료실", doctor: "박지* 원장" },
-];
+  { id: "room1", no: 1 },
+  { id: "room2", no: 2 },
+  { id: "room3", no: 3 },
+] as const;
 
 const PAYMENT_AMOUNT = 7000;
 const PHONE_PREFIX = "010";
 const PHONE_LEN = 11;
+const PHONE_EXAMPLE = "010-1234-5678";
 /** '카드 넣기'를 누른 뒤 수납 완료로 넘어가기까지의 '결제 처리 중' 시간 */
 const CARD_PROCESS_MS = 2000;
 /** 화면이 바뀐 직후 이 시간 안의 누름은 무시한다. 같은 자리의 다음 화면 버튼이 두 번 눌리는 것을 막는다. */
 const TAP_GUARD_MS = 400;
 
-const FLOW_NAME: Record<Flow, string> = { reception: "진료 접수", payment: "진료비 수납" };
+const FLOW_LABEL: Record<Flow, MessageKey> = {
+  reception: "hospital.steps.receptionLabel",
+  payment: "hospital.steps.paymentLabel",
+};
+
+/** 흐름별 단계 표시 문구의 번역 키 (1·2·3단계 순서). 흐름마다 따로 두어 접수·수납 문구가 섞이지 않는다. */
+const FLOW_STEPS: Record<Flow, readonly [MessageKey, MessageKey, MessageKey]> = {
+  reception: ["hospital.steps.reception.s1", "hospital.steps.reception.s2", "hospital.steps.reception.s3"],
+  payment: ["hospital.steps.payment.s1", "hospital.steps.payment.s2", "hospital.steps.payment.s3"],
+};
+
+/** 번역문에서 값이 들어갈 자리를 표시해 앞뒤 글자(단위)를 나누는 데 쓰는 표식 */
+const SLOT = "\u0001";
 
 // ═══════════════════════════════════════════════════
 // HELPERS
@@ -63,20 +80,21 @@ function formatPhone(d: string): string {
 // ═══════════════════════════════════════════════════
 /** 병원 머리글: 왼쪽 '이전 화면', 가운데 병원명, 오른쪽 '병원 처음으로'. 버튼이 없는 칸은 비워 병원명을 가운데에 둔다. */
 function HospitalHeader({ onBack, onHome }: { onBack?: () => void; onHome?: () => void }) {
+  const { t } = useI18n();
   return (
     <header className="hosp-header">
       <div className="hosp-header-side">
-        {onBack && <BackButton onClick={onBack} label="이전 화면" />}
+        {onBack && <BackButton onClick={onBack} label={t("hospital.header.back")} />}
       </div>
       <p className="hosp-header-title">
         <Hospital size={44} strokeWidth={2.5} aria-hidden="true" />
-        JB병원
+        {t("hospital.name")}
       </p>
       <div className="hosp-header-side hosp-header-side--end">
         {onHome && (
           <button type="button" className="kiosk-back-btn hosp-home-btn" onClick={onHome}>
             <House size={48} strokeWidth={2.5} aria-hidden="true" />
-            <span>병원 처음으로</span>
+            <span>{t("hospital.header.home")}</span>
           </button>
         )}
       </div>
@@ -84,13 +102,38 @@ function HospitalHeader({ onBack, onHome }: { onBack?: () => void; onHome?: () =
   );
 }
 
-function StepPill({ flow, step }: { flow: Flow; step: number }) {
+/** 접수·수납 단계 표시: 세 단계를 같은 너비로 나란히 두고 현재 단계만 파란 글자·굵은 선으로 강조한다. */
+function FlowSteps({ flow, current }: { flow: Flow; current: 1 | 2 | 3 }) {
+  const { t } = useI18n();
   return (
-    <p className="hosp-step">
-      <span>{FLOW_NAME[flow]}</span>
-      <span aria-hidden="true">·</span>
-      <span className="hosp-step-count">3단계 중 {step}단계</span>
-    </p>
+    <ol className="hosp-steps" aria-label={t(FLOW_LABEL[flow])}>
+      {FLOW_STEPS[flow].map((labelKey, i) => {
+        const isCurrent = i + 1 === current;
+        return (
+          <li key={labelKey} className={isCurrent ? "hosp-steps-item is-current" : "hosp-steps-item"}
+            aria-current={isCurrent ? "step" : undefined}>
+            <span>{t("hospital.steps.numbered", { n: i + 1, label: t(labelKey) })}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * 큰 숫자와 작은 단위 글자. 단위가 숫자 앞에 오는 언어(₩7,000, No. 7)와 뒤에 오는 언어(7,000원, 7번)를
+ * 모두 같은 모양으로 그린다. text는 SLOT 자리에 숫자가 들어가는 번역문이다.
+ */
+function UnitValue({ text, value }: { text: string; value: string }) {
+  const [before = "", after = ""] = text.split(SLOT);
+  return (
+    <>
+      {before.trim() && (
+        <span className="hosp-ticket-unit" style={{ marginLeft: 0, marginRight: 8 }}>{before.trim()}</span>
+      )}
+      {value}
+      {after.trim() && <span className="hosp-ticket-unit">{after.trim()}</span>}
+    </>
   );
 }
 
@@ -140,6 +183,7 @@ function PhoneSlots({ digits }: { digits: string }) {
 function NumberPad({ onDigit, onDelete, full, canDelete }: {
   onDigit: (d: string) => void; onDelete: () => void; full: boolean; canDelete: boolean;
 }) {
+  const { t } = useI18n();
   const key = (d: string) => (
     <button key={d} type="button" className="hosp-key" onClick={() => onDigit(d)} disabled={full}>{d}</button>
   );
@@ -149,9 +193,9 @@ function NumberPad({ onDigit, onDelete, full, canDelete }: {
       <span aria-hidden="true" />
       {key("0")}
       <button type="button" className="hosp-key hosp-key--delete" onClick={onDelete} disabled={!canDelete}
-        aria-label="한 글자 지우기">
+        aria-label={t("hospital.input.deleteLabel")}>
         <Delete size={48} strokeWidth={2.5} aria-hidden="true" />
-        <span>지우기</span>
+        <span>{t("hospital.input.delete")}</span>
       </button>
     </div>
   );
@@ -161,17 +205,23 @@ function NumberPad({ onDigit, onDelete, full, canDelete }: {
 // MAIN COMPONENT
 // ═══════════════════════════════════════════════════
 export default function HospitalPage() {
-  const [screen, setScreen]       = useState<Screen>("main");
-  const [flow, setFlow]           = useState<Flow>("reception");
-  const [digits, setDigits]       = useState(PHONE_PREFIX);
-  const [clinicId, setClinicId]   = useState("");
-  const [edit, setEdit]           = useState<Edit>(null);
-  const [ticketNo, setTicketNo]   = useState(0);
+  const { t, tx, tn, lang, won } = useI18n();
+  const [screen, setScreen] = useState<Screen>("main");
+  const [flow, setFlow] = useState<Flow>("reception");
+  const [digits, setDigits] = useState(PHONE_PREFIX);
+  const [clinicId, setClinicId] = useState("");
+  const [edit, setEdit] = useState<Edit>(null);
+  const [ticketNo, setTicketNo] = useState(0);
   const [cardPhase, setCardPhase] = useState<"ready" | "processing">("ready");
 
   const phoneDone = digits.length === PHONE_LEN;
   const clinic = CLINICS.find(c => c.id === clinicId);
+  const clinicName = clinic ? tx(`hospital.clinics.${clinic.id}.name`) : "-";
+  const clinicDoctor = clinic ? tx(`hospital.clinics.${clinic.id}.doctor`) : "";
   const confirmScreen: Screen = flow === "reception" ? "rec_confirm" : "pay_info";
+  // 금액: 숫자는 크게, 통화 표기(원·₩·ウォン·韩元)는 작게 나눠 그린다.
+  const amountNumber = formatNumber(PAYMENT_AMOUNT, lang);
+  const amountText = won(PAYMENT_AMOUNT).replace(amountNumber, SLOT);
 
   // ── 빠른 두 번 누름 방지 ─────────────────────────
   const shownAt = useRef(0);
@@ -188,8 +238,8 @@ export default function HospitalPage() {
   // 다른 화면을 수납 완료로 바꾸지 않는다.
   useEffect(() => {
     if (screen !== "pay_card" || cardPhase !== "processing") return;
-    const t = window.setTimeout(() => setScreen("pay_done"), CARD_PROCESS_MS);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setScreen("pay_done"), CARD_PROCESS_MS);
+    return () => window.clearTimeout(timer);
   }, [screen, cardPhase]);
 
   // ── 이동 ─────────────────────────────────────────
@@ -264,15 +314,15 @@ export default function HospitalPage() {
   if (screen === "main") return (
     <div className="hosp-page" onClickCapture={blockEarlyTap}>
       <header className="hosp-main-hero">
-        <p className="hosp-main-welcome">환영합니다</p>
+        <p className="hosp-main-welcome">{t("hospital.main.welcome")}</p>
         <h1 className="hosp-main-name">
           <Hospital size={96} strokeWidth={2.25} aria-hidden="true" />
-          JB병원
+          {t("hospital.name")}
         </h1>
       </header>
 
       <main className="hosp-main-body">
-        <p className="hosp-main-question">원하시는 업무를 선택해 주세요.</p>
+        <p className="hosp-main-question">{t("hospital.main.question")}</p>
 
         <div className="hosp-main-buttons">
           <button type="button" className="hosp-main-btn hosp-main-btn--reception" onClick={() => startFlow("reception")}>
@@ -280,8 +330,8 @@ export default function HospitalPage() {
               <ClipboardCheck size={84} strokeWidth={2.25} />
             </span>
             <span className="hosp-main-btn-text">
-              <span className="hosp-main-btn-label">접수하기</span>
-              <span className="hosp-main-btn-sub">진료실을 골라 접수합니다</span>
+              <span className="hosp-main-btn-label">{t("hospital.main.reception")}</span>
+              <span className="hosp-main-btn-sub">{t("hospital.main.receptionSub")}</span>
             </span>
           </button>
 
@@ -290,13 +340,13 @@ export default function HospitalPage() {
               <CreditCard size={84} strokeWidth={2.25} />
             </span>
             <span className="hosp-main-btn-text">
-              <span className="hosp-main-btn-label">수납하기</span>
-              <span className="hosp-main-btn-sub">진료비를 카드로 냅니다</span>
+              <span className="hosp-main-btn-label">{t("hospital.main.payment")}</span>
+              <span className="hosp-main-btn-sub">{t("hospital.main.paymentSub")}</span>
             </span>
           </button>
         </div>
 
-        <PracticeNote>실제 접수나 결제가 이루어지지 않는 연습 화면입니다.</PracticeNote>
+        <PracticeNote>{t("hospital.main.note")}</PracticeNote>
       </main>
     </div>
   );
@@ -309,22 +359,23 @@ export default function HospitalPage() {
         <HospitalHeader onBack={inputBack} onHome={goHospitalHome} />
 
         <main className="hosp-body">
-          <StepPill flow={flow} step={1} />
-          <h1 className="hosp-title hosp-title--long">연습용 휴대전화번호를<br />입력해 주세요.</h1>
+          <FlowSteps flow={flow} current={1} />
+          {/* 번역문의 줄바꿈(\n)을 그대로 줄바꿈으로 보여 준다 */}
+          <h1 className="hosp-title hosp-title--long" style={{ whiteSpace: "pre-line" }}>{t("hospital.input.title")}</h1>
 
           <p className="hosp-example">
-            <span className="hosp-example-num">예시: 010-1234-5678</span>
-            <span className="hosp-example-note">실제 개인정보를 입력하지 않아도 됩니다.</span>
+            <span className="hosp-example-num">{t("hospital.input.example", { number: PHONE_EXAMPLE })}</span>
+            <span className="hosp-example-note">{t("hospital.input.exampleNote")}</span>
           </p>
 
           <div className="hosp-phone-field">
             <PhoneSlots digits={digits} />
-            <span className="hosp-sr-only">입력한 번호 {formatPhone(digits)}</span>
+            <span className="hosp-sr-only">{t("hospital.input.entered", { number: formatPhone(digits) })}</span>
           </div>
           <p className={phoneDone ? "hosp-helper is-done" : "hosp-helper"} aria-live="polite">
             {phoneDone
-              ? <><Check size={40} strokeWidth={3.5} aria-hidden="true" />번호를 모두 입력했습니다.</>
-              : `남은 숫자 ${remaining}개를 눌러 주세요.`}
+              ? <><Check size={40} strokeWidth={3.5} aria-hidden="true" />{t("hospital.input.done")}</>
+              : tn("hospital.input.remaining", remaining)}
           </p>
 
           <NumberPad onDigit={addDigit} onDelete={delDigit}
@@ -333,7 +384,7 @@ export default function HospitalPage() {
 
         <div className="hosp-actions">
           <button type="button" className="hosp-primary" onClick={inputNext} disabled={!phoneDone}>
-            다음
+            {t("common.next")}
           </button>
         </div>
       </div>
@@ -346,27 +397,30 @@ export default function HospitalPage() {
       <HospitalHeader onBack={clinicBack} onHome={goHospitalHome} />
 
       <main className="hosp-body">
-        <StepPill flow="reception" step={2} />
-        <h1 className="hosp-title">진료실을 선택해 주세요.</h1>
-        <p className="hosp-sub">접수할 진료실 하나를 눌러 주세요.</p>
+        <FlowSteps flow="reception" current={2} />
+        <h1 className="hosp-title">{t("hospital.clinic.title")}</h1>
+        <p className="hosp-sub">{t("hospital.clinic.sub")}</p>
 
-        <div className="hosp-clinic-list" role="group" aria-label="진료실">
+        <div className="hosp-clinic-list" role="group" aria-label={t("hospital.clinic.groupLabel")}>
           {CLINICS.map(c => {
             const selected = c.id === clinicId;
             return (
               <button key={c.id} type="button" aria-pressed={selected}
                 className={selected ? "hosp-clinic is-selected" : "hosp-clinic"}
                 onClick={() => setClinicId(c.id)}>
-                <span className="hosp-clinic-num" aria-hidden="true">{c.id}</span>
+                <span className="hosp-clinic-num" aria-hidden="true">{c.no}</span>
                 <span className="hosp-clinic-text">
-                  <span className="hosp-clinic-name">{c.name}</span>
-                  <span className="hosp-clinic-doctor">{c.doctor}</span>
+                  <span className="hosp-clinic-name">{tx(`hospital.clinics.${c.id}.name`)}</span>
+                  <span className="hosp-clinic-doctor">{tx(`hospital.clinics.${c.id}.doctor`)}</span>
                 </span>
                 <span className="hosp-clinic-mark" aria-hidden="true">
                   <span className="hosp-clinic-check">
                     {selected && <Check size={52} strokeWidth={4} />}
                   </span>
-                  <span className="hosp-clinic-state">{selected ? "선택됨" : ""}</span>
+                  {/* 영어 'Selected'는 136px 칸에 꼭 맞아 글자만 조금 줄인다 */}
+                  <span className="hosp-clinic-state" style={lang === "en" ? { fontSize: fs(27) } : undefined}>
+                    {selected ? t("hospital.clinic.selected") : ""}
+                  </span>
                 </span>
               </button>
             );
@@ -374,13 +428,13 @@ export default function HospitalPage() {
         </div>
 
         <p className={clinic ? "hosp-helper hosp-helper--list is-done" : "hosp-helper hosp-helper--list"} aria-live="polite">
-          {clinic ? `선택한 진료실: ${clinic.name}` : "진료실을 선택하면 ‘다음’을 누를 수 있습니다."}
+          {clinic ? t("hospital.clinic.chosen", { name: clinicName }) : t("hospital.clinic.hint")}
         </p>
       </main>
 
       <div className="hosp-actions">
         <button type="button" className="hosp-primary" onClick={clinicNext} disabled={!clinic}>
-          다음
+          {t("common.next")}
         </button>
       </div>
     </div>
@@ -392,27 +446,30 @@ export default function HospitalPage() {
       <HospitalHeader onBack={() => setScreen("rec_clinic")} onHome={goHospitalHome} />
 
       <main className="hosp-body">
-        <StepPill flow="reception" step={3} />
-        <h1 className="hosp-title">접수 내용을 확인해 주세요.</h1>
+        {/* 아직 '접수하기'를 누르기 전이므로 '접수 완료'가 아닌 2단계로 둔다 */}
+        <FlowSteps flow="reception" current={2} />
+        <h1 className="hosp-title">{t("hospital.confirm.title")}</h1>
 
         <div className="hosp-summary">
-          <SummaryRow label="병원">JB병원</SummaryRow>
-          <SummaryRow label="휴대전화번호 (연습용)" action={<EditButton onClick={editPhone}>번호 수정</EditButton>}>
+          <SummaryRow label={t("hospital.confirm.hospital")}>{t("hospital.name")}</SummaryRow>
+          <SummaryRow label={t("hospital.confirm.phone")}
+            action={<EditButton onClick={editPhone}>{t("hospital.confirm.editPhone")}</EditButton>}>
             {formatPhone(digits)}
           </SummaryRow>
-          <SummaryRow label="진료실" action={<EditButton onClick={editClinic}>진료실 수정</EditButton>}>
-            {clinic?.name ?? "-"}
-            {clinic && <span className="hosp-row-extra">{clinic.doctor}</span>}
+          <SummaryRow label={t("hospital.confirm.clinic")}
+            action={<EditButton onClick={editClinic}>{t("hospital.confirm.editClinic")}</EditButton>}>
+            {clinicName}
+            {clinic && <span className="hosp-row-extra">{clinicDoctor}</span>}
           </SummaryRow>
         </div>
 
-        <p className="hosp-guide">내용을 확인한 뒤 접수하기를 눌러 주세요.</p>
+        <p className="hosp-guide">{t("hospital.confirm.guide")}</p>
       </main>
 
       <div className="hosp-actions">
         <button type="button" className="hosp-primary" onClick={submitReception} disabled={!phoneDone || !clinic}>
           <ClipboardCheck size={52} strokeWidth={2.5} aria-hidden="true" />
-          접수하기
+          {t("hospital.confirm.submit")}
         </button>
       </div>
     </div>
@@ -424,33 +481,34 @@ export default function HospitalPage() {
       <HospitalHeader />
 
       <main className="hosp-body">
+        <FlowSteps flow="reception" current={3} />
         <span className="hosp-done-icon" aria-hidden="true"><Check size={96} strokeWidth={3.5} /></span>
-        <h1 className="hosp-title">접수 연습이 완료되었습니다.</h1>
+        <h1 className="hosp-title">{t("hospital.receptionDone.title")}</h1>
 
-        <section className="hosp-ticket" aria-label="접수증">
-          <p className="hosp-ticket-head">JB병원 접수증</p>
+        <section className="hosp-ticket" aria-label={t("hospital.receptionDone.ticketLabel")}>
+          <p className="hosp-ticket-head">{t("hospital.receptionDone.ticketHead")}</p>
           <div className="hosp-ticket-body">
             <p className="hosp-ticket-main">
-              <span className="hosp-ticket-label">대기번호 (연습용)</span>
+              <span className="hosp-ticket-label">{t("hospital.receptionDone.waitingNo")}</span>
               <span className="hosp-ticket-number">
-                {ticketNo}<span className="hosp-ticket-unit">번</span>
+                <UnitValue text={t("hospital.receptionDone.number", { number: SLOT })} value={String(ticketNo)} />
               </span>
             </p>
             <div className="hosp-ticket-row">
-              <span className="hosp-ticket-row-label">진료실</span>
-              <span className="hosp-ticket-row-value">{clinic?.name ?? "-"}</span>
+              <span className="hosp-ticket-row-label">{t("hospital.receptionDone.clinic")}</span>
+              <span className="hosp-ticket-row-value">{clinicName}</span>
             </div>
-            <p className="hosp-ticket-msg">진료 순서가 되면 안내해 드립니다.</p>
+            <p className="hosp-ticket-msg">{t("hospital.receptionDone.message")}</p>
           </div>
         </section>
 
-        <PracticeNote>연습용 번호이며 실제 접수는 이루어지지 않았습니다.</PracticeNote>
+        <PracticeNote>{t("hospital.receptionDone.note")}</PracticeNote>
       </main>
 
       <div className="hosp-actions">
         <button type="button" className="hosp-primary" onClick={goHospitalHome}>
           <House size={52} strokeWidth={2.5} aria-hidden="true" />
-          병원 처음으로
+          {t("hospital.header.home")}
         </button>
       </div>
     </div>
@@ -462,29 +520,30 @@ export default function HospitalPage() {
       <HospitalHeader onBack={() => setScreen("input")} onHome={goHospitalHome} />
 
       <main className="hosp-body">
-        <StepPill flow="payment" step={2} />
-        <h1 className="hosp-title">진료비를 확인해 주세요.</h1>
+        <FlowSteps flow="payment" current={2} />
+        <h1 className="hosp-title">{t("hospital.payInfo.title")}</h1>
 
         <div className="hosp-summary">
-          <SummaryRow label="병원">JB병원</SummaryRow>
-          <SummaryRow label="휴대전화번호 (연습용)" action={<EditButton onClick={editPhone}>번호 수정</EditButton>}>
+          <SummaryRow label={t("hospital.confirm.hospital")}>{t("hospital.name")}</SummaryRow>
+          <SummaryRow label={t("hospital.confirm.phone")}
+            action={<EditButton onClick={editPhone}>{t("hospital.confirm.editPhone")}</EditButton>}>
             {formatPhone(digits)}
           </SummaryRow>
           <div className="hosp-row">
             <div className="hosp-row-text">
-              <span className="hosp-row-label">진료비</span>
-              <span className="hosp-row-value hosp-row-value--amount">{PAYMENT_AMOUNT.toLocaleString()}원</span>
+              <span className="hosp-row-label">{t("hospital.payInfo.fee")}</span>
+              <span className="hosp-row-value hosp-row-value--amount">{won(PAYMENT_AMOUNT)}</span>
             </div>
           </div>
         </div>
 
-        <PracticeNote>연습용 금액이며 실제 결제되지 않습니다.</PracticeNote>
+        <PracticeNote>{t("hospital.payInfo.note")}</PracticeNote>
       </main>
 
       <div className="hosp-actions">
         <button type="button" className="hosp-primary" onClick={openCard}>
           <CreditCard size={52} strokeWidth={2.5} aria-hidden="true" />
-          카드로 결제하기
+          {t("hospital.payInfo.payByCard")}
         </button>
       </div>
     </div>
@@ -498,41 +557,42 @@ export default function HospitalPage() {
         <HospitalHeader onBack={leaveCard} onHome={goHospitalHome} />
 
         <main className="hosp-body">
-          <StepPill flow="payment" step={3} />
+          {/* 카드 넣기 안내와 결제 처리 중은 아직 결제 전이므로 '결제 완료'가 아닌 2단계로 둔다 */}
+          <FlowSteps flow="payment" current={2} />
           <div className="hosp-heading" aria-live="polite">
-            <h1 className="hosp-title">{processing ? "결제 처리 중입니다" : "카드를 넣어 주세요."}</h1>
+            <h1 className="hosp-title">{t(processing ? "hospital.card.processingTitle" : "hospital.card.title")}</h1>
             <p className="hosp-sub">
-              {processing ? "잠시만 기다려 주세요." : "아래 ‘카드 넣기’ 버튼을 눌러 주세요."}
+              {t(processing ? "hospital.card.processingSub" : "hospital.card.sub")}
             </p>
           </div>
 
           <div className={processing ? "hosp-card-scene is-processing" : "hosp-card-scene"} aria-hidden="true">
             <div className="hosp-card-visual">
               <span className="hosp-card-chip" />
-              <span className="hosp-card-label">연습용 카드</span>
+              <span className="hosp-card-label">{t("hospital.card.cardLabel")}</span>
             </div>
             {!processing && <ArrowDown className="hosp-card-arrow" size={80} strokeWidth={3} />}
             <div className="hosp-reader">
               <span className="hosp-reader-slot" />
               <span className="hosp-reader-led" />
-              <span className="hosp-reader-text">카드 투입구</span>
+              <span className="hosp-reader-text">{t("hospital.card.slot")}</span>
             </div>
           </div>
 
           <div className="hosp-amount">
-            <span className="hosp-amount-label">결제금액</span>
-            <strong className="hosp-amount-value">{PAYMENT_AMOUNT.toLocaleString()}원</strong>
+            <span className="hosp-amount-label">{t("hospital.card.amount")}</span>
+            <strong className="hosp-amount-value">{won(PAYMENT_AMOUNT)}</strong>
           </div>
 
-          <PracticeNote>실제 카드나 카드 정보가 필요 없는 연습입니다.</PracticeNote>
+          <PracticeNote>{t("hospital.card.note")}</PracticeNote>
         </main>
 
         <div className="hosp-actions">
           <button type="button" className={processing ? "hosp-primary is-busy" : "hosp-primary"}
             onClick={insertCard} disabled={processing}>
             {processing
-              ? <><LoaderCircle className="hosp-spin" size={52} strokeWidth={2.5} aria-hidden="true" />결제 처리 중…</>
-              : <><CreditCard size={52} strokeWidth={2.5} aria-hidden="true" />카드 넣기</>}
+              ? <><LoaderCircle className="hosp-spin" size={52} strokeWidth={2.5} aria-hidden="true" />{t("hospital.card.processing")}</>
+              : <><CreditCard size={52} strokeWidth={2.5} aria-hidden="true" />{t("hospital.card.insert")}</>}
           </button>
         </div>
       </div>
@@ -545,32 +605,33 @@ export default function HospitalPage() {
       <HospitalHeader />
 
       <main className="hosp-body">
+        <FlowSteps flow="payment" current={3} />
         <span className="hosp-done-icon" aria-hidden="true"><Check size={96} strokeWidth={3.5} /></span>
-        <h1 className="hosp-title">수납 연습이 완료되었습니다.</h1>
+        <h1 className="hosp-title">{t("hospital.payDone.title")}</h1>
 
-        <section className="hosp-ticket" aria-label="영수증">
-          <p className="hosp-ticket-head">JB병원 영수증 (연습용)</p>
+        <section className="hosp-ticket" aria-label={t("hospital.payDone.receiptLabel")}>
+          <p className="hosp-ticket-head">{t("hospital.payDone.receiptHead")}</p>
           <div className="hosp-ticket-body">
             <p className="hosp-ticket-main">
-              <span className="hosp-ticket-label">결제금액</span>
+              <span className="hosp-ticket-label">{t("hospital.payDone.amount")}</span>
               <span className="hosp-ticket-number hosp-ticket-number--amount">
-                {PAYMENT_AMOUNT.toLocaleString()}<span className="hosp-ticket-unit">원</span>
+                <UnitValue text={amountText} value={amountNumber} />
               </span>
             </p>
             <div className="hosp-ticket-row">
-              <span className="hosp-ticket-row-label">결제 방법</span>
-              <span className="hosp-ticket-row-value">카드 (연습)</span>
+              <span className="hosp-ticket-row-label">{t("hospital.payDone.method")}</span>
+              <span className="hosp-ticket-row-value">{t("hospital.payDone.methodCard")}</span>
             </div>
           </div>
         </section>
 
-        <PracticeNote>실제 결제는 이루어지지 않았습니다.</PracticeNote>
+        <PracticeNote>{t("hospital.payDone.note")}</PracticeNote>
       </main>
 
       <div className="hosp-actions">
         <button type="button" className="hosp-primary" onClick={goHospitalHome}>
           <House size={52} strokeWidth={2.5} aria-hidden="true" />
-          병원 처음으로
+          {t("hospital.header.home")}
         </button>
       </div>
     </div>

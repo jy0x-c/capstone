@@ -1,6 +1,7 @@
 /* 조각 퍼즐 (기준 해상도 1080×1920, 공통 상단 바 100px 아래 1820px 영역)
    모든 선택자는 puzzle- 접두사로 이 게임에만 적용한다.
    색·테두리·그림자 값은 게임 목록·색칠 공부와 같다.
+   조각은 끌어서 놓는다(Pointer Events). touch-action: none 은 끌 수 있는 조각에만 준다.
    맞추기 화면 높이: 머리글 120 + 제목·안내 136 + 퍼즐판 656 + 보기·힌트 116 + 남은 조각 줄 120 + 조각 556 + 여백 32 ≈ 1736px */
 .puzzle-root {
   --pz-bg: #faf6ef;          /* 옅은 아이보리 */
@@ -67,7 +68,7 @@
 }
 .puzzle-title {
   margin: 0;
-  font-size: 58px;
+  font-size: calc(58px * var(--text-scale-display, 1));
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -79,7 +80,7 @@
 .puzzle-title:focus { outline: none; }
 .puzzle-desc {
   margin: 12px 0 0;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.4;
   color: var(--pz-ink-2);
@@ -87,7 +88,7 @@
 }
 .puzzle-guide {
   margin: 10px 0 0;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.35;
   color: var(--pz-teal-dark);
@@ -100,11 +101,14 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 800;
-  line-height: 1.35;
+  /* 34px × 1.35 (보통 크기의 줄 높이) — 글자가 커져도 한 줄 높이가 같아 아래 퍼즐판이 밀리지 않는다 */
+  line-height: 45.9px;
   word-break: keep-all;
 }
+/* 맞추기 화면 제목도 같은 이유로 줄 높이를 보통 크기 값(58px × 1.2)으로 둔다 */
+.puzzle-page > .puzzle-heading .puzzle-title { line-height: 69.6px; }
 .puzzle-status svg { flex-shrink: 0; }
 .puzzle-status.is-guide { color: var(--pz-teal-dark); }
 .puzzle-status.is-good { color: #1f6b3a; }
@@ -118,7 +122,7 @@
   border-radius: 999px;
   background: var(--pz-teal);
   color: #ffffff;
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   white-space: nowrap;
@@ -206,7 +210,7 @@
   gap: 18px;
 }
 .puzzle-scene-name {
-  font-size: 50px;
+  font-size: calc(50px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   word-break: keep-all;
@@ -250,17 +254,17 @@
   background: #fff1d6;
   border: 2px solid #e3a33d;
   color: #7a4a00;
-  font-size: 28px;
+  font-size: calc(28px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.3;
 }
 .puzzle-count-name {
-  font-size: 64px;
+  font-size: calc(64px * var(--text-scale-display, 1));
   font-weight: 800;
   line-height: 1.15;
 }
 .puzzle-count-desc {
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.35;
   color: var(--pz-ink-2);
@@ -313,7 +317,7 @@
   border-radius: 12px;
   pointer-events: none;
 }
-/* 조각을 고른 동안: 놓을 수 있는 빈칸을 청록 점선으로 */
+/* 조각을 끌거나 고른 동안: 놓을 수 있는 빈칸을 청록 점선으로 */
 .puzzle-board.is-picking .puzzle-slot:not(.is-filled)::after {
   border-color: var(--pz-teal);
   background: rgba(15, 118, 110, 0.08);
@@ -324,6 +328,12 @@
   inset: 6px;
   border: 8px dashed var(--pz-amber);
   background: rgba(245, 158, 11, 0.16);
+}
+/* 지금 놓으면 들어갈 칸: 굵은 실선 테두리 + 진한 바탕 (점선 → 실선으로 모양도 바뀐다) */
+.puzzle-board.is-picking .puzzle-slot.is-over:not(.is-filled)::after {
+  inset: 4px;
+  border: 10px solid var(--pz-teal);
+  background: rgba(15, 118, 110, 0.22);
 }
 .puzzle-slot.is-filled { cursor: default; }
 .puzzle-slot.is-filled::after { display: none; }
@@ -344,6 +354,7 @@
   border: 3px solid #ffffff;
   background: var(--pz-amber-dark);
   color: #ffffff;
+  /* 퍼즐판 위 표시라 글자 크기 설정과 무관하게 고정한다 (커지면 칸의 그림을 더 가린다) */
   font-size: 32px;
   font-weight: 800;
   line-height: 1.2;
@@ -376,7 +387,7 @@
   gap: 12px;
   padding: 12px 24px;
   border-radius: 28px;
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.2;
   white-space: nowrap;
@@ -397,7 +408,7 @@
   box-shadow: 0 8px 18px -8px rgba(15, 118, 110, 0.6);
 }
 .puzzle-primary:active { transform: scale(0.98); background: var(--pz-teal-dark); }
-.puzzle-tool--small { font-size: 34px; padding: 12px 28px; }
+.puzzle-tool--small { font-size: calc(34px * var(--text-scale, 1)); padding: 12px 28px; }
 
 /* ── 남은 조각 ── */
 .puzzle-tray-head {
@@ -410,7 +421,7 @@
 }
 .puzzle-tray-title {
   margin: 0;
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1.3;
 }
@@ -444,7 +455,37 @@
   box-shadow: 0 0 0 2px var(--pz-line), var(--pz-shadow);
   cursor: pointer;
 }
+/* 끌 수 있는 조각에서만 브라우저의 스크롤·확대 제스처를 끈다 (화면 전체에는 적용하지 않는다) */
+.puzzle-root .puzzle-piece {
+  touch-action: none;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.puzzle-piece svg,
+.puzzle-piece-badge { pointer-events: none; }
 .puzzle-piece:active { filter: brightness(0.94); }
+/* 끌려 나간 조각의 원래 자리: 흐리게 남겨 돌아올 곳을 보여 준다 */
+.puzzle-piece.is-lifted { opacity: 0.28; filter: none; }
+.puzzle-root.is-dragging,
+.puzzle-root.is-dragging .puzzle-piece { cursor: grabbing; }
+.puzzle-root.is-dragging {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* 손가락을 따라다니는 조각 (위치는 transform 으로 옮긴다) */
+.puzzle-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 15;
+  pointer-events: none;
+  background: var(--pz-surface);
+  box-shadow: 0 0 0 6px var(--pz-teal), 0 22px 40px -10px rgba(27, 42, 58, 0.55);
+  opacity: 0.94;
+  will-change: transform;
+}
 .puzzle-piece.is-selected {
   box-shadow: 0 0 0 7px var(--pz-teal), var(--pz-shadow);
 }
@@ -469,6 +510,7 @@
   border: 3px solid #ffffff;
   background: var(--pz-teal);
   color: #ffffff;
+  /* 조각 그림 위 표시라 글자 크기 설정과 무관하게 고정한다 (커지면 조각 그림을 더 가린다) */
   font-size: 28px;
   font-weight: 800;
   line-height: 1.2;
@@ -484,11 +526,22 @@
   border: 3px dashed #cfc6b6;
   background: #f4f1ea;
   color: var(--pz-ink-2);
-  font-size: 32px;
+  font-size: calc(32px * var(--text-scale, 1));
   font-weight: 800;
 }
 
 /* ── 완성 ── */
+.puzzle-title.puzzle-done-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  font-size: calc(92px * var(--text-scale-display, 1));
+  font-weight: 900;
+  line-height: 1.15;
+  color: #1f6b3a;
+}
+.puzzle-done-title svg { flex-shrink: 0; }
 .puzzle-done-frame {
   box-sizing: border-box;
   width: 100%;
@@ -506,7 +559,7 @@
   gap: 16px;
   margin-top: 32px;
 }
-.puzzle-actions button { min-height: 104px; font-size: 38px; }
+.puzzle-actions button { min-height: 104px; font-size: calc(38px * var(--text-scale, 1)); }
 
 /* ── 대화상자 (완성 그림 보기 · 확인) ── */
 .puzzle-dialog-backdrop {
@@ -535,14 +588,14 @@
 }
 .puzzle-dialog-title {
   margin: 0;
-  font-size: 56px;
+  font-size: calc(56px * var(--text-scale-display, 1));
   font-weight: 800;
   line-height: 1.25;
   color: var(--pz-ink);
 }
 .puzzle-dialog-desc {
   margin: 20px 0 0;
-  font-size: 34px;
+  font-size: calc(34px * var(--text-scale, 1));
   font-weight: 700;
   line-height: 1.5;
   color: var(--pz-ink-2);
@@ -558,7 +611,7 @@
   margin-top: 32px;
   grid-template-columns: 1fr;
 }
-.puzzle-dialog-actions button { min-height: 112px; padding: 12px 16px; font-size: 36px; }
+.puzzle-dialog-actions button { min-height: 112px; padding: 12px 16px; font-size: calc(36px * var(--text-scale, 1)); }
 .puzzle-preview-frame {
   box-sizing: border-box;
   width: 100%;

@@ -22,17 +22,17 @@
   --danger:       #C0392B;
   --info:         #3B7EA1;
 
-  --font-scale: 1;
-
-  --fs-xs:  calc(26px * var(--font-scale));
-  --fs-sm:  calc(28px * var(--font-scale));
-  --fs-md:  calc(32px * var(--font-scale));
-  --fs-lg:  calc(36px * var(--font-scale));
-  --fs-xl:  calc(42px * var(--font-scale));
-  --fs-2xl: calc(51px * var(--font-scale));
-  --fs-3xl: calc(64px * var(--font-scale));
-  --fs-4xl: calc(81px * var(--font-scale));
-  --fs-5xl: calc(106px * var(--font-scale));
+  /* 글자 크기: 앱 공통 설정(<html>의 --text-scale, 1 / 1.15 / 1.3)을 따른다. 이 페이지에는 따로 배율을 두지 않는다.
+     큰 제목·큰 숫자(3xl 이상)는 배율의 절반만 적용하는 --text-scale-display를 쓴다. */
+  --fs-xs:  calc(26px * var(--text-scale, 1));
+  --fs-sm:  calc(28px * var(--text-scale, 1));
+  --fs-md:  calc(32px * var(--text-scale, 1));
+  --fs-lg:  calc(36px * var(--text-scale, 1));
+  --fs-xl:  calc(42px * var(--text-scale, 1));
+  --fs-2xl: calc(51px * var(--text-scale, 1));
+  --fs-3xl: calc(64px * var(--text-scale-display, 1));
+  --fs-4xl: calc(81px * var(--text-scale-display, 1));
+  --fs-5xl: calc(106px * var(--text-scale-display, 1));
 
   --radius:    26px;
   --radius-lg: 34px;
@@ -80,38 +80,6 @@
   z-index: 5;
   flex-shrink: 0;
 }
-.bo-page .khead-logo {
-  display: flex; align-items: center; gap: 15px;
-  padding: 6px 11px;
-  border-radius: 21px;
-  transition: background 0.15s;
-  flex-shrink: 0;
-}
-.bo-page .khead-logo:hover { background: var(--primary-soft); }
-.bo-page .khead-logo-mark {
-  width: 68px; height: 68px;
-  border-radius: 19px;
-  background: var(--primary);
-  color: white;
-  display: grid; place-items: center;
-  font-weight: 800;
-  font-size: 38px;
-  box-shadow: 0 6px 17px rgba(232,93,44,0.3);
-}
-.bo-page .khead-logo-text {
-  display: flex; flex-direction: column; align-items: flex-start;
-  line-height: 1.1;
-}
-.bo-page .khead-logo-brand {
-  font-weight: 800;
-  font-size: var(--fs-md);
-  color: var(--text);
-}
-.bo-page .khead-logo-sub {
-  font-size: var(--fs-md);
-  color: var(--text-mute);
-  font-weight: 700;
-}
 .bo-page .kstep {
   display: flex;
   align-items: center;
@@ -141,14 +109,20 @@
 .bo-page .kstep-label {
   font-size: var(--fs-xs);
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.15;
+  /* 큰 글씨에서도 말줄임 없이 보이도록 필요하면 줄을 바꾼다 */
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  /* 단계 사이 연결선이 글자 위를 지나가 취소선처럼 보이지 않게 글자 뒤를 가린다
+     (오른쪽 여백은 그림자로 그려 글자 칸 폭은 줄이지 않는다) */
+  background: var(--surface);
+  box-shadow: 8px 0 0 var(--surface);
 }
 .bo-page .kstep-line {
   position: absolute;
   left: 55px; right: -9px;
-  top: 28px;
+  /* 번호 동그라미의 세로 가운데 (단계 이름이 두 줄이 되어 칸이 높아져도 맞도록 비율로) */
+  top: calc(50% + 0.5px);
   height: 4px;
   background: var(--border-2);
   z-index: -1;
@@ -227,7 +201,7 @@
 .bo-page .kfoot-btn-back { background: var(--accent-soft); color: var(--text); }
 .bo-page .kfoot-btn-back:hover { background: var(--accent); color: var(--text); }
 .bo-page .kfoot-btn-back { border: 3px solid var(--text-2); font-weight: 800; }
-.bo-page .kfoot-btn-back .kfoot-ico { font-size: calc(52px * var(--font-scale)); font-weight: 900; }
+.bo-page .kfoot-btn-back .kfoot-ico { font-size: calc(52px * var(--text-scale, 1)); font-weight: 900; }
 .bo-page .kfoot-btn:focus-visible { outline: 5px solid #1d4ed8; outline-offset: 3px; }
 .bo-page .kfoot-ico { font-size: var(--fs-lg); line-height: 1; }
 .bo-page .kfoot-ico-font b { font-size: var(--fs-xl); font-weight: 900; }
@@ -278,126 +252,94 @@
 /* ============================================================
    WELCOME
    ============================================================ */
+/* 배경 사진(1024×1536, 세로 2:3)을 화면 전체(약 1080×1623)에 채운다.
+   맨 위 줄(시계·언어)이 읽히도록 위쪽 가장자리에만 옅은 흰색 막을 깐다. */
 .bo-page .scr-welcome {
   padding: 51px 42px;
-  background: linear-gradient(180deg, var(--bg) 0%, var(--bg-soft) 50%, var(--primary-soft) 100%);
+  background:
+    linear-gradient(180deg,
+      rgba(255, 248, 240, 0.85) 0%,
+      rgba(255, 248, 240, 0.55) 8%,
+      rgba(255, 248, 240, 0) 16%),
+    url("/images/fastfood/fastfood.jpg") center / cover no-repeat;
   gap: 0;
   justify-content: space-between;
 }
 .bo-page .welcome-top {
   display: flex; justify-content: space-between; align-items: center;
 }
+/* 네 언어 선택기. 한 줄에 둘 때(한국어·기본 글자 크기)는 버튼 여백만 조금 줄여 시계 옆 남은 폭의 가운데에 둔다.
+   (글자 크기 버튼은 첫 화면에서도 하단 바에 있다. 모든 화면에서 같은 자리) */
+.bo-page .welcome-lang { flex: 1; min-width: 0; display: flex; justify-content: center; }
+/* 위의 `.bo-page button` 초기화가 공통 언어 선택기의 글자 크기·색·선택 표시를 덮어쓰지 않도록 되돌린다 */
+.bo-page .kiosk-lang-toggle-btn { font-size: calc(28px * var(--text-scale, 1)); color: #2b2f33; }
+.bo-page .kiosk-lang-toggle-btn--on { background: var(--klt-accent, #111111); color: var(--klt-accent-ink, #ffffff); }
+.bo-page .welcome-top:not(.welcome-top--stack) .kiosk-lang-toggle-btn { min-width: 0; padding: 0 16px; }
+/* 시계가 길어지는 경우(다른 언어, 큰 글씨)에는 선택기를 아랫줄 가운데로 내려 넘치지 않게 한다 */
+.bo-page .welcome-top--stack { flex-wrap: wrap; row-gap: 20px; }
+.bo-page .welcome-top--stack .welcome-lang { order: 3; flex-basis: 100%; }
 .bo-page .welcome-clock {
   font-size: var(--fs-lg);
   font-weight: 700;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
-.bo-page .welcome-font {
-  display: flex; align-items: center; gap: 13px;
-  padding: 17px 30px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 3px solid var(--border);
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--text-2);
-}
-.bo-page .welcome-font b { font-size: var(--fs-xl); color: var(--primary); }
+/* 가운데 빈 공간: 배경 사진이 보이고, 시작 버튼을 화면 아래로 밀어 둔다 */
 .bo-page .welcome-hero {
   flex: 1;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  position: relative;
-  padding: 34px 0;
 }
-.bo-page .welcome-logo-wrap {
-  display: flex; flex-direction: column; align-items: center;
-  gap: 26px; z-index: 2;
+/* 이용 방식 선택 버튼 두 개. 매장식사는 주황 바탕, 포장 주문은 흰 바탕 + 주황 테두리 */
+.bo-page .welcome-dine {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
 }
-.bo-page .welcome-logo {
-  width: 233px; height: 233px;
-  border-radius: 55px;
-  background: var(--primary);
-  display: grid; place-items: center;
-  position: relative;
-  box-shadow: 0 26px 51px rgba(232,93,44,0.35), 0 6px 13px rgba(0,0,0,0.1);
-  overflow: hidden;
-}
-.bo-page .welcome-logo-mark {
-  color: white;
-  font-size: 144px;
-  font-weight: 900;
-  letter-spacing: -0.05em;
-  line-height: 1;
-}
-.bo-page .welcome-logo-shine {
-  position: absolute;
-  inset: 8% 8% auto 8%;
-  height: 30%;
-  border-radius: 21px 21px 50% 50% / 21px 21px 80% 80%;
-  background: linear-gradient(180deg, rgba(255,255,255,0.25), transparent);
-}
-.bo-page .welcome-brand {
-  font-size: var(--fs-4xl);
-  font-weight: 900;
-  letter-spacing: -0.04em;
+.bo-page .welcome-dine-btn {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 208px;
+  display: flex; align-items: center; justify-content: center;
+  gap: 24px;
+  padding: 20px 24px;
+  border: 4px solid var(--primary-d);
+  border-radius: var(--radius-lg);
+  text-align: left;
   color: var(--text);
+  box-shadow: 0 1px 2px rgba(80,50,20,0.1), 0 10px 22px -8px rgba(80,50,20,0.35);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+.bo-page .welcome-dine-btn--dine-in { background: var(--primary); color: #ffffff; }
+.bo-page .welcome-dine-btn--takeout { background: var(--surface); }
+.bo-page .welcome-dine-btn:active { transform: scale(0.98); }
+.bo-page .welcome-dine-btn--dine-in:active { background: var(--primary-d); }
+.bo-page .welcome-dine-btn--takeout:active { background: var(--primary-soft); }
+.bo-page .welcome-dine-icon {
+  flex-shrink: 0;
+  width: 104px; height: 104px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--primary-d);
+}
+.bo-page .welcome-dine-btn--dine-in .welcome-dine-icon { background: #ffffff; }
+.bo-page .welcome-dine-btn--takeout .welcome-dine-icon { background: var(--primary-soft); }
+.bo-page .welcome-dine-text {
+  min-width: 0;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.bo-page .welcome-dine-label {
+  font-size: calc(54px * var(--text-scale, 1));
+  font-weight: 800;
+  line-height: 1.15;
   white-space: nowrap;
 }
-.bo-page .welcome-tagline {
-  font-size: var(--fs-lg);
-  color: var(--text-2);
-  font-weight: 600;
+.bo-page .welcome-dine-sub {
+  font-size: calc(30px * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1.3;
+  word-break: keep-all; overflow-wrap: break-word;
 }
-.bo-page .welcome-illus {
-  position: absolute; inset: 0;
-  z-index: 1;
-  pointer-events: none;
-}
-.bo-page .welcome-illus > div {
-  position: absolute;
-  font-size: 127px;
-  opacity: 0.18;
-  filter: saturate(0.7);
-}
-.bo-page .welcome-illus-burger { top: 6%; right: 4%; transform: rotate(-12deg); }
-.bo-page .welcome-illus-fries  { bottom: 20%; left: 4%; transform: rotate(8deg); }
-.bo-page .welcome-illus-drink  { bottom: 4%; right: 8%; transform: rotate(-6deg); }
-.bo-page .welcome-start {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  width: 100%;
-  padding: 47px 59px;
-  background: var(--primary);
-  color: white;
-  border-radius: var(--radius-xl);
-  box-shadow: 0 17px 0 var(--primary-d), 0 26px 51px rgba(232,93,44,0.35);
-  position: relative;
-  margin-top: 34px;
-  animation: bo-pulse 2.4s ease-in-out infinite;
-}
-@keyframes bo-pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.015); }
-}
-.bo-page .welcome-start:active {
-  transform: translateY(11px) scale(1);
-  box-shadow: 0 6px 0 var(--primary-d);
-}
-.bo-page .welcome-start-big {
-  font-size: var(--fs-2xl);
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-  text-align: center;
-}
-.bo-page .welcome-start-arrow {
-  position: absolute;
-  right: 42px; top: 50%;
-  transform: translateY(-50%);
-  font-size: 93px;
-  font-weight: 300;
-  line-height: 1;
-}
+.bo-page .welcome-dine-btn--takeout .welcome-dine-sub { color: var(--text-2); }
 .bo-page .welcome-help {
   margin-top: 30px;
   padding: 26px 34px;
@@ -411,58 +353,6 @@
 }
 .bo-page .welcome-help b { color: var(--primary-d); }
 .bo-page .welcome-help-ico { margin-right: 9px; font-size: var(--fs-lg); }
-
-/* ============================================================
-   DINE TYPE
-   ============================================================ */
-.bo-page .scr-dine .dine-cards {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 30px;
-  flex: 1;
-}
-.bo-page .dine-card {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 30px;
-  padding: 51px 25px;
-  background: var(--surface);
-  border: 4px solid var(--border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-1);
-  transition: all 0.2s;
-}
-.bo-page .dine-card:hover {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  transform: translateY(-6px);
-  box-shadow: var(--shadow-2);
-}
-.bo-page .dine-card:active { transform: translateY(0); }
-.bo-page .dine-card-ico { font-size: 170px; line-height: 1; }
-.bo-page .dine-card-title {
-  font-size: var(--fs-xl);
-  font-weight: 800;
-  color: var(--text);
-  text-wrap: balance;
-  text-align: center;
-}
-.bo-page .dine-card-sub {
-  font-size: var(--fs-sm);
-  color: var(--text-mute);
-  font-weight: 600;
-  padding: 9px 21px;
-  background: var(--bg-soft);
-  border-radius: 999px;
-}
-.bo-page .dine-card-takeout:hover { background: var(--accent-soft); border-color: var(--accent); }
-.bo-page .dine-note {
-  padding: 26px;
-  background: var(--surface-2);
-  border-radius: var(--radius);
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-  text-align: center;
-}
 
 /* ============================================================
    MENU
@@ -621,11 +511,11 @@
 }
 .bo-page .menu-card-allergy:hover { background: var(--accent-soft); }
 .bo-page .menu-card-aller-dot {
-  width: 38px; height: 38px;
+  width: calc(38px * var(--text-scale, 1)); height: calc(38px * var(--text-scale, 1));
   border-radius: 50%;
   display: grid; place-items: center;
   color: white;
-  font-size: 21px;
+  font-size: calc(21px * var(--text-scale, 1));
   font-weight: 800;
   flex-shrink: 0;
 }
@@ -710,7 +600,6 @@
   padding: 34px 30px;
   display: flex; flex-direction: column; gap: 26px; flex: 1;
 }
-.bo-page .step-pad-center { justify-content: center; }
 .bo-page .step-head h2 {
   font-size: var(--fs-xl);
   font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; line-height: 1.25;
@@ -775,23 +664,6 @@
 .bo-page .opt-check.is-on .opt-check-name { color: var(--primary-d); font-weight: 800; }
 .bo-page .opt-check-price { font-size: var(--fs-lg); font-weight: 800; color: var(--text-2); }
 .bo-page .opt-check.is-on .opt-check-price { color: var(--primary-d); }
-.bo-page .opt-qty {
-  display: flex; align-items: center; justify-content: center; gap: 42px;
-}
-.bo-page .opt-qty-btn {
-  width: 148px; height: 148px;
-  border-radius: 50%; background: var(--primary); color: white;
-  font-size: 76px; font-weight: 900; display: grid; place-items: center;
-  box-shadow: 0 9px 0 var(--primary-d); line-height: 1;
-}
-.bo-page .opt-qty-btn:active { box-shadow: 0 2px 0 var(--primary-d); transform: translateY(6px); }
-.bo-page .opt-qty-btn:disabled { background: var(--border); box-shadow: 0 6px 0 var(--border-2); }
-.bo-page .opt-qty-num {
-  font-size: var(--fs-5xl); font-weight: 900; color: var(--text);
-  font-variant-numeric: tabular-nums; min-width: 148px; text-align: center;
-  letter-spacing: -0.04em;
-}
-.bo-page .opt-qty-num span { font-size: var(--fs-lg); color: var(--text-mute); margin-left: 4px; font-weight: 700; }
 .bo-page .opt-foot {
   background: var(--surface); border: 3px solid var(--border);
   border-radius: var(--radius-lg); padding: 21px 25px;
@@ -952,7 +824,7 @@
   width: 59px; height: 47px; background: var(--accent);
   border-radius: 6px; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.2);
 }
-.bo-page .pp-card-num { font-size: 21px; letter-spacing: 0.12em; font-family: monospace; }
+.bo-page .pp-card-num { font-size: calc(21px * var(--text-scale, 1)); letter-spacing: 0.12em; font-family: monospace; }
 .bo-page .pp-check {
   position: absolute; inset: 0; display: grid; place-items: center;
   background: rgba(255,248,240,0.85); font-size: 212px;
@@ -1010,7 +882,7 @@
 }
 .bo-page .done-card-label { font-size: var(--fs-md); color: var(--text-2); font-weight: 700; }
 .bo-page .done-card-no {
-  font-size: 212px; font-weight: 900; color: var(--success);
+  font-size: calc(212px * var(--text-scale-display, 1)); font-weight: 900; color: var(--success);
   line-height: 1; letter-spacing: -0.04em; margin: 13px 0 25px;
   font-variant-numeric: tabular-nums;
 }

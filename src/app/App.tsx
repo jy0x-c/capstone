@@ -1,45 +1,41 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { RouterProvider } from "react-router";
 import { router } from "./routes";
 import SplashScreen from "./components/SplashScreen";
+import { LanguageProvider } from "./i18n";
+import { TextSizeProvider } from "./settings";
+import { KioskStage } from "./KioskStage";
+import { exitAndroidApp } from "./native/kioskExit";
 
-const KIOSK_W = 1080;
-const KIOSK_H = 1920;
-
+/** 언어·글자 크기 설정은 시작 화면과 모든 서비스가 함께 쓰도록 최상위에서 관리한다. */
 export default function App() {
+  return (
+    <LanguageProvider>
+      <TextSizeProvider>
+        <AppContent />
+      </TextSizeProvider>
+    </LanguageProvider>
+  );
+}
+
+function AppContent() {
   const [showSplash, setShowSplash] = useState(true);
-  const [scale, setScale] = useState(1);
 
+  // 시작 화면에는 잃을 연습 내용도 종료 버튼도 없으므로, Android 뒤로가기는 그대로 앱을 닫는다.
+  // (시작한 뒤에는 ExitButton이 뒤로가기를 받아 결제창 닫기·종료 확인창으로 처리한다.)
   useEffect(() => {
-    function updateScale() {
-      const isLandscape = window.innerWidth > window.innerHeight;
-      if (isLandscape) {
-        setScale(window.innerHeight / KIOSK_H);
-      } else {
-        setScale(Math.min(window.innerWidth / KIOSK_W, window.innerHeight / KIOSK_H));
-      }
-    }
-    updateScale();
-    window.addEventListener("resize", updateScale);
-    return () => window.removeEventListener("resize", updateScale);
-  }, []);
+    if (!showSplash) return;
+    const onBackButton = () => { exitAndroidApp().catch(() => {}); };
+    window.addEventListener("kioskBackButton", onBackButton);
+    return () => window.removeEventListener("kioskBackButton", onBackButton);
+  }, [showSplash]);
 
+  // 시작 화면도 서비스 화면(PhoneFrame)과 같은 화면 맞춤(KioskStage)을 쓴다.
   if (showSplash) {
     return (
-      <div style={{ width: "100vw", height: "100vh", background: "#1f1f24", overflow: "hidden", position: "relative" }}>
-        <div style={{
-          width: KIOSK_W,
-          height: KIOSK_H,
-          position: "absolute",
-          top: "50%",
-          left: "50%",
-          transform: `translate(-50%, -50%) scale(${scale})`,
-          transformOrigin: "center center",
-          overflow: "hidden",
-        }}>
-          <SplashScreen onStart={() => setShowSplash(false)} />
-        </div>
-      </div>
+      <KioskStage>
+        <SplashScreen onStart={() => setShowSplash(false)} />
+      </KioskStage>
     );
   }
 

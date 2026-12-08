@@ -2,6 +2,13 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import BackButton from "./BackButton";
 import GameMenuButton from "./GameMenuButton";
 import GameLevelSelect from "./GameLevelSelect";
+import { fs, fsd } from "../settings";
+import { FitSquare, GameFeedback, FEEDBACK_MS, FEEDBACK_CORRECT_SUB, answerRevealText } from "./GameFeedback";
+
+// 글자 크기 설정: 안내·진행 표시·버튼·결과 문구와 함께 분류 이름과 보기 단어도 키운다.
+// 문제 그림은 글자 배율로 키우지 않는다. 그림 상자(520px 기준)는 문제 구역에 맞춰 통째로 확대·축소해(FitSquare)
+// 가림·흐림 정도가 그림에 대한 비율로 늘 같다.
+// 본문은 문제 구역과 보기 구역이 높이를 정확히 반씩 쓰고, 정답·오답 피드백은 그 위에 겹쳐 띄운다(GameFeedback).
 
 type GameState = "home" | "playing" | "feedback" | "roundSuccess" | "roundFail";
 type Level = 1 | 2 | 3 | 4 | 5;
@@ -112,9 +119,6 @@ const THEME = {
   shadow:"0 10px 24px -12px rgba(59,130,246,0.45)",
 };
 
-const SUCCESS_MESSAGES = ["최고예요! 🏆","눈이 정말 좋으시네요! ✨","정말 대단해요! 🎊","두뇌가 건강해졌어요! 💪"];
-const WRONG_MESSAGES = ["아쉬워요! 다시 도전해봐요 💪","괜찮아요, 다음엔 맞출 수 있어요! 😊","조금만 더 집중해봐요! 🔥"];
-
 function generateChoices(correct: QuizItem): string[] {
   const sameCategory = ALL_ITEMS.filter(
     item => item.category === correct.category && item.word !== correct.word
@@ -138,7 +142,6 @@ export default function BlurryGame() {
   const [timeLeft, setTimeLeft] = useState(40);
   const [selected, setSelected] = useState<string|null>(null);
   const [isCorrect, setIsCorrect] = useState(false);
-  const [feedbackMsg, setFeedbackMsg] = useState("");
   const [hintLevel, setHintLevel] = useState(0);
   const [hintsLeft, setHintsLeft] = useState(2);
   const [shownWords, setShownWords] = useState<string[]>([]);
@@ -146,6 +149,13 @@ export default function BlurryGame() {
   const [roundErrors, setRoundErrors] = useState(0);
   // 정답 피드백 후 다음 문제로 넘기는 타이머. 레벨 선택으로 나갈 때 취소해야 게임 화면으로 되돌아가지 않음
   const nextQuestionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 한 문제에 답이 한 번만 들어가게 막는다 (피드백 중 중복 입력 방지). 새 문제를 불러올 때 푼다.
+  const answerLock = useRef(false);
+  const clearNextTimer = () => {
+    if (nextQuestionTimer.current) clearTimeout(nextQuestionTimer.current);
+    nextQuestionTimer.current = null;
+  };
 
   useEffect(() => () => {
     if (nextQuestionTimer.current) clearTimeout(nextQuestionTimer.current);
@@ -168,6 +178,7 @@ export default function BlurryGame() {
       setShownWords([]);
     }
     const q = pool[Math.floor(Math.random() * pool.length)];
+    answerLock.current = false;
     setCurrentItem(q);
     setChoices(generateChoices(q));
     setSelected(null);
@@ -189,12 +200,12 @@ export default function BlurryGame() {
   };
 
   const goToLevelSelect = () => {
-    if (nextQuestionTimer.current) clearTimeout(nextQuestionTimer.current);
-    nextQuestionTimer.current = null;
+    clearNextTimer();
     setGameState("home");
   };
 
   const resetRound = (lvl: Level) => {
+    clearNextTimer(); // 피드백 중 다시 시작해도 이전 문제의 타이머가 새 라운드를 건드리지 않게
     setShownWords([]);
     setRoundIndex(0);
     setRoundErrors(0);
@@ -210,7 +221,8 @@ export default function BlurryGame() {
   }, [timeLeft, gameState]);
 
   const handleAnswer = (answer: string|null) => {
-    if (gameState !== "playing" || selected !== null) return;
+    if (gameState !== "playing" || selected !== null || answerLock.current) return;
+    answerLock.current = true;
     const correct = answer === currentItem?.word;
     setSelected(answer ?? "");
     setIsCorrect(correct);
@@ -218,10 +230,6 @@ export default function BlurryGame() {
     const newErrors = correct ? roundErrors : roundErrors+1;
     const newIndex = roundIndex+1;
     const isRoundDone = newIndex >= LEVEL_CONFIG[level].questionsPerRound;
-    setFeedbackMsg(correct
-      ? SUCCESS_MESSAGES[Math.floor(Math.random()*SUCCESS_MESSAGES.length)]
-      : WRONG_MESSAGES[Math.floor(Math.random()*WRONG_MESSAGES.length)]
-    );
     if (!correct) setRoundErrors(newErrors);
     nextQuestionTimer.current = setTimeout(() => {
       nextQuestionTimer.current = null;
@@ -236,7 +244,7 @@ export default function BlurryGame() {
         loadQuestion(level, shownWords);
         setGameState("playing");
       }
-    }, 1600);
+    }, FEEDBACK_MS[correct ? "correct" : "wrong"]);
   };
 
   const useHint = () => {
@@ -268,11 +276,11 @@ export default function BlurryGame() {
   if (gameState === "roundSuccess") {
     return (
       <div style={{ height:"100%", background:THEME.bg, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:16, padding:24 }}>
-        <div style={{ fontSize:102 }}>🎉</div>
-        <h1 style={{ color:THEME.ink, textAlign:"center", fontWeight:900, fontSize:47, margin:0 }}>완벽해요!</h1>
+        <div style={{ fontSize:fsd(102) }}>🎉</div>
+        <h1 style={{ color:THEME.ink, textAlign:"center", fontWeight:900, fontSize:fs(47), margin:0, wordBreak:"keep-all", overflowWrap:"break-word" }}>완벽해요!</h1>
         <div style={{ display:"flex", gap:12, width:"100%" }}>
-          <button onClick={() => resetRound(level)} style={{ flex:1, height:96, borderRadius:18, border:"none", cursor:"pointer", background:THEME.accent, color:"white", fontWeight:700, fontSize:30, boxShadow:THEME.shadow }}>다음 라운드 →</button>
-          <button onClick={() => setGameState("home")} style={{ flex:1, height:96, borderRadius:18, border:"none", cursor:"pointer", background:THEME.surface, color:THEME.ink, fontWeight:700, fontSize:30 }}>단계 선택</button>
+          <button onClick={() => resetRound(level)} style={{ flex:1, minHeight:96, borderRadius:18, border:"none", cursor:"pointer", background:THEME.accent, color:"white", fontWeight:700, fontSize:fs(30), boxShadow:THEME.shadow }}>다음 라운드 →</button>
+          <button onClick={() => setGameState("home")} style={{ flex:1, minHeight:96, borderRadius:18, border:"none", cursor:"pointer", background:THEME.surface, color:THEME.ink, fontWeight:700, fontSize:fs(30) }}>단계 선택</button>
         </div>
       </div>
     );
@@ -282,10 +290,10 @@ export default function BlurryGame() {
   if (gameState === "roundFail") {
     return (
       <div style={{ height:"100%", background:THEME.bg, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:16, padding:24 }}>
-        <div style={{ fontSize:102 }}>💪</div>
-        <h1 style={{ color:THEME.ink, textAlign:"center", fontWeight:900, fontSize:47, margin:0 }}>다시 도전해봐요!</h1>
-        <p style={{ color:THEME.sub, textAlign:"center", fontSize:24, margin:0 }}>모두 맞춰야 성공이에요!</p>
-        <button onClick={() => resetRound(level)} style={{ width:"100%", height:76, borderRadius:18, border:"none", cursor:"pointer", background:THEME.accent, color:"white", fontWeight:700, fontSize:27, boxShadow:THEME.shadow }}>다시 도전하기!</button>
+        <div style={{ fontSize:fsd(102) }}>💪</div>
+        <h1 style={{ color:THEME.ink, textAlign:"center", fontWeight:900, fontSize:fs(47), margin:0, wordBreak:"keep-all", overflowWrap:"break-word" }}>다시 도전해봐요!</h1>
+        <p style={{ color:THEME.sub, textAlign:"center", fontSize:fs(24), margin:0 }}>모두 맞춰야 성공이에요!</p>
+        <button onClick={() => resetRound(level)} style={{ width:"100%", minHeight:76, borderRadius:18, border:"none", cursor:"pointer", background:THEME.accent, color:"white", fontWeight:700, fontSize:fs(27), boxShadow:THEME.shadow }}>다시 도전하기!</button>
         <BackButton onClick={() => setGameState("home")} label="단계 선택으로" />
       </div>
     );
@@ -299,15 +307,15 @@ export default function BlurryGame() {
       <div style={{ padding:"24px 40px 16px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
         <div style={{ display:"flex", alignItems:"center", gap:8 }}>
           <GameMenuButton />
-          <div style={{ height:57, padding:"0 28px", borderRadius:99, display:"flex", alignItems:"center", gap:6, background:THEME.chipBg, fontSize:19, fontWeight:600, color:THEME.accent }}>
+          <div style={{ height:57, padding:"0 28px", borderRadius:99, display:"flex", alignItems:"center", gap:6, background:THEME.chipBg, fontSize:fs(19), fontWeight:600, whiteSpace:"nowrap", color:THEME.accent }}>
             <div style={{ width:16, height:16, borderRadius:99, background:THEME.accent }} />
             {config.label}
           </div>
-          <div style={{ height:57, padding:"0 28px", borderRadius:99, display:"flex", alignItems:"center", gap:6, background:THEME.chipBg, fontSize:19, fontWeight:600, color:timeLeft<=10?"#ef4444":THEME.ink }}>
+          <div style={{ height:57, padding:"0 28px", borderRadius:99, display:"flex", alignItems:"center", gap:6, background:THEME.chipBg, fontSize:fs(19), fontWeight:600, whiteSpace:"nowrap", color:timeLeft<=10?"#ef4444":THEME.ink }}>
             ⏱ {timeLeft}초
           </div>
         </div>
-        <div style={{ height:57, padding:"0 28px", borderRadius:99, background:THEME.chipBg, display:"flex", alignItems:"center", fontSize:19, fontWeight:600, color:THEME.accent }}>
+        <div style={{ height:57, padding:"0 28px", borderRadius:99, background:THEME.chipBg, display:"flex", alignItems:"center", fontSize:fs(19), fontWeight:600, whiteSpace:"nowrap", color:THEME.accent }}>
           {roundIndex+1} / {config.questionsPerRound}
         </div>
       </div>
@@ -317,86 +325,89 @@ export default function BlurryGame() {
         <div style={{ height:"100%", width:`${timerPct}%`, background:timerColor, borderRadius:99, transition:"width 1s linear" }} />
       </div>
 
-      {/* 문제 영역 */}
-      <div style={{ flex:1, padding:"20px 40px", display:"flex", flexDirection:"column", gap:12 }}>
+      {/* 본문: 문제 구역과 보기 구역이 남는 높이를 정확히 반씩 쓴다 (글자가 커져도 서로 밀어내지 않는다) */}
+      <div data-game-body="" style={{ flex:1, minHeight:0, position:"relative", padding:"20px 40px", display:"grid", gridTemplateRows:"minmax(0, 1fr) minmax(0, 1fr)", gap:20 }}>
 
-        {/* 카테고리 + 힌트 */}
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-          <span style={{ fontSize:19, fontWeight:700, color:THEME.sub, background:"rgba(59,130,246,0.1)", padding:"4px 16px", borderRadius:99 }}>
-            {currentItem?.category} 카테고리
-          </span>
-          <button onClick={useHint} disabled={hintsLeft<=0||gameState==="feedback"}
-            style={{ height:54, padding:"0 32px", borderRadius:99, border:"none", cursor:hintsLeft>0?"pointer":"default", background:hintsLeft>0?THEME.accent:THEME.chipBg, color:hintsLeft>0?"white":THEME.sub, fontWeight:700, fontSize:19, boxShadow:hintsLeft>0?THEME.shadow:"none" }}>
-            💡 힌트 ({hintsLeft}회)
-          </button>
-        </div>
+        {/* ── 문제 구역 (본문의 위쪽 절반) ── */}
+        <div data-game-zone="question" style={{ minWidth:0, minHeight:0, display:"flex", flexDirection:"column", gap:12 }}>
 
-        {/* 흐릿한 그림 */}
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"center" }}>
-          <div style={{ width:520, height:520, borderRadius:48, background:"white", boxShadow:"0 12px 32px rgba(59,130,246,0.2)", display:"flex", alignItems:"center", justifyContent:"center", overflow:"hidden", position:"relative" }}>
-            {!imgLoaded && (
-              <div style={{ position:"absolute", inset:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:47 }}>⏳</div>
-            )}
-            {currentItem && (
-              <img
-                key={currentItem.code}
-                src={CDN(currentItem.code)}
-                alt="?"
-                onLoad={() => setImgLoaded(true)}
-                style={{
-                  width:500, height:500,
-                  filter: gameState==="feedback" ? "blur(0px)" : blurFilter,
-                  transition:"filter 0.5s ease",
-                  opacity:imgLoaded?1:0,
-                }}
-              />
-            )}
+          {/* 카테고리 + 힌트 */}
+          <div style={{ flexShrink:0, display:"flex", alignItems:"center", justifyContent:"space-between", gap:16 }}>
+            <span style={{ fontSize:fs(26), fontWeight:700, color:THEME.ink, background:"rgba(59,130,246,0.14)", padding:"6px 20px", borderRadius:99, wordBreak:"keep-all" }}>
+              {currentItem?.category} 카테고리
+            </span>
+            <button onClick={useHint} disabled={hintsLeft<=0 || gameState==="feedback"}
+              style={{ flexShrink:0, minHeight:54, padding:"8px 32px", borderRadius:99, border:"none", cursor:hintsLeft>0?"pointer":"default", background:hintsLeft>0?THEME.accent:THEME.chipBg, color:hintsLeft>0?"white":THEME.sub, fontWeight:700, fontSize:fs(19), whiteSpace:"nowrap", boxShadow:hintsLeft>0?THEME.shadow:"none" }}>
+              💡 힌트 ({hintsLeft}회)
+            </button>
+          </div>
+
+          {/* 흐릿한 그림: 520px 기준으로 그린 상자를 남는 자리에 맞춰 통째로 확대·축소한다 */}
+          <FitSquare size={520} style={{ flex:1 }}>
+            <div style={{ width:520, height:520, borderRadius:48, background:"white", boxShadow:"0 12px 32px rgba(59,130,246,0.2)", display:"flex", alignItems:"center", justifyContent:"center", overflow:"hidden", position:"relative" }}>
+              {!imgLoaded && (
+                <div style={{ position:"absolute", inset:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:47 }}>⏳</div>
+              )}
+              {currentItem && (
+                <img
+                  key={currentItem.code}
+                  src={CDN(currentItem.code)}
+                  alt="?"
+                  draggable={false}
+                  onLoad={() => setImgLoaded(true)}
+                  style={{
+                    width:500, height:500,
+                    filter: gameState==="feedback" ? "blur(0px)" : blurFilter,
+                    transition:"filter 0.5s ease",
+                    opacity:imgLoaded?1:0,
+                  }}
+                />
+              )}
+            </div>
+          </FitSquare>
+
+          {/* 힌트 단계 표시 */}
+          <div style={{ flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
+            {[0,1,2].map(i => (
+              <div key={i} style={{ flexShrink:0, width:20, height:20, borderRadius:99, background:i<=hintLevel?THEME.accent:"rgba(59,130,246,0.2)", transition:"background 0.3s" }} />
+            ))}
+            <span style={{ fontSize:fs(18), color:THEME.sub, marginLeft:6, lineHeight:1.5, wordBreak:"keep-all" }}>
+              {hintLevel===0?"힌트를 눌러 더 선명하게":hintLevel===1?"조금 더 선명해졌어요!":"거의 다 보여요!"}
+            </span>
           </div>
         </div>
 
-        {/* 흐림 단계 표시 */}
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
-          {[0,1,2].map(i => (
-            <div key={i} style={{ width:20, height:20, borderRadius:99, background:i<=hintLevel?THEME.accent:"rgba(59,130,246,0.2)", transition:"background 0.3s" }} />
-          ))}
-          <span style={{ fontSize:18, color:THEME.sub, marginLeft:6 }}>
-            {hintLevel===0?"힌트를 눌러 더 선명하게":hintLevel===1?"조금 더 선명해졌어요!":"거의 다 보여요!"}
-          </span>
-        </div>
-
-        {/* 4지선다 */}
-        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+        {/* ── 보기 구역 (본문의 아래쪽 절반): 2×2, 버튼이 칸을 가득 채운다 ── */}
+        <div data-game-zone="choices" style={{ minWidth:0, minHeight:0, display:"grid", gridTemplateColumns:"repeat(2, minmax(0, 1fr))", gridTemplateRows:"repeat(2, minmax(0, 1fr))", gap:20 }}>
           {choices.map((choice, i) => {
             const showResult = gameState==="feedback";
             const isAnswer = choice===currentItem?.word;
             const isSelected = selected===choice;
-            let bg="white", color=THEME.ink, border="2px solid rgba(59,130,246,0.15)";
-            if (showResult&&isAnswer) { bg="#22c55e"; color="white"; border="2px solid #16a34a"; }
-            else if (showResult&&isSelected&&!isAnswer) { bg="#ef4444"; color="white"; border="2px solid #dc2626"; }
+            let bg="white", color=THEME.ink, border="3px solid rgba(59,130,246,0.25)";
+            if (showResult&&isAnswer) { bg="#22c55e"; color="white"; border="3px solid #16a34a"; }
+            else if (showResult&&isSelected&&!isAnswer) { bg="#ef4444"; color="white"; border="3px solid #dc2626"; }
             return (
               <button key={i} onClick={() => handleAnswer(choice)}
                 disabled={gameState==="feedback"}
-                style={{ height:113, borderRadius:18, background:bg, color, fontWeight:800, fontSize:25, border, boxShadow:"0 4px 12px rgba(0,0,0,0.06)", cursor:"pointer", transition:"all 0.2s" }}>
+                style={{ minWidth:0, minHeight:0, padding:"16px 20px", borderRadius:28, background:bg, color, fontWeight:800, fontSize:fs(60), lineHeight:1.2, wordBreak:"keep-all", overflowWrap:"anywhere", border, boxShadow:"0 4px 12px rgba(0,0,0,0.06)", cursor:"pointer", transition:"background 0.2s, color 0.2s" }}>
                 {choice}
               </button>
             );
           })}
         </div>
 
-        {/* 피드백 */}
-        {gameState==="feedback" && (
-          <div style={{ textAlign:"center", padding:"10px", borderRadius:16, background:isCorrect?"rgba(34,197,94,0.1)":"rgba(239,68,68,0.1)", color:isCorrect?"#16a34a":"#dc2626", fontWeight:700, fontSize:21 }}>
-            {isCorrect?`✅ 정답! ${feedbackMsg}`:`❌ 정답은 "${currentItem?.word}" 입니다. ${feedbackMsg}`}
-          </div>
-        )}
+        {/* 정답·오답 피드백: 본문 한가운데에 겹쳐 띄운다. 오답이면 정답을 알려 주고 다음 문제로 넘어간다. */}
+        <GameFeedback feedback={gameState==="feedback"
+          ? { result:isCorrect?"correct":"wrong", sub:isCorrect?FEEDBACK_CORRECT_SUB:answerRevealText(currentItem?.word ?? "") }
+          : null} />
       </div>
 
       {/* 하단 */}
       <div style={{ padding:"16px 40px 40px", display:"flex", gap:10 }}>
-        <button onClick={goToLevelSelect} style={{ flex:1, height:96, borderRadius:16, border:"none", cursor:"pointer", background:THEME.surface, color:THEME.ink, fontSize:30, fontWeight:700, boxShadow:"inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
+        <button onClick={goToLevelSelect} style={{ flex:1, height:96, borderRadius:16, border:"none", cursor:"pointer", background:THEME.surface, color:THEME.ink, fontSize:fs(30), fontWeight:700, boxShadow:"inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
           단계 선택
         </button>
-        <button onClick={() => resetRound(level)} style={{ flex:1, height:96, borderRadius:16, border:"none", cursor:"pointer", background:THEME.ink, color:"#fff", fontSize:30, fontWeight:700 }}>
+        <button onClick={() => resetRound(level)} style={{ flex:1, height:96, borderRadius:16, border:"none", cursor:"pointer", background:THEME.ink, color:"#fff", fontSize:fs(30), fontWeight:700 }}>
           🔄 다시시작
         </button>
       </div>

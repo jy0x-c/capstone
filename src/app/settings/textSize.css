@@ -1,0 +1,27 @@
+/* 글자 크기 설정 변수 (값은 TextSizeProvider가 <html>에 넣는다) */
+:root {
+  --text-scale: 1;
+  /* 이미 큰 제목·숫자는 배율의 절반만 키운다: 1 / 1.075 / 1.15 */
+  --text-scale-display: calc(1 + (var(--text-scale) - 1) * 0.5);
+}
+
+/* 현재 크기 이름: 세 이름을 같은 칸에 겹쳐 두고 현재 것만 보인다.
+   칸의 폭·높이는 가장 긴 이름에 맞춰지므로, 크기가 바뀌어도 버튼이 움직이거나 옆 버튼을 밀지 않는다. */
+.kiosk-ts-state {
+  display: inline-grid;
+  justify-items: center;
+}
+.kiosk-ts-state > span {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+.kiosk-ts-state-off { visibility: hidden; }
+
+/* 상단 바용(두 줄): 아래 줄의 현재 크기는 조금 작게, 강조색으로 */
+.kiosk-ts-btn--stacked { gap: 4px; }
+.kiosk-ts-state--sub {
+  font-size: 0.88em;
+  font-weight: 800;
+  color: #1d4ed8;
+}
+.kiosk-ts-dot { color: #64748b; }

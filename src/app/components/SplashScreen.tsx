@@ -1,28 +1,71 @@
+import { useLayoutEffect, useRef } from "react";
+import { LanguageButton, useI18n } from "../i18n";
+import { TextSizeButton } from "../settings";
 import "./SplashScreen.css";
 
 interface SplashScreenProps {
   onStart: () => void;
 }
 
-export default function SplashScreen({ onStart }: SplashScreenProps) {
-  return (
-    <div className="splash-root">
-      <div className="splash-frame" data-screen-label="00 Splash">
+/** 가운데 장식 그림(.splash-art)의 원래 크기. SplashScreen.css의 값과 같아야 한다. */
+const ART_W = 938;
+const ART_H = 640;
+/** 이보다 작게 줄여야 하면 그림을 아예 숨긴다 (알아볼 수 없는 크기로 남기지 않는다) */
+const ART_MIN_SCALE = 0.3;
 
-        <span className="splash-eyebrow">키오스크 연습앱</span>
+/*
+ * 시작 화면 (KioskStage의 1080×1920 기준 좌표에 직접 그린다. 안쪽에 별도 확대 transform을 두지 않는다).
+ *
+ * 위에서부터 [언어·글자 크기] → [앱 이름] → [제목·안내] → [장식 그림] → [시작하기·로고] 순서의 일반 문서 흐름이다.
+ * 글자가 커지거나 줄이 늘어나면 남는 높이를 쓰는 장식 그림이 먼저 줄어들고, 시작 버튼은 항상 자기 자리를 지킨다.
+ */
+export default function SplashScreen({ onStart }: SplashScreenProps) {
+  const { t } = useI18n();
+  const heroRef = useRef<HTMLDivElement>(null);
+  const artRef = useRef<HTMLDivElement>(null);
+
+  // 장식 그림을 남은 자리(.splash-hero)에 맞춰 줄인다. 그림이 시작 버튼 영역을 침범하지 않는다.
+  useLayoutEffect(() => {
+    const hero = heroRef.current;
+    const art = artRef.current;
+    if (!hero || !art) return;
+    function fitArt() {
+      if (!hero || !art) return;
+      const k = Math.min(1, hero.clientWidth / ART_W, hero.clientHeight / ART_H);
+      art.style.setProperty("--splash-art-scale", String(Math.max(0, k)));
+      art.style.visibility = k < ART_MIN_SCALE ? "hidden" : "visible";
+    }
+    fitArt();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(fitArt);
+    ro.observe(hero);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <div className="splash-root" data-screen-label="00 Splash">
+      <div className="splash-main">
+        {/* 언어·글자 크기 선택: 맨 윗줄 오른쪽. 제목과 같은 문서 흐름에 있어 글자를 키워도 겹치지 않는다. */}
+        <div className="splash-lang">
+          <LanguageButton />
+          <TextSizeButton />
+        </div>
+
+        <span className="splash-eyebrow">{t("home.splash.eyebrow")}</span>
 
         <div className="splash-title-block">
           <h1 className="splash-app-title">
-            처음이라도<br />
-            괜찮아요.
+            {t("home.splash.titleLine1")}<br />
+            {t("home.splash.titleLine2")}
           </h1>
           <p className="splash-tagline">
-            실제와 똑같이, 차근차근<br />
-            키오스크 사용을 연습해 봐요.
+            {t("home.splash.taglineLine1")}<br />
+            {t("home.splash.taglineLine2")}
           </p>
         </div>
 
-        <div className="splash-hero" aria-label="kiosk illustration">
+        <div className="splash-hero" ref={heroRef} role="img" aria-label={t("home.splash.heroAlt")}>
+          <div className="splash-art" ref={artRef}>
           <span className="splash-blob b1" aria-hidden="true"></span>
           <span className="splash-blob b2" aria-hidden="true"></span>
           <span className="splash-blob b3" aria-hidden="true"></span>
@@ -35,8 +78,8 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
               <span className="splash-dot" style={{ background: "#28C840" }}></span>
               <span className="splash-pulse"></span>
             </div>
-            <h2>&nbsp;연습해 봐요</h2>
-            <span className="splash-sub">PLEASE ORDER</span>
+            <h2>&nbsp;{t("home.splash.cardTitle")}</h2>
+            <span className="splash-sub">{t("home.splash.cardSub")}</span>
 
             <div className="splash-menu">
               <div className="splash-menu-item">
@@ -46,7 +89,7 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
                     <path d="M17 10 H20 a3 3 0 0 1 0 6 H17" />
                   </svg>
                 </span>
-                카페
+                {t("home.splash.cardCafe")}
               </div>
               <div className="splash-menu-item splash-active">
                 <span className="splash-chip" style={{ background: "#1F50EE" }} aria-hidden="true">
@@ -56,7 +99,7 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
                     <path d="M10 15 H14" />
                   </svg>
                 </span>
-                은행
+                {t("home.splash.cardBank")}
               </div>
               <div className="splash-menu-item">
                 <span className="splash-chip" style={{ background: "#1F9A45" }} aria-hidden="true">
@@ -67,15 +110,17 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
                     <circle cx="15" cy="19" r="1.5" />
                   </svg>
                 </span>
-                교통수단
+                {t("home.splash.cardTransport")}
               </div>
             </div>
           </div>
+          </div>
         </div>
+      </div>
 
         <div className="splash-cta-area">
           <button type="button" className="splash-cta-start" onClick={onStart}>
-            시작하기
+            {t("home.splash.start")}
             <span className="splash-arrow-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24">
                 <path d="M5 12 H19 M13 6 L19 12 L13 18" />
@@ -87,12 +132,12 @@ export default function SplashScreen({ onStart }: SplashScreenProps) {
             <img
               className="splash-sponsor-logo"
               src="/jb-logo-cropped.png"
-              alt="전북특별자치도 평생교육장학진흥원"
+              width={1357}
+              height={302}
+              alt={t("home.splash.sponsorAlt")}
             />
           </footer>
         </div>
-
-      </div>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { ArrowLeft } from "lucide-react";
+import { useI18n } from "../i18n";
 import "./BackButton.css";
 
 interface BackButtonProps {
@@ -20,7 +21,8 @@ interface BackButtonProps {
  * 사용자용 "뒤로가기" 공통 버튼 (기준 해상도 1080×1920).
  * 높이 96px · 글자 32px · 아이콘 48px · 굵은 테두리로 고령층도 쉽게 누를 수 있는 크기.
  */
-export default function BackButton({ onClick, label = "뒤로가기", tone = "light", compact, boost = 1, disabled, style }: BackButtonProps) {
+export default function BackButton({ onClick, label, tone = "light", compact, boost = 1, disabled, style }: BackButtonProps) {
+  const { t } = useI18n();
   return (
     <button
       type="button"
@@ -30,7 +32,7 @@ export default function BackButton({ onClick, label = "뒤로가기", tone = "li
       style={boost === 1 ? style : ({ "--kbb-k": boost, ...style } as CSSProperties)}
     >
       <ArrowLeft size={Math.round((compact ? 44 : 48) * boost)} strokeWidth={3} aria-hidden="true" />
-      <span>{label}</span>
+      <span>{label ?? t("common.back")}</span>
     </button>
   );
 }

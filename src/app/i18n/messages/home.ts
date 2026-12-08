@@ -1,0 +1,128 @@
+import { defineMessages } from "../types";
+
+/**
+ * 시작(스플래시) 화면과 홈의 서비스 선택 화면
+ *
+ * services.*: 홈 타일 이름. 타일 폭보다 길어지면(큰 글씨) 줄을 바꿀 자리를 번역문에 표시해 둔다.
+ *   \n      항상 줄을 나눈다
+ *   \u200b  (보이지 않는 줄바꿈 위치) 폭이 모자랄 때만 이 자리에서 나눈다 — 의미 단위
+ *   \u00ad  (소프트 하이픈) 폭이 모자랄 때만 이 자리에서 나누고 줄 끝에 '-'를 보인다 — 영어 긴 단어
+ */
+export default defineMessages({
+  ko: {
+    splash: {
+      eyebrow: "키오스크 연습앱",
+      titleLine1: "처음이라도",
+      titleLine2: "괜찮아요.",
+      taglineLine1: "실제와 똑같이, 차근차근",
+      taglineLine2: "키오스크 사용을 연습해 봐요.",
+      heroAlt: "키오스크 화면 그림",
+      cardTitle: "연습해 봐요",
+      cardSub: "PLEASE ORDER",
+      cardCafe: "카페",
+      cardBank: "은행",
+      cardTransport: "교통수단",
+      start: "시작하기",
+      sponsorAlt: "전북특별자치도 평생교육장학진흥원",
+    },
+    title: "키오스크 연습",
+    services: {
+      cafe: "카페",
+      bank: "은행",
+      bus: "버스 예매",
+      ktx: "기차 예매",
+      public: "무인민원\n발급기",
+      lotteria: "패스트\u200b푸드",
+      "table-order": "식당 주문",
+      hospital: "병원",
+      game: "브레인\u200b게임",
+    },
+  },
+  en: {
+    splash: {
+      eyebrow: "Kiosk Practice App",
+      titleLine1: "First time?",
+      titleLine2: "No worries.",
+      taglineLine1: "Just like the real thing —",
+      taglineLine2: "practice using kiosks step by step.",
+      heroAlt: "Illustration of a kiosk screen",
+      cardTitle: "Let's practice",
+      cardSub: "PLEASE ORDER",
+      cardCafe: "Café",
+      cardBank: "Bank",
+      cardTransport: "Transport",
+      start: "Start",
+      sponsorAlt: "Jeonbuk State Institute for Lifelong Education and Scholarship",
+    },
+    title: "Kiosk Practice",
+    services: {
+      cafe: "Café",
+      bank: "Bank",
+      bus: "Bus\nTickets",
+      ktx: "Train\nTickets",
+      public: "Docu\u00adment\nKiosk",
+      lotteria: "Fast Food",
+      "table-order": "Restau\u00adrant",
+      hospital: "Hos\u00adpi\u00adtal",
+      game: "Brain\nGames",
+    },
+  },
+  ja: {
+    splash: {
+      eyebrow: "キオスク練習アプリ",
+      titleLine1: "初めてでも",
+      titleLine2: "大丈夫です。",
+      taglineLine1: "本物そっくりに、ゆっくりと",
+      taglineLine2: "キオスクの使い方を練習しましょう。",
+      heroAlt: "キオスク画面のイラスト",
+      cardTitle: "練習しましょう",
+      cardSub: "PLEASE ORDER",
+      cardCafe: "カフェ",
+      cardBank: "銀行",
+      cardTransport: "交通機関",
+      start: "はじめる",
+      sponsorAlt: "全北特別自治道 平生教育奨学振興院",
+    },
+    title: "キオスク練習",
+    services: {
+      cafe: "カフェ",
+      bank: "銀行",
+      bus: "バス\u200b予約",
+      ktx: "列車\u200b予約",
+      public: "無人​証明書\n発行機",
+      lotteria: "ファスト\nフード",
+      "table-order": "食堂の\u200b注文",
+      hospital: "病院",
+      game: "脳トレ\nゲーム",
+    },
+  },
+  "zh-CN": {
+    splash: {
+      eyebrow: "自助机练习应用",
+      titleLine1: "第一次用",
+      titleLine2: "也没关系。",
+      taglineLine1: "和真机一样，一步一步",
+      taglineLine2: "练习使用自助服务机。",
+      heroAlt: "自助服务机画面插图",
+      cardTitle: "来练习吧",
+      cardSub: "PLEASE ORDER",
+      cardCafe: "咖啡店",
+      cardBank: "银行",
+      cardTransport: "交通",
+      start: "开始",
+      sponsorAlt: "全北特别自治道平生教育奖学振兴院",
+    },
+    title: "自助机练习",
+    services: {
+      cafe: "咖啡店",
+      bank: "银行",
+      bus: "巴士\u200b订票",
+      ktx: "火车\u200b订票",
+      public: "自助证明\n发放机",
+      lotteria: "快餐",
+      "table-order": "餐厅\u200b点餐",
+      hospital: "医院",
+      game: "益智\u200b游戏",
+    },
+  },
+});

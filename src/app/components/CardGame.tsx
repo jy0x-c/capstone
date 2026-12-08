@@ -2,6 +2,10 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import BackButton from "./BackButton";
 import GameMenuButton from "./GameMenuButton";
 import GameLevelSelect from "./GameLevelSelect";
+import { fs, fsd } from "../settings";
+
+// 글자 크기 설정: 안내·점수·버튼·결과 문구만 키운다. 카드(게임판) 크기·배치와 카드 위 그림은 고정한다.
+// 카드판 위쪽 한 줄 문구는 줄 높이를 보통 크기 값(px)으로 고정해, 글자가 커져도 카드판이 밀리지 않게 한다.
 
 type GameState = "home" | "playing" | "success" | "fail";
 type Level = 1 | 2 | 3 | 4 | 5;
@@ -21,12 +25,13 @@ const THEME = {
   surface: '#FFFBF5',
 };
 
-const LEVEL_CONFIG: Record<Level, { pairs: number; timeLimit: number; requiredSuccess: number; label: string; stars: string; cols: number }> = {
-  1: { pairs: 2, timeLimit: 90,  requiredSuccess: 3,        label: "1단계", stars: "⭐",     cols: 2 },
-  2: { pairs: 3, timeLimit: 75,  requiredSuccess: 5,        label: "2단계", stars: "⭐⭐",    cols: 3 },
-  3: { pairs: 4, timeLimit: 60,  requiredSuccess: 7,        label: "3단계", stars: "⭐⭐⭐",   cols: 3 },
-  4: { pairs: 6, timeLimit: 90,  requiredSuccess: 10,       label: "4단계", stars: "⭐⭐⭐⭐",  cols: 3 },
-  5: { pairs: 8, timeLimit: 120, requiredSuccess: Infinity, label: "5단계", stars: "⭐⭐⭐⭐⭐", cols: 4 },
+// previewMs: 게임 시작 직후 모든 카드를 앞면으로 보여 주는 시간(ms). 이 시간이 지나면 카드를 다시 뒤집고 게임을 시작한다
+const LEVEL_CONFIG: Record<Level, { pairs: number; timeLimit: number; requiredSuccess: number; label: string; stars: string; cols: number; previewMs: number }> = {
+  1: { pairs: 2, timeLimit: 90,  requiredSuccess: 3,        label: "1단계", stars: "⭐",     cols: 2, previewMs: 1000 },
+  2: { pairs: 3, timeLimit: 75,  requiredSuccess: 5,        label: "2단계", stars: "⭐⭐",    cols: 3, previewMs: 1500 },
+  3: { pairs: 4, timeLimit: 60,  requiredSuccess: 7,        label: "3단계", stars: "⭐⭐⭐",   cols: 3, previewMs: 3000 },
+  4: { pairs: 6, timeLimit: 90,  requiredSuccess: 10,       label: "4단계", stars: "⭐⭐⭐⭐",  cols: 3, previewMs: 4000 },
+  5: { pairs: 8, timeLimit: 120, requiredSuccess: Infinity, label: "5단계", stars: "⭐⭐⭐⭐⭐", cols: 4, previewMs: 5000 },
 };
 
 const EMOJIS = ["🍓","🍊","🍋","🍉","🍇","🥝","🍑","🥥","🍎","🍌","🫐","🍒","🍍","🥭","🍐","🍈"];
@@ -95,6 +100,8 @@ export default function GamePage() {
   const [hintUsed, setHintUsed] = useState(false);
   const [isHinting, setIsHinting] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
+  // 시작 직후 전체 카드를 보여 주는 중. 이 동안은 카드·힌트를 누를 수 없고 제한 시간도 줄지 않는다
+  const [isPreviewing, setIsPreviewing] = useState(false);
   // 카드 확인·힌트 후 실행되는 지연 작업. 레벨 선택으로 나갈 때 모두 취소해야 이전 판의 결과가 새 화면에 끼어들지 않음
   const pendingTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
 
@@ -129,8 +136,16 @@ export default function GamePage() {
   }, []);
 
   const startGame = (lvl: Level) => {
+    // 이전 판의 미리보기·카드 확인 타이머가 새 판에 끼어들지 않게 먼저 취소
+    clearPendingTimers();
     setLevel(lvl);
-    setCards(initCards(lvl));
+    // 처음에는 모든 카드를 앞면으로 보여 주고, 단계별 미리보기 시간이 지나면 다시 뒤집는다
+    setCards(initCards(lvl).map(c => ({ ...c, isFlipped: true })));
+    setIsPreviewing(true);
+    runLater(() => {
+      setCards(prev => prev.map(c => ({ ...c, isFlipped: false })));
+      setIsPreviewing(false);
+    }, LEVEL_CONFIG[lvl].previewMs);
     setFlippedCards([]);
     setMatchedPairs(0);
     setTimeLeft(LEVEL_CONFIG[lvl].timeLimit);
@@ -141,8 +156,9 @@ export default function GamePage() {
     setGameState("playing");
   };
 
+  // 제한 시간은 미리보기가 끝난 뒤부터 줄어든다
   useEffect(() => {
-    if (gameState !== "playing") return;
+    if (gameState !== "playing" || isPreviewing) return;
     if (timeLeft <= 0) {
       setMessage(FAIL_MESSAGES[Math.floor(Math.random() * FAIL_MESSAGES.length)]);
       setGameState("fail");
@@ -150,7 +166,7 @@ export default function GamePage() {
     }
     const timer = setTimeout(() => { setTimeLeft(t => t - 1); setElapsed(e => e + 1); }, 1000);
     return () => clearTimeout(timer);
-  }, [timeLeft, gameState]);
+  }, [timeLeft, gameState, isPreviewing]);
 
   const handleSuccess = useCallback(() => {
     const msg = SUCCESS_MESSAGES[Math.floor(Math.random() * SUCCESS_MESSAGES.length)];
@@ -159,7 +175,7 @@ export default function GamePage() {
   }, []);
 
   const handleCardClick = (id: number) => {
-    if (isChecking || isHinting || gameState !== "playing") return;
+    if (isPreviewing || isChecking || isHinting || gameState !== "playing") return;
     const card = cards[id];
     if (card.isFlipped || card.isMatched || flippedCards.length >= 2) return;
     const newCards = cards.map(c => c.id === id ? { ...c, isFlipped: true } : c);
@@ -191,7 +207,7 @@ export default function GamePage() {
   };
 
   const useHint = () => {
-    if (hintUsed || isHinting) return;
+    if (hintUsed || isHinting || isPreviewing) return;
     setHintUsed(true);
     setIsHinting(true);
     const hintPairs = level <= 2 ? 1 : 2;
@@ -242,12 +258,12 @@ export default function GamePage() {
   if (gameState === "success") {
     return (
       <div style={{ height: "100%", background: THEME.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, fontFamily: '"Pretendard", system-ui' }}>
-        <div style={{ fontSize: 102 }}>🎉</div>
-        <h1 style={{ color: THEME.ink, textAlign: "center", fontWeight: 900, fontSize: 47, margin: 0 }}>{message}</h1>
-        <p style={{ color: THEME.sub, textAlign: "center", fontSize: 21, margin: 0 }}>⏱ {fmtTime(elapsed)}</p>
+        <div style={{ fontSize: fsd(102) }}>🎉</div>
+        <h1 style={{ color: THEME.ink, textAlign: "center", fontWeight: 900, fontSize: fs(47), margin: 0, wordBreak: "keep-all", overflowWrap: "break-word" }}>{message}</h1>
+        <p style={{ color: THEME.sub, textAlign: "center", fontSize: fs(21), margin: 0 }}>⏱ {fmtTime(elapsed)}</p>
         <div style={{ display: "flex", gap: 12, marginTop: 8, width: "100%" }}>
-          <button onClick={() => startGame(level)} style={{ flex: 1, height: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontWeight: 700, fontSize: 30, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>🔄 다시 하기</button>
-          <button onClick={() => setGameState("home")} style={{ flex: 1, height: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: 30, boxShadow: THEME.shadow }}>단계 선택</button>
+          <button onClick={() => startGame(level)} style={{ flex: 1, minHeight: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontWeight: 700, fontSize: fs(30), boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>🔄 다시 하기</button>
+          <button onClick={() => setGameState("home")} style={{ flex: 1, minHeight: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: fs(30), boxShadow: THEME.shadow }}>단계 선택</button>
         </div>
       </div>
     );
@@ -257,9 +273,9 @@ export default function GamePage() {
   if (gameState === "fail") {
     return (
       <div style={{ height: "100%", background: THEME.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, fontFamily: '"Pretendard", system-ui' }}>
-        <div style={{ fontSize: 102 }}>💪</div>
-        <h1 style={{ color: THEME.ink, textAlign: "center", fontWeight: 900, fontSize: 47, margin: 0 }}>{message}</h1>
-        <button onClick={() => startGame(level)} style={{ width: "100%", height: 76, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: 27, boxShadow: THEME.shadow }}>다시 도전하기!</button>
+        <div style={{ fontSize: fsd(102) }}>💪</div>
+        <h1 style={{ color: THEME.ink, textAlign: "center", fontWeight: 900, fontSize: fs(47), margin: 0, wordBreak: "keep-all", overflowWrap: "break-word" }}>{message}</h1>
+        <button onClick={() => startGame(level)} style={{ width: "100%", minHeight: 76, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: fs(27), boxShadow: THEME.shadow }}>다시 도전하기!</button>
         <BackButton onClick={() => setGameState("home")} label="단계 선택으로" />
       </div>
     );
@@ -276,8 +292,10 @@ export default function GamePage() {
         <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
           <GameMenuButton />
           <div>
-          <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: "0.18em", color: THEME.sub }}>MEMORY MATCH</div>
-          <div style={{ fontSize: 30, fontWeight: 800, color: THEME.ink, marginTop: 1 }}>카드를 짝지어 봐요</div>
+          <div style={{ fontSize: fs(15), fontWeight: 700, letterSpacing: "0.18em", color: THEME.sub }}>MEMORY MATCH</div>
+          <div style={{ fontSize: fs(30), fontWeight: 800, color: isPreviewing ? THEME.accent : THEME.ink, marginTop: 1 }}>
+            {isPreviewing ? "카드 위치를 기억하세요!" : "카드를 짝지어 봐요"}
+          </div>
           </div>
         </div>
         <div style={{ width: 40, height: 40, borderRadius: 99, background: THEME.chipBg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30 }}>🏆</div>
@@ -286,24 +304,25 @@ export default function GamePage() {
       {/* 칩 헤더 */}
       <div style={{ padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <div style={{ display: "flex", gap: 8 }}>
-          <div style={{ height: 57, padding: "0 28px", borderRadius: 99, display: "flex", alignItems: "center", gap: 6, background: THEME.chipBg, boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.5)", fontSize: 19, fontWeight: 600, color: THEME.accent }}>
+          <div style={{ height: 57, padding: "0 28px", borderRadius: 99, display: "flex", alignItems: "center", gap: 6, background: THEME.chipBg, boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.5)", fontSize: fs(19), fontWeight: 600, color: THEME.accent, whiteSpace: "nowrap" }}>
             <div style={{ width: 16, height: 16, borderRadius: 99, background: THEME.accent }} />
             {config.label}
           </div>
-          <div style={{ height: 57, padding: "0 28px", borderRadius: 99, display: "flex", alignItems: "center", gap: 6, background: THEME.chipBg, boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.5)", fontSize: 19, fontWeight: 600, color: timeLeft <= 10 ? "#ef4444" : THEME.ink }}>
+          <div style={{ height: 57, padding: "0 28px", borderRadius: 99, display: "flex", alignItems: "center", gap: 6, background: THEME.chipBg, boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.5)", fontSize: fs(19), fontWeight: 600, color: timeLeft <= 10 ? "#ef4444" : THEME.ink, whiteSpace: "nowrap" }}>
             ⏱ {fmtTime(timeLeft)}
           </div>
         </div>
-        <button onClick={useHint} disabled={hintUsed} style={{ height: 44, padding: "0 16px", borderRadius: 99, border: "none", cursor: hintUsed ? "default" : "pointer", background: hintUsed ? THEME.chipBg : THEME.accent, color: hintUsed ? THEME.sub : "white", fontWeight: 700, fontSize: 21, display: "flex", alignItems: "center", gap: 6, boxShadow: hintUsed ? "none" : THEME.shadow }}>
+        <button onClick={useHint} disabled={hintUsed || isPreviewing} style={{ height: 44, padding: "0 16px", borderRadius: 99, border: "none", cursor: hintUsed || isPreviewing ? "default" : "pointer", background: hintUsed ? THEME.chipBg : THEME.accent, color: hintUsed ? THEME.sub : "white", fontWeight: 700, fontSize: fs(21), whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 6, boxShadow: hintUsed ? "none" : THEME.shadow, opacity: isPreviewing ? 0.5 : 1 }}>
           💡 {hintUsed ? "사용됨" : "힌트"}
         </button>
       </div>
 
       {/* 프로그레스 */}
       <div style={{ padding: "14px 24px 6px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-          <span style={{ color: THEME.sub, fontSize: 16, fontWeight: 700, letterSpacing: "0.04em" }}>MATCHED</span>
-          <span style={{ fontSize: 19, fontWeight: 700 }}>
+        {/* 줄 높이 28.5px = 보통 크기(19px × 1.5)의 값. 글자가 커져도 이 줄 높이가 그대로라 카드판이 밀리지 않는다 */}
+        <div style={{ display: "flex", justifyContent: "space-between", height: 28.5, marginBottom: 8 }}>
+          <span style={{ color: THEME.sub, fontSize: fs(16), fontWeight: 700, letterSpacing: "0.04em", lineHeight: "24px" }}>MATCHED</span>
+          <span style={{ fontSize: fs(19), fontWeight: 700, lineHeight: "28.5px" }}>
             <span style={{ color: THEME.accent }}>{matchedPairs}</span>
             <span style={{ color: THEME.sub }}> / {config.pairs}</span>
           </span>
@@ -346,10 +365,10 @@ export default function GamePage() {
 
       {/* 하단 버튼 */}
       <div style={{ padding: "16px 40px 40px", display: "flex", gap: 10 }}>
-        <button onClick={goToLevelSelect} style={{ flex: 1, height: 96, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontSize: 30, fontWeight: 700, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
+        <button onClick={goToLevelSelect} style={{ flex: 1, height: 96, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontSize: fs(30), fontWeight: 700, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
           단계 선택
         </button>
-        <button onClick={() => startGame(level)} style={{ flex: 1, height: 96, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", cursor: "pointer", background: THEME.ink, color: "#fff", fontSize: 30, fontWeight: 700, boxShadow: "0 10px 24px -14px rgba(0,0,0,0.4)" }}>
+        <button onClick={() => startGame(level)} style={{ flex: 1, height: 96, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", cursor: "pointer", background: THEME.ink, color: "#fff", fontSize: fs(30), fontWeight: 700, boxShadow: "0 10px 24px -14px rgba(0,0,0,0.4)" }}>
           🔄 다시 시작
         </button>
       </div>
