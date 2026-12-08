@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import BackButton from "./BackButton";
-import { useNavigate } from "react-router";
+import GameMenuButton from "./GameMenuButton";
+import GameLevelSelect from "./GameLevelSelect";
 
 type GameState = "home" | "playing" | "feedback" | "roundSuccess" | "roundFail";
 type Level = 1 | 2 | 3 | 4 | 5;
@@ -76,11 +77,11 @@ const QUESTIONS: Record<Level, Question[]> = {
 };
 
 const LEVEL_CONFIG: Record<Level, { requiredSuccess: number; timeLimit: number; label: string; stars: string; questionsPerRound: number }> = {
-  1: { requiredSuccess: 3,        timeLimit: 30, label: "레벨 1", stars: "⭐",          questionsPerRound: 3 },
-  2: { requiredSuccess: 5,        timeLimit: 25, label: "레벨 2", stars: "⭐⭐",         questionsPerRound: 4 },
-  3: { requiredSuccess: 7,        timeLimit: 20, label: "레벨 3", stars: "⭐⭐⭐",        questionsPerRound: 5 },
-  4: { requiredSuccess: 10,       timeLimit: 20, label: "레벨 4", stars: "⭐⭐⭐⭐",       questionsPerRound: 5 },
-  5: { requiredSuccess: Infinity, timeLimit: 15, label: "레벨 5", stars: "⭐⭐⭐⭐⭐",      questionsPerRound: 5 },
+  1: { requiredSuccess: 3,        timeLimit: 30, label: "1단계", stars: "⭐",          questionsPerRound: 3 },
+  2: { requiredSuccess: 5,        timeLimit: 25, label: "2단계", stars: "⭐⭐",         questionsPerRound: 4 },
+  3: { requiredSuccess: 7,        timeLimit: 20, label: "3단계", stars: "⭐⭐⭐",        questionsPerRound: 5 },
+  4: { requiredSuccess: 10,       timeLimit: 20, label: "4단계", stars: "⭐⭐⭐⭐",       questionsPerRound: 5 },
+  5: { requiredSuccess: Infinity, timeLimit: 15, label: "5단계", stars: "⭐⭐⭐⭐⭐",      questionsPerRound: 5 },
 };
 
 const THEME = {
@@ -109,7 +110,6 @@ function generateChoices(correctWord: string, level: Level): string[] {
 }
 
 export default function ChosungGame() {
-  const navigate = useNavigate();
   const [gameState, setGameState] = useState<GameState>("home");
   const [level, setLevel] = useState<Level>(1);
   const [currentQ, setCurrentQ] = useState<Question | null>(null);
@@ -235,38 +235,18 @@ export default function ChosungGame() {
   const timerPct = (timeLeft / config.timeLimit) * 100;
   const timerColor = timeLeft <= 5 ? "#ef4444" : timeLeft <= 10 ? "#f97316" : THEME.accent;
 
-  // 홈 화면
+  // 단계 선택 화면 (timeLimit은 문제마다 다시 시작하는 제한 시간)
   if (gameState === "home") {
     return (
-      <div style={{ height: "100%", overflowY: "auto", background: THEME.bg, fontFamily: '"Pretendard", -apple-system, system-ui' }}>
-        <div style={{ padding: "40px 40px 56px", display: "flex", flexDirection: "column", gap: 12 }}>
-          <BackButton onClick={() => navigate("/game")} style={{ alignSelf: "flex-start" }} />
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: "0.18em", color: THEME.sub }}>BRAIN GAME</div>
-            <div style={{ fontSize: 39, fontWeight: 800, color: THEME.ink, marginTop: 2 }}>초성 게임 💬</div>
-            <div style={{ fontSize: 21, color: THEME.sub, marginTop: 4 }}>초성을 보고 단어를 맞춰보세요!</div>
-          </div>
-          {([1, 2, 3, 4, 5] as Level[]).map(lvl => {
-            const cfg = LEVEL_CONFIG[lvl];
-            const colors = ["#6366f1","#8b5cf6","#a855f7","#ec4899","#f43f5e"];
-            return (
-              <button key={lvl} onClick={() => startGame(lvl)}
-                style={{ background: `linear-gradient(135deg, ${colors[lvl-1]}, ${colors[Math.min(lvl, 4)]})`, color: "white", padding: "16px 20px", borderRadius: 20, display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "pointer", boxShadow: THEME.shadow, border: "none" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 14, background: "rgba(255,255,255,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 33 }}>
-                    {cfg.stars[0]}
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 3 }}>
-                    <span style={{ fontSize: 25, fontWeight: 800 }}>{cfg.label}</span>
-                    <span style={{ fontSize: 18, opacity: 0.85 }}>{cfg.questionsPerRound}문제 세트 · {cfg.timeLimit}초</span>
-                  </div>
-                </div>
-                <span style={{ fontSize: 30, opacity: 0.9 }}>▶</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <GameLevelSelect
+        gameId="chosung"
+        description="초성을 보고 단어를 맞춰보세요"
+        levels={([1, 2, 3, 4, 5] as Level[]).map(lvl => ({
+          level: lvl,
+          info: [`${LEVEL_CONFIG[lvl].questionsPerRound}문제`, `문제당 ${LEVEL_CONFIG[lvl].timeLimit}초`],
+        }))}
+        onSelect={startGame}
+      />
     );
   }
 
@@ -278,7 +258,7 @@ export default function ChosungGame() {
         <h1 style={{ color: THEME.ink, textAlign: "center", fontWeight: 900, fontSize: 47, margin: 0 }}>완벽해요!</h1>
         <div style={{ display: "flex", gap: 12, width: "100%" }}>
           <button onClick={() => resetRound(level)} style={{ flex: 1, height: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: 30, boxShadow: THEME.shadow }}>다음 라운드 →</button>
-          <button onClick={() => setGameState("home")} style={{ flex: 1, height: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontWeight: 700, fontSize: 30 }}>레벨 선택</button>
+          <button onClick={() => setGameState("home")} style={{ flex: 1, height: 96, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontWeight: 700, fontSize: 30 }}>단계 선택</button>
         </div>
       </div>
     );
@@ -292,7 +272,7 @@ export default function ChosungGame() {
         <h1 style={{ color: THEME.ink, textAlign: "center", fontWeight: 900, fontSize: 47, margin: 0 }}>다시 도전해봐요!</h1>
         <p style={{ color: THEME.sub, textAlign: "center", fontSize: 24, margin: 0 }}>모두 맞춰야 성공이에요!</p>
         <button onClick={() => resetRound(level)} style={{ width: "100%", height: 76, borderRadius: 18, border: "none", cursor: "pointer", background: THEME.accent, color: "white", fontWeight: 700, fontSize: 27, boxShadow: THEME.shadow }}>다시 도전하기!</button>
-        <BackButton onClick={() => setGameState("home")} label="레벨 선택으로" />
+        <BackButton onClick={() => setGameState("home")} label="단계 선택으로" />
       </div>
     );
   }
@@ -304,7 +284,7 @@ export default function ChosungGame() {
       {/* 헤더 */}
       <div style={{ padding: "24px 40px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <BackButton onClick={goToLevelSelect} />
+          <GameMenuButton />
           <div style={{ height: 57, padding: "0 28px", borderRadius: 99, display: "flex", alignItems: "center", gap: 6, background: THEME.chipBg, fontSize: 19, fontWeight: 600, color: THEME.accent }}>
             <div style={{ width: 16, height: 16, borderRadius: 99, background: THEME.accent }} />
             {config.label}
@@ -382,7 +362,7 @@ export default function ChosungGame() {
       {/* 하단 */}
       <div style={{ padding: "16px 40px 40px", display: "flex", gap: 10 }}>
         <button onClick={goToLevelSelect} style={{ flex: 1, height: 96, borderRadius: 16, border: "none", cursor: "pointer", background: THEME.surface, color: THEME.ink, fontSize: 30, fontWeight: 700, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
-          레벨 선택
+          단계 선택
         </button>
         <button onClick={() => resetRound(level)} style={{ flex: 1, height: 96, borderRadius: 16, border: "none", cursor: "pointer", background: THEME.ink, color: "#fff", fontSize: 30, fontWeight: 700 }}>
           🔄 다시시작

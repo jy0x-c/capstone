@@ -16,6 +16,8 @@ import ChosungGame from "./components/ChosungGame";
 import PictureGame from "./components/PictureGame";
 import BlurryGame from "./components/BlurryGame";
 import ColorGame from "./components/ColorGame";
+import ColoringGame from "./components/ColoringGame";
+import PuzzleGame from "./components/PuzzleGame";
 
 
 export const router = createHashRouter([
@@ -35,6 +37,8 @@ export const router = createHashRouter([
       { path: "/game/partial", Component: PictureGame },
       { path: "/game/blurry", Component: BlurryGame },
       { path: "/game/color", Component: ColorGame },
+      { path: "/game/coloring", Component: ColoringGame },
+      { path: "/game/puzzle", Component: PuzzleGame },
       { path: "/table-order", Component: TableOrderPage },
       { path: "/bank", Component: BankPage },
       { path: "/public", Component: PublicPage },
