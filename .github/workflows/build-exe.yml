@@ -34,5 +34,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kiosk-windows-installer
-          path: dist/*.exe
+          path: ~/kiosk-simulator-release/*.exe
           retention-days: 30
